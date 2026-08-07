@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.pytest_cache/
+.mypy_cache/
+.pyright/
+
+# uv / venv
+.venv/
+uv.lock.tmp
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Frontend
+node_modules/
+lycheebase/views/node_modules/
+lycheebase/views/_server/
+lycheebase/views/**/_server/
+lycheebase/views/dist/
+
+# Mountaineer build artifacts
+lycheebase/views/static/
+lycheebase/views/public/
+
+# Iceaxe migrations are generated — commit them once meaningful models land
+# lycheebase/migrations/*.sql
+
+# OS
+.DS_Store

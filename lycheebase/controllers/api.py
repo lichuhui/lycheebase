@@ -1,0 +1,1854 @@
+"""Headless BaaS API (PRD §5.10 / M3 自动 CRUD API).
+
+Machine-facing endpoints under ``/api/v1`` as type-safe JSON POST actions
+(Pydantic-validated payloads, typed responses), mounted directly on the
+FastAPI app next to the health routes. Auth via the mountaineer-auth
+dependencies; records are scoped to the caller's default account membership.
+Public collections are anonymously readable (``peek_user`` optional auth).
+
+Note (R4): the PRD asks for ``@passthrough`` actions, but passthrough is
+pinned to ``/internal/api/{controller}/{action}``. These routes use the same
+FastAPI dependency pipeline (Pydantic bodies + Depends) with explicit
+``/api/v1`` paths; the pattern is codified here as the project convention.
+"""
+
+from typing import Any
+
+import asyncio
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
+from fastapi.responses import StreamingResponse  # type: ignore[import]
+from iceaxe import DBConnection
+from iceaxe.mountaineer import DatabaseDependencies
+from mountaineer_auth.dependencies import peek_user, require_valid_user
+from pydantic import BaseModel, Field as PydanticField
+
+from lycheebase.models import User
+from lycheebase.services.audit import write_audit
+from lycheebase.services.macros import MacroContext
+from lycheebase.services.api_key_auth import ApiKeyAuth, resolve_api_key
+from lycheebase.services.automation import _workflow_class
+from lycheebase.services.records import QueryError, RecordService
+from lycheebase.services.rules import RuleDenied, RuleService
+from lycheebase.services.schema_engine import SchemaEngine
+
+router = APIRouter(prefix="/api/v1", tags=["api"])
+
+
+# ---------------------------------------------------------------------------
+# Request / response models
+# ---------------------------------------------------------------------------
+
+
+class FieldDef(BaseModel):
+    name: str
+    type: str
+    required: bool = False
+    unique: bool = False
+    default: Any | None = None
+    options: dict[str, Any] | None = None
+
+
+class CreateCollectionRequest(BaseModel):
+    name: str
+    fields: list[FieldDef] = PydanticField(default_factory=list)
+    description: str | None = None
+    is_public: bool = False
+
+
+class AddFieldsRequest(BaseModel):
+    fields: list[FieldDef]
+
+
+class DeleteCollectionRequest(BaseModel):
+    collection_id: str
+
+
+class ListCollectionsResponse(BaseModel):
+    collections: list[dict[str, Any]]
+
+
+class CreateRecordRequest(BaseModel):
+    data: dict[str, Any]
+
+
+class CreateManyRequest(BaseModel):
+    records: list[dict[str, Any]]
+
+
+class UpdateRecordRequest(BaseModel):
+    data: dict[str, Any]
+
+
+class ListRecordsRequest(BaseModel):
+    filters: Any | None = None
+    order_by: str = "id"
+    order: str = "asc"
+    limit: int = 50
+    cursor: str | None = None
+    expand: list[str] | None = None
+
+
+class ListRecordsResponse(BaseModel):
+    records: list[dict[str, Any]]
+    next_cursor: str | None = None
+
+
+class GetRecordRequest(BaseModel):
+    record_id: str
+    expand: list[str] | None = None
+
+
+class DeleteRecordRequest(BaseModel):
+    record_id: str
+
+
+class DeleteManyRequest(BaseModel):
+    record_ids: list[str]
+
+
+class AggregateRequest(BaseModel):
+    aggregates: list[dict[str, Any]]
+    filters: Any | None = None
+    group_by: list[str] | None = None
+    having: Any | None = None
+
+
+# ---------------------------------------------------------------------------
+# Dependencies
+# ---------------------------------------------------------------------------
+
+
+async def _auth_context(
+    request: Request,
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> tuple[User | None, str | None]:
+    """Resolve (user, account_id) from an API key (Bearer lb_sk_) or JWT.
+
+    API keys win when present; they yield an account context with no user so
+    machine clients can read without a session. Returns (None, None) for
+    anonymous requests (public collections only).
+    """
+    authorization = request.headers.get("authorization", "")
+    if authorization.startswith("Bearer "):
+        token = authorization.removeprefix("Bearer ").strip()
+        if token.startswith("lb_sk_"):
+            auth: ApiKeyAuth | None = await resolve_api_key(db, token)
+            if auth is None:
+                raise HTTPException(status_code=401, detail="invalid api key")
+            return None, auth.account_id
+    if user is not None:
+        account_id = await _default_account_id(db, user.id)
+        return user, account_id
+    return None, None
+
+
+async def _default_account_id(
+    db: DBConnection, user_id: str
+) -> str | None:
+    """The caller's default account (falls back to any membership)."""
+    row = await db.conn.fetchrow(
+        "SELECT account_id FROM user_account_membership "
+        "WHERE user_id = $1 ORDER BY is_default DESC, created_at ASC LIMIT 1",
+        user_id,
+    )
+    return row["account_id"] if row else None
+
+
+def _require_account(account_id: str | None) -> str:
+    if not account_id:
+        raise HTTPException(status_code=403, detail="no account membership")
+    return account_id
+
+
+async def _get_readable_collection(
+    db: DBConnection,
+    user: User | None,
+    account_id: str | None,
+    collection_id: str,
+) -> tuple[Any, str | None, bool]:
+    """Resolve a collection for reading.
+
+    Authenticated (JWT or API key): account-scoped lookup. Anonymous: the
+    collection must be public. Returns (collection, account_id, scoped).
+    """
+    engine = SchemaEngine(db)
+    if account_id is not None:
+        collection = await engine.get_collection(account_id, collection_id)
+        if collection is None:
+            raise HTTPException(status_code=404, detail="collection not found")
+        return collection, account_id, True
+    collection = await engine.get_public_collection(collection_id)
+    if collection is None:
+        raise HTTPException(status_code=404, detail="collection not found")
+    return collection, None, False
+
+
+async def _viewer_context(
+    db: DBConnection, user: User | None, account_id: str | None
+) -> MacroContext:
+    """Macro/masking context for the caller (groups for pii_access)."""
+    if user is None:
+        return MacroContext()
+    groups = [
+        row["name"]
+        for row in await db.conn.fetch(
+            "SELECT g.name FROM group_membership gm "
+            "JOIN user_group g ON g.id = gm.group_id "
+            "WHERE gm.user_id = $1",
+            user.id,
+        )
+    ]
+    return MacroContext(
+        user_id=user.id, account_id=account_id, groups=groups
+    )
+
+
+async def _require_admin(db: DBConnection, user: User) -> str:
+    """Resolve the caller's account and require the admin role."""
+    account_id = _require_account(await _default_account_id(db, user.id))
+    row = await db.conn.fetchrow(
+        "SELECT role FROM user_account_membership "
+        "WHERE user_id = $1 AND account_id = $2",
+        user.id,
+        account_id,
+    )
+    if row is None or row["role"] != "admin":
+        raise HTTPException(status_code=403, detail="admin role required")
+    return account_id
+
+
+def _as_http_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, RuleDenied):
+        return HTTPException(status_code=403, detail=str(exc))
+    if isinstance(exc, (QueryError, ValueError)):
+        return HTTPException(status_code=422, detail=str(exc))
+    return HTTPException(status_code=500, detail=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# Collections
+# ---------------------------------------------------------------------------
+
+
+@router.post("/collections/create")
+async def api_create_collection(
+    request: CreateCollectionRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = _require_account(await _default_account_id(db, user.id))
+    engine = SchemaEngine(db)
+    try:
+        collection = await engine.create_collection(
+            account_id=account_id,
+            name=request.name,
+            fields=[f.model_dump() for f in request.fields],
+            created_by=user.id,
+            description=request.description,
+            is_public=request.is_public,
+        )
+    except (ValueError, QueryError) as exc:
+        raise _as_http_error(exc) from exc
+    return collection.model_dump(mode="json")
+
+
+@router.post("/collections/list")
+async def api_list_collections(
+    http_request: Request,
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> ListCollectionsResponse:
+    user, key_account_id = await _auth_context(http_request, user, db)
+    if key_account_id is None:
+        if user is None:
+            raise HTTPException(status_code=401, detail="authentication required")
+        account_id = _require_account(await _default_account_id(db, user.id))
+    else:
+        account_id = key_account_id
+    engine = SchemaEngine(db)
+    collections = await engine.list_collections(account_id)
+    payload = []
+    for collection in collections:
+        item = collection.model_dump(mode="json")
+        fields = await engine.list_fields(collection.id)
+        item["fields"] = [
+            {
+                "name": f.name,
+                "type": f.field_type,
+                "required": f.required,
+                "unique": f.unique,
+                "options": f.options,
+            }
+            for f in fields
+        ]
+        payload.append(item)
+    return ListCollectionsResponse(collections=payload)
+
+
+@router.post("/collections/{collection_id}/fields/add")
+async def api_add_fields(
+    collection_id: str,
+    request: AddFieldsRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = _require_account(await _default_account_id(db, user.id))
+    engine = SchemaEngine(db)
+    collection = await engine.get_collection(account_id, collection_id)
+    if collection is None:
+        raise HTTPException(status_code=404, detail="collection not found")
+    try:
+        created = await engine.add_fields(
+            collection, [f.model_dump() for f in request.fields]
+        )
+    except (ValueError, QueryError) as exc:
+        raise _as_http_error(exc) from exc
+    return {"fields": [f.model_dump(mode="json") for f in created]}
+
+
+@router.post("/collections/delete")
+async def api_delete_collection(
+    request: DeleteCollectionRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Two-phase delete, phase 1: soft-delete metadata, returns record count."""
+    account_id = _require_account(await _default_account_id(db, user.id))
+    engine = SchemaEngine(db)
+    collection = await engine.get_collection(account_id, request.collection_id)
+    if collection is None:
+        raise HTTPException(status_code=404, detail="collection not found")
+    count = await engine.delete_collection(collection)
+    return {"collection_id": collection.id, "deleted_records": count}
+
+
+@router.post("/collections/finalize_deletion")
+async def api_finalize_collection_deletion(
+    request: DeleteCollectionRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Two-phase delete, phase 2: drop the physical table + metadata."""
+    account_id = _require_account(await _default_account_id(db, user.id))
+    engine = SchemaEngine(db)
+    collection = await engine.get_collection_any(account_id, request.collection_id)
+    if collection is None:
+        raise HTTPException(status_code=404, detail="collection not found")
+    await engine.finalize_collection_deletion(collection.id)
+    return {"deleted": True}
+
+
+# ---------------------------------------------------------------------------
+# Records (reads allow anonymous access to public collections)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/collections/{collection_id}/records/create")
+async def api_create_record(
+    http_request: Request,
+    collection_id: str,
+    request: CreateRecordRequest,
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    user, key_account_id = await _auth_context(http_request, user, db)
+    if key_account_id is None:
+        if user is None:
+            raise HTTPException(status_code=401, detail="authentication required")
+        account_id = _require_account(await _default_account_id(db, user.id))
+    else:
+        account_id = key_account_id
+    collection, account_id, _ = await _get_readable_collection(
+        db, user, account_id, collection_id
+    )
+    resolved = _require_account(account_id)
+    try:
+        return await RecordService(db).create_record(
+            collection=collection,
+            account_id=resolved,
+            created_by=(user.id if user else resolved),
+            data=request.data,
+            viewer=await _viewer_context(db, user, resolved),
+        )
+    except (ValueError, QueryError) as exc:
+        raise _as_http_error(exc) from exc
+
+
+@router.post("/collections/{collection_id}/records/create_many")
+async def api_create_many_records(
+    http_request: Request,
+    collection_id: str,
+    request: CreateManyRequest,
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    user, key_account_id = await _auth_context(http_request, user, db)
+    if key_account_id is None:
+        if user is None:
+            raise HTTPException(status_code=401, detail="authentication required")
+        account_id = _require_account(await _default_account_id(db, user.id))
+    else:
+        account_id = key_account_id
+    collection, account_id, _ = await _get_readable_collection(
+        db, user, account_id, collection_id
+    )
+    resolved = _require_account(account_id)
+    try:
+        records = await RecordService(db).create_records(
+            collection=collection,
+            account_id=resolved,
+            created_by=(user.id if user else resolved),
+            records=request.records,
+            viewer=await _viewer_context(db, user, resolved),
+        )
+    except (ValueError, QueryError) as exc:
+        raise _as_http_error(exc) from exc
+    return {"records": records}
+
+
+@router.post("/collections/{collection_id}/records/list")
+async def api_list_records(
+    http_request: Request,
+    collection_id: str,
+    request: ListRecordsRequest,
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> ListRecordsResponse:
+    user, account_id = await _auth_context(http_request, user, db)
+    collection, account_id, scoped = await _get_readable_collection(
+        db, user, account_id, collection_id
+    )
+    try:
+        records, next_cursor = await RecordService(db).list_records(
+            collection=collection,
+            account_id=account_id or "",
+            filters=request.filters,
+            order_by=request.order_by,
+            order=request.order,
+            limit=request.limit,
+            cursor=request.cursor,
+            expand=request.expand,
+            scoped=scoped,
+            viewer=await _viewer_context(db, user, account_id),
+        )
+    except (ValueError, QueryError) as exc:
+        raise _as_http_error(exc) from exc
+    return ListRecordsResponse(records=records, next_cursor=next_cursor)
+
+
+@router.post("/collections/{collection_id}/records/get")
+async def api_get_record(
+    http_request: Request,
+    collection_id: str,
+    request: GetRecordRequest,
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    user, account_id = await _auth_context(http_request, user, db)
+    collection, account_id, scoped = await _get_readable_collection(
+        db, user, account_id, collection_id
+    )
+    record = await RecordService(db).get_record(
+        collection=collection,
+        account_id=account_id or "",
+        record_id=request.record_id,
+        expand=request.expand,
+        scoped=scoped,
+        viewer=await _viewer_context(db, user, account_id),
+    )
+    if record is None:
+        raise HTTPException(status_code=404, detail="record not found")
+    return record
+
+
+@router.post("/collections/{collection_id}/records/update")
+async def api_update_record(
+    http_request: Request,
+    collection_id: str,
+    request: UpdateRecordRequest,
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    user, key_account_id = await _auth_context(http_request, user, db)
+    if key_account_id is None:
+        if user is None:
+            raise HTTPException(status_code=401, detail="authentication required")
+        account_id = _require_account(await _default_account_id(db, user.id))
+    else:
+        account_id = key_account_id
+    collection, account_id, _ = await _get_readable_collection(
+        db, user, account_id, collection_id
+    )
+    resolved = _require_account(account_id)
+    try:
+        record = await RecordService(db).update_record(
+            collection=collection,
+            account_id=resolved,
+            record_id=request.data.get("id", ""),
+            data={k: v for k, v in request.data.items() if k != "id"},
+            viewer=await _viewer_context(db, user, resolved),
+        )
+    except (ValueError, QueryError) as exc:
+        raise _as_http_error(exc) from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="record not found")
+    return record
+
+
+@router.post("/collections/{collection_id}/records/delete")
+async def api_delete_record(
+    http_request: Request,
+    collection_id: str,
+    request: DeleteRecordRequest,
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    user, key_account_id = await _auth_context(http_request, user, db)
+    if key_account_id is None:
+        if user is None:
+            raise HTTPException(status_code=401, detail="authentication required")
+        account_id = _require_account(await _default_account_id(db, user.id))
+    else:
+        account_id = key_account_id
+    collection, account_id, _ = await _get_readable_collection(
+        db, user, account_id, collection_id
+    )
+    resolved = _require_account(account_id)
+    try:
+        deleted = await RecordService(db).delete_record(
+            collection=collection,
+            account_id=resolved,
+            record_id=request.record_id,
+            viewer=await _viewer_context(db, user, resolved),
+        )
+    except (ValueError, QueryError) as exc:
+        raise _as_http_error(exc) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="record not found")
+    return {"deleted": True}
+
+
+@router.post("/collections/{collection_id}/records/delete_many")
+async def api_delete_many_records(
+    http_request: Request,
+    collection_id: str,
+    request: DeleteManyRequest,
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    user, key_account_id = await _auth_context(http_request, user, db)
+    if key_account_id is None:
+        if user is None:
+            raise HTTPException(status_code=401, detail="authentication required")
+        account_id = _require_account(await _default_account_id(db, user.id))
+    else:
+        account_id = key_account_id
+    collection, account_id, _ = await _get_readable_collection(
+        db, user, account_id, collection_id
+    )
+    resolved = _require_account(account_id)
+    try:
+        deleted = await RecordService(db).delete_records(
+            collection=collection,
+            account_id=resolved,
+            record_ids=request.record_ids,
+            viewer=await _viewer_context(db, user, resolved),
+        )
+    except (ValueError, QueryError) as exc:
+        raise _as_http_error(exc) from exc
+    return {"deleted": deleted}
+
+
+@router.post("/collections/{collection_id}/records/export")
+async def api_export_records(
+    http_request: Request,
+    collection_id: str,
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    user, account_id = await _auth_context(http_request, user, db)
+    collection, account_id, scoped = await _get_readable_collection(
+        db, user, account_id, collection_id
+    )
+    records = await RecordService(db).export_records(
+        collection=collection, account_id=account_id or ""
+    )
+    return {"count": len(records), "records": records}
+
+
+@router.post("/collections/{collection_id}/records/aggregate")
+async def api_aggregate_records(
+    http_request: Request,
+    collection_id: str,
+    request: AggregateRequest,
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    user, account_id = await _auth_context(http_request, user, db)
+    collection, account_id, scoped = await _get_readable_collection(
+        db, user, account_id, collection_id
+    )
+    try:
+        rows = await RecordService(db).aggregate(
+            collection=collection,
+            account_id=account_id or "",
+            aggregates=request.aggregates,
+            filters=request.filters,
+            group_by=request.group_by,
+            having=request.having,
+            scoped=scoped,
+        )
+    except (ValueError, QueryError) as exc:
+        raise _as_http_error(exc) from exc
+    return {"rows": rows}
+
+
+# ---------------------------------------------------------------------------
+# Rules (admin), audit, macros
+# ---------------------------------------------------------------------------
+
+
+class UpdateRulesRequest(BaseModel):
+    list_rule: Any | None = None
+    view_rule: Any | None = None
+    create_rule: Any | None = None
+    update_rule: Any | None = None
+    delete_rule: Any | None = None
+    list_fields: str = "*"
+    view_fields: str = "*"
+    create_fields: str = "*"
+    update_fields: str = "*"
+
+
+class CreateMacroRequest(BaseModel):
+    name: str
+    body: str
+    description: str | None = None
+
+
+class AuditListRequest(BaseModel):
+    collection_id: str | None = None
+    action: str | None = None
+    limit: int = 100
+    cursor: str | None = None
+
+
+@router.post("/collections/{collection_id}/rules/get")
+async def api_get_rules(
+    collection_id: str,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    await _require_admin(db, user)
+    rules = await RuleService(db).get_rules(collection_id)
+    return {"rules": rules or {}}
+
+
+@router.post("/collections/{collection_id}/rules/update")
+async def api_update_rules(
+    collection_id: str,
+    request: UpdateRulesRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    await _require_admin(db, user)
+    rules = {
+        f"{op}_rule": getattr(request, f"{op}_rule")
+        for op in ("list", "view", "create", "update", "delete")
+    }
+    rules.update(
+        {
+            f"{op}_fields": getattr(request, f"{op}_fields")
+            for op in ("list", "view", "create", "update")
+        }
+    )
+    await RuleService(db).upsert_rules(collection_id, rules)
+    return {"updated": True}
+
+
+@router.post("/audit/list")
+async def api_audit_list(
+    request: AuditListRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    limit = min(max(request.limit, 1), 1000)
+    params: list[Any] = [account_id]
+    where = ["account_id = $1"]
+    if request.collection_id:
+        params.append(request.collection_id)
+        where.append(f"collection_id = ${len(params)}")
+    if request.action:
+        params.append(request.action)
+        where.append(f"action = ${len(params)}")
+    if request.cursor:
+        params.append(request.cursor)
+        where.append("id > $" + str(len(params)))
+    params.append(limit + 1)
+    rows = await db.conn.fetch(
+        "SELECT id, user_id, action, collection_id, collection_name, "
+        "record_id, payload, checksum, created_at FROM audit_log "
+        f"WHERE {' AND '.join(where)} ORDER BY id ASC LIMIT ${len(params)}",
+        *params,
+    )
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+    return {
+        "entries": [dict(row) for row in rows],
+        "next_cursor": rows[-1]["id"] if has_more and rows else None,
+    }
+
+
+@router.post("/macros/create")
+async def api_create_macro(
+    request: CreateMacroRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    from ulid import ULID
+
+    name = request.name if request.name.startswith("@") else f"@{request.name}"
+    try:
+        await db.conn.execute(
+            "INSERT INTO sql_macro (id, account_id, name, body, description, "
+            "created_by) VALUES ($1, $2, $3, $4, $5, $6)",
+            str(ULID()),
+            account_id,
+            name,
+            request.body,
+            request.description,
+            user.id,
+        )
+    except Exception as exc:  # unique violation etc.
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"created": name}
+
+
+@router.post("/macros/list")
+async def api_list_macros(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = _require_account(await _default_account_id(db, user.id))
+    rows = await db.conn.fetch(
+        "SELECT name, description, is_active FROM sql_macro "
+        "WHERE account_id = $1 ORDER BY name",
+        account_id,
+    )
+    return {"macros": [dict(row) for row in rows]}
+
+
+@router.post("/accounts/list")
+async def api_list_accounts(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """All accounts the caller belongs to (multi-tenant membership)."""
+    rows = await db.conn.fetch(
+        "SELECT a.id, a.code, a.name, a.is_single_tenant, m.role, m.is_default "
+        "FROM user_account_membership m JOIN account a ON a.id = m.account_id "
+        "WHERE m.user_id = $1 ORDER BY m.is_default DESC, m.created_at",
+        user.id,
+    )
+    return {"accounts": [dict(row) for row in rows]}
+
+
+@router.post("/accounts/switch")
+async def api_switch_account(
+    request: DeleteIdRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Make an account the caller's default membership."""
+    member = await db.conn.fetchrow(
+        "SELECT id FROM user_account_membership WHERE user_id = $1 AND account_id = $2",
+        user.id,
+        request.id,
+    )
+    if member is None:
+        raise HTTPException(status_code=404, detail="not a member of this account")
+    async with db.conn.transaction():
+        await db.conn.execute(
+            "UPDATE user_account_membership SET is_default = FALSE WHERE user_id = $1",
+            user.id,
+        )
+        await db.conn.execute(
+            "UPDATE user_account_membership SET is_default = TRUE WHERE id = $1",
+            member["id"],
+        )
+    return {"switched": request.id}
+
+
+@router.post("/users/list")
+async def api_list_users(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Account members (for group management and the Users page)."""
+    account_id = _require_account(await _default_account_id(db, user.id))
+    rows = await db.conn.fetch(
+        "SELECT u.id, u.email, m.role FROM \"user\" u "
+        "JOIN user_account_membership m ON m.user_id = u.id "
+        "WHERE m.account_id = $1 ORDER BY u.email",
+        account_id,
+    )
+    return {"users": [dict(row) for row in rows]}
+
+
+class UpdateRoleRequest(BaseModel):
+    user_id: str
+    role: str
+
+
+@router.post("/users/update_role")
+async def api_update_user_role(
+    request: UpdateRoleRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Change an account member's role (admin only)."""
+    account_id = await _require_admin(db, user)
+    if request.role not in ("admin", "user", "member"):
+        raise HTTPException(status_code=422, detail="role must be admin/user/member")
+    result = await db.conn.execute(
+        "UPDATE user_account_membership SET role = $1 "
+        "WHERE user_id = $2 AND account_id = $3",
+        request.role,
+        request.user_id,
+        account_id,
+    )
+    if "UPDATE 0" in (result or ""):
+        raise HTTPException(status_code=404, detail="user not in account")
+    return {"updated": True}
+
+
+# ---------------------------------------------------------------------------
+# Roles + Permissions (M5 Roles / Permissions pages)
+# ---------------------------------------------------------------------------
+
+
+class RoleCreateRequest(BaseModel):
+    name: str
+    description: str | None = None
+    permissions: list[str] = PydanticField(default_factory=list)
+
+
+class RoleUpdateRequest(BaseModel):
+    role_id: str
+    name: str | None = None
+    description: str | None = None
+    permissions: list[str] | None = None
+
+
+class RoleDeleteRequest(BaseModel):
+    role_id: str
+
+
+@router.post("/roles/create")
+async def api_create_role(
+    request: RoleCreateRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    from ulid import ULID
+
+    role_id = str(ULID())
+    try:
+        await db.conn.execute(
+            "INSERT INTO role (id, account_id, name, description, permissions, "
+            "created_at, updated_at) VALUES ($1, $2, $3, $4, $5, now(), now())",
+            role_id,
+            account_id,
+            request.name,
+            request.description,
+            __import__("json").dumps(request.permissions),
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"id": role_id}
+
+
+@router.post("/roles/list")
+async def api_list_roles(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = _require_account(await _default_account_id(db, user.id))
+    rows = await db.conn.fetch(
+        "SELECT id, name, description, permissions FROM role "
+        "WHERE account_id = $1 ORDER BY name",
+        account_id,
+    )
+    roles = []
+    for row in rows:
+        item = dict(row)
+        permissions = item["permissions"]
+        if isinstance(permissions, str):
+            import json
+
+            try:
+                permissions = json.loads(permissions)
+            except json.JSONDecodeError:
+                permissions = []
+        item["permissions"] = permissions or []
+        roles.append(item)
+    return {"roles": roles}
+
+
+@router.post("/roles/update")
+async def api_update_role(
+    request: RoleUpdateRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    sets: list[str] = []
+    params: list[Any] = []
+    if request.name is not None:
+        params.append(request.name)
+        sets.append(f"name = ${len(params)}")
+    if request.description is not None:
+        params.append(request.description)
+        sets.append(f"description = ${len(params)}")
+    if request.permissions is not None:
+        params.append(__import__("json").dumps(request.permissions))
+        sets.append(f"permissions = ${len(params)}::jsonb")
+    if not sets:
+        raise HTTPException(status_code=422, detail="nothing to update")
+    params.append(request.role_id)
+    params.append(account_id)
+    result = await db.conn.execute(
+        f"UPDATE role SET {', '.join(sets)}, updated_at = now() "
+        f"WHERE id = ${len(params) - 1} AND account_id = ${len(params)}",
+        *params,
+    )
+    if "UPDATE 0" in (result or ""):
+        raise HTTPException(status_code=404, detail="role not found")
+    return {"updated": True}
+
+
+@router.post("/roles/delete")
+async def api_delete_role(
+    request: RoleDeleteRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    await db.conn.execute(
+        "DELETE FROM role WHERE id = $1 AND account_id = $2",
+        request.role_id,
+        account_id,
+    )
+    return {"deleted": True}
+
+
+@router.post("/permissions/list")
+async def api_list_permissions(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Global permission registry."""
+    rows = await db.conn.fetch(
+        "SELECT key, name, description FROM permission ORDER BY key"
+    )
+    return {"permissions": [dict(row) for row in rows]}
+
+
+# ---------------------------------------------------------------------------
+# Observability (PRD M6: Waymark queue depth + worker status)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/observability")
+async def api_observability(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Waymark queue depth, worker health, instance counts (admin)."""
+    await _require_admin(db, user)
+    queue_depth = await db.conn.fetchval(
+        "SELECT count(*) FROM queued_instances"
+    )
+    workers = [
+        dict(row)
+        for row in await db.conn.fetch(
+            "SELECT pool_id, worker_id, throughput_per_min, total_completed, "
+            "median_dequeue_ms, median_handling_ms, dispatch_queue_size, "
+            "last_action_at FROM worker_status ORDER BY worker_id"
+        )
+    ]
+    instances = await db.conn.fetchval(
+        "SELECT count(*) FROM runner_instances"
+    )
+    by_status = {
+        row["current_status"]: row["n"]
+        for row in await db.conn.fetch(
+            "SELECT current_status, count(*)::int AS n FROM runner_instances "
+            "GROUP BY current_status"
+        )
+    }
+    schedules = await db.conn.fetchval(
+        "SELECT count(*) FROM workflow_schedules"
+    )
+    return {
+        "queue_depth": queue_depth or 0,
+        "workers": workers,
+        "instances_total": instances or 0,
+        "instances_by_status": by_status,
+        "schedules": schedules or 0,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Realtime stream (PRD M7: SSE record events)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/stream")
+async def api_realtime_stream(
+    http_request: Request,
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> StreamingResponse:
+    """Server-Sent Events: record create/update/delete for the caller's
+    account. Keeps the connection open; sends a comment heartbeat."""
+    from lycheebase.services.events import sse_format, subscribe, unsubscribe
+
+    user, key_account_id = await _auth_context(http_request, user, db)
+    account_id = key_account_id
+    if account_id is None:
+        if user is None:
+            raise HTTPException(status_code=401, detail="authentication required")
+        account_id = _require_account(await _default_account_id(db, user.id))
+
+    queue = subscribe()
+
+    async def generator():
+        try:
+            while True:
+                try:
+                    payload = await asyncio.wait_for(queue.get(), timeout=15.0)
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+                    continue
+                if payload.get("account_id") == account_id:
+                    yield sse_format(payload)
+        finally:
+            unsubscribe(queue)
+
+    return StreamingResponse(generator(), media_type="text/event-stream")
+
+
+# ---------------------------------------------------------------------------
+# Files (M6 文件存储; binary in Postgres bytea)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/files/upload")
+async def api_upload_file(
+    http_request: Request,
+    file: UploadFile,
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Upload a file (multipart). Requires JWT auth (API key upload later)."""
+    user, key_account_id = await _auth_context(http_request, user, db)
+    if key_account_id is None:
+        if user is None:
+            raise HTTPException(status_code=401, detail="authentication required")
+        account_id = _require_account(await _default_account_id(db, user.id))
+    else:
+        account_id = key_account_id
+    from ulid import ULID
+
+    data = await file.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="file exceeds 10MB limit")
+    file_id = str(ULID())
+    await db.conn.execute(
+        "INSERT INTO file (id, account_id, name, mime_type, size, data, "
+        "created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, now())",
+        file_id,
+        account_id,
+        file.filename or "unnamed",
+        file.content_type,
+        len(data),
+        data,
+        user.id if user else key_account_id or "",
+    )
+    return {"id": file_id, "name": file.filename, "size": len(data)}
+
+
+@router.post("/files/list")
+async def api_list_files(
+    user: User | None = Depends(peek_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """List uploaded files (metadata only, no binary)."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="authentication required")
+    account_id = _require_account(await _default_account_id(db, user.id))
+    rows = await db.conn.fetch(
+        "SELECT id, name, mime_type, size, created_at FROM file "
+        "WHERE account_id = $1 ORDER BY created_at DESC",
+        account_id,
+    )
+    return {"files": [dict(row) for row in rows]}
+
+
+@router.post("/files/{file_id}/download")
+async def api_download_file(
+    file_id: str,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> Response:
+    """Download a file's binary content."""
+    account_id = _require_account(await _default_account_id(db, user.id))
+    row = await db.conn.fetchrow(
+        "SELECT name, mime_type, data FROM file WHERE id = $1 AND account_id = $2",
+        file_id,
+        account_id,
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="file not found")
+    return Response(
+        content=row["data"],
+        media_type=row["mime_type"] or "application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{row["name"]}"'},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Workflows + Configuration (M5 pages)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/workflows/list")
+async def api_list_workflows(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Registered workflow names (Waymark DAGs in lycheebase.workflows)."""
+    _require_account(await _default_account_id(db, user.id))
+    from lycheebase.services.automation import WORKFLOW_NAMES
+
+    return {"workflows": sorted(WORKFLOW_NAMES)}
+
+
+class RunWorkflowRequest(BaseModel):
+    inputs: dict[str, Any] = PydanticField(default_factory=dict)
+
+
+@router.post("/workflows/{name}/run")
+async def api_run_workflow(
+    name: str,
+    request: RunWorkflowRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Run a workflow once with the given inputs (verifies the execution loop)."""
+    _require_account(await _default_account_id(db, user.id))
+    from lycheebase.services.automation import _workflow_class
+
+    workflow_cls = _workflow_class(name)
+    if workflow_cls is None:
+        raise HTTPException(status_code=404, detail=f"unknown workflow {name!r}")
+    try:
+        result = await workflow_cls().run(**request.inputs)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"workflow failed: {exc}") from exc
+    return {"workflow": name, "result": result}
+
+
+@router.post("/config")
+async def api_get_config(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Non-sensitive application configuration (no secrets)."""
+    _require_account(await _default_account_id(db, user.id))
+    from lycheebase.config import get_config
+
+    config = get_config()
+    return {
+        "app_name": config.APP_NAME,
+        "version": config.APP_VERSION,
+        "single_tenant": config.SINGLE_TENANT,
+        "package": config.PACKAGE,
+        "database_host": config.POSTGRES_HOST,
+        "database_port": config.POSTGRES_PORT,
+        "database_name": config.POSTGRES_DB,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Email Templates (§4.2)
+# ---------------------------------------------------------------------------
+
+
+class EmailTemplateCreateRequest(BaseModel):
+    name: str
+    subject: str
+    body: str
+
+
+class EmailTemplateUpdateRequest(BaseModel):
+    template_id: str
+    subject: str | None = None
+    body: str | None = None
+
+
+class EmailTemplateDeleteRequest(BaseModel):
+    template_id: str
+
+
+@router.post("/email_templates/create")
+async def api_create_email_template(
+    request: EmailTemplateCreateRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    from ulid import ULID
+
+    template_id = str(ULID())
+    try:
+        await db.conn.execute(
+            "INSERT INTO email_template (id, account_id, name, subject, body, "
+            "created_by, created_at, updated_at) "
+            "VALUES ($1, $2, $3, $4, $5, $6, now(), now())",
+            template_id,
+            account_id,
+            request.name,
+            request.subject,
+            request.body,
+            user.id,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"id": template_id}
+
+
+@router.post("/email_templates/list")
+async def api_list_email_templates(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = _require_account(await _default_account_id(db, user.id))
+    rows = await db.conn.fetch(
+        "SELECT id, name, subject, body FROM email_template "
+        "WHERE account_id = $1 ORDER BY name",
+        account_id,
+    )
+    return {"templates": [dict(row) for row in rows]}
+
+
+@router.post("/email_templates/update")
+async def api_update_email_template(
+    request: EmailTemplateUpdateRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    sets: list[str] = []
+    params: list[Any] = []
+    if request.subject is not None:
+        params.append(request.subject)
+        sets.append(f"subject = ${len(params)}")
+    if request.body is not None:
+        params.append(request.body)
+        sets.append(f"body = ${len(params)}")
+    if not sets:
+        raise HTTPException(status_code=422, detail="nothing to update")
+    params.append(request.template_id)
+    params.append(account_id)
+    result = await db.conn.execute(
+        f"UPDATE email_template SET {', '.join(sets)}, updated_at = now() "
+        f"WHERE id = ${len(params) - 1} AND account_id = ${len(params)}",
+        *params,
+    )
+    if "UPDATE 0" in (result or ""):
+        raise HTTPException(status_code=404, detail="template not found")
+    return {"updated": True}
+
+
+@router.post("/email_templates/delete")
+async def api_delete_email_template(
+    request: EmailTemplateDeleteRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    await db.conn.execute(
+        "DELETE FROM email_template WHERE id = $1 AND account_id = $2",
+        request.template_id,
+        account_id,
+    )
+    return {"deleted": True}
+
+
+# ---------------------------------------------------------------------------
+# API Keys (PRD §4.2 / M10: lb_sk_ prefix, SHA-256 at rest)
+# ---------------------------------------------------------------------------
+
+
+class CreateApiKeyRequest(BaseModel):
+    name: str
+    scopes: list[str] = PydanticField(default_factory=list)
+    expires_at: str | None = None
+
+
+class ApiKeyDeleteRequest(BaseModel):
+    key_id: str
+
+
+def _api_key_prefix() -> str:
+    import secrets
+
+    return "lb_sk_" + secrets.token_urlsafe(32)
+
+
+@router.post("/api_keys/create")
+async def api_create_api_key(
+    request: CreateApiKeyRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Issue an API key; returns the plaintext once (SHA-256 stored)."""
+    account_id = await _require_admin(db, user)
+    import hashlib
+    import secrets
+
+    from ulid import ULID
+
+    plaintext = _api_key_prefix()
+    key_id = str(ULID())
+    await db.conn.execute(
+        "INSERT INTO api_key (id, account_id, name, key_hash, scopes, "
+        "is_revoked, created_by, created_at) "
+        "VALUES ($1, $2, $3, $4, $5, FALSE, $6, now())",
+        key_id,
+        account_id,
+        request.name,
+        hashlib.sha256(plaintext.encode()).hexdigest(),
+        __import__("json").dumps(request.scopes),
+        user.id,
+    )
+    return {"id": key_id, "key": plaintext, "name": request.name}
+
+
+@router.post("/api_keys/list")
+async def api_list_api_keys(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = _require_account(await _default_account_id(db, user.id))
+    rows = await db.conn.fetch(
+        "SELECT id, name, scopes, is_revoked, created_at FROM api_key "
+        "WHERE account_id = $1 ORDER BY created_at",
+        account_id,
+    )
+    api_keys = []
+    for row in rows:
+        item = dict(row)
+        scopes = item["scopes"]
+        if isinstance(scopes, str):
+            import json
+
+            try:
+                scopes = json.loads(scopes)
+            except json.JSONDecodeError:
+                scopes = []
+        item["scopes"] = scopes or []
+        api_keys.append(item)
+    return {"api_keys": api_keys}
+
+
+@router.post("/api_keys/revoke")
+async def api_revoke_api_key(
+    request: ApiKeyDeleteRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    await db.conn.execute(
+        "UPDATE api_key SET is_revoked = TRUE WHERE id = $1 AND account_id = $2",
+        request.key_id,
+        account_id,
+    )
+    return {"revoked": True}
+
+
+# ---------------------------------------------------------------------------
+# Migrations viewer (Iceaxe revision history)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/migrations/list")
+async def api_list_migrations(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Migration revisions from the migrations dir + applied status."""
+    _require_account(await _default_account_id(db, user.id))
+    from pathlib import Path
+
+    rows = await db.conn.fetch("SELECT active_revision FROM migration_info")
+    active = [row["active_revision"] for row in rows if row["active_revision"]]
+    active_id = active[-1] if active else None
+    migrations_dir = (
+        Path(__file__).resolve().parents[1] / "migrations"
+    )
+    entries = []
+    if migrations_dir.exists():
+        for file in sorted(migrations_dir.glob("rev_*.py")):
+            revision = file.stem.removeprefix("rev_")
+            entries.append(
+                {
+                    "file": file.name,
+                    "revision": revision,
+                    "applied": revision == active_id,
+                    "current": revision == active_id,
+                }
+            )
+    return {"active_revision": active_id, "migrations": entries}
+
+
+# ---------------------------------------------------------------------------
+# Group management (组管理, PRD §M4)
+# ---------------------------------------------------------------------------
+
+
+class CreateGroupRequest(BaseModel):
+    name: str
+    description: str | None = None
+
+
+class GroupMembersRequest(BaseModel):
+    user_ids: list[str]
+
+
+class DeleteGroupRequest(BaseModel):
+    group_id: str
+
+
+@router.post("/groups/create")
+async def api_create_group(
+    request: CreateGroupRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    from ulid import ULID
+
+    from lycheebase.services.schema_engine import validate_identifier
+
+    name = validate_identifier(request.name, "group name")
+    group_id = str(ULID())
+    await db.conn.execute(
+        "INSERT INTO user_group (id, account_id, name, description, "
+        "created_at, updated_at) VALUES ($1, $2, $3, $4, now(), now())",
+        group_id,
+        account_id,
+        name,
+        request.description,
+    )
+    return {"id": group_id, "name": name}
+
+
+@router.post("/groups/list")
+async def api_list_groups(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = _require_account(await _default_account_id(db, user.id))
+    rows = await db.conn.fetch(
+        "SELECT g.id, g.name, g.description, "
+        "count(gm.id)::int AS member_count FROM user_group g "
+        "LEFT JOIN group_membership gm ON gm.group_id = g.id "
+        "WHERE g.account_id = $1 GROUP BY g.id ORDER BY g.name",
+        account_id,
+    )
+    return {"groups": [dict(row) for row in rows]}
+
+
+@router.post("/groups/{group_id}/members/add")
+async def api_add_group_members(
+    request: GroupMembersRequest,
+    group_id: str,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    from ulid import ULID
+
+    group = await db.conn.fetchrow(
+        "SELECT id FROM user_group WHERE id = $1 AND account_id = $2",
+        group_id,
+        account_id,
+    )
+    if group is None:
+        raise HTTPException(status_code=404, detail="group not found")
+    for user_id in request.user_ids:
+        member = await db.conn.fetchval(
+            "SELECT 1 FROM user_account_membership "
+            "WHERE user_id = $1 AND account_id = $2",
+            user_id,
+            account_id,
+        )
+        if member is None:
+            continue  # only account members can be added
+        await db.conn.execute(
+            "INSERT INTO group_membership (id, user_id, group_id, created_at) "
+            "VALUES ($1, $2, $3, now()) ON CONFLICT DO NOTHING",
+            str(ULID()),
+            user_id,
+            group_id,
+        )
+    return {"added": True}
+
+
+@router.post("/groups/{group_id}/members/remove")
+async def api_remove_group_members(
+    request: GroupMembersRequest,
+    group_id: str,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    await _require_admin(db, user)
+    await db.conn.execute(
+        "DELETE FROM group_membership WHERE group_id = $1 AND user_id = ANY($2)",
+        group_id,
+        request.user_ids,
+    )
+    return {"removed": True}
+
+
+@router.post("/groups/delete")
+async def api_delete_group(
+    request: DeleteGroupRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    result = await db.conn.execute(
+        "DELETE FROM user_group WHERE id = $1 AND account_id = $2",
+        request.group_id,
+        account_id,
+    )
+    if "DELETE 0" in (result or ""):
+        raise HTTPException(status_code=404, detail="group not found")
+    await db.conn.execute(
+        "DELETE FROM group_membership WHERE group_id = $1", request.group_id
+    )
+    return {"deleted": True}
+
+
+# ---------------------------------------------------------------------------
+# Automation (PRD M4): hooks, custom endpoints, webhooks, schedules
+# ---------------------------------------------------------------------------
+
+
+class CreateHookRequest(BaseModel):
+    collection_id: str
+    event: str
+    workflow: str
+
+
+class DeleteIdRequest(BaseModel):
+    id: str
+
+
+class CreateEndpointRequest(BaseModel):
+    slug: str
+    workflow: str
+    description: str | None = None
+
+
+class CreateWebhookRequest(BaseModel):
+    url: str
+    events: list[str] = PydanticField(default_factory=list)
+
+
+class CreateScheduleRequest(BaseModel):
+    workflow: str
+    schedule_name: str
+    schedule: str  # cron expression or interval e.g. "0 * * * *"
+    inputs: dict[str, Any] | None = None
+
+
+class ScheduleNameRequest(BaseModel):
+    workflow: str
+    schedule_name: str
+
+
+@router.post("/hooks/create")
+async def api_create_hook(
+    request: CreateHookRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    if request.event not in ("create", "update", "delete"):
+        raise HTTPException(status_code=422, detail="event must be create/update/delete")
+    from ulid import ULID
+
+    from lycheebase.services.automation import WORKFLOW_NAMES
+
+    if request.workflow not in WORKFLOW_NAMES:
+        raise HTTPException(status_code=422, detail=f"unknown workflow {request.workflow!r}")
+    hook_id = str(ULID())
+    await db.conn.execute(
+        "INSERT INTO hook (id, account_id, collection_id, event, workflow, "
+        "is_active, created_by, created_at) "
+        "VALUES ($1, $2, $3, $4, $5, TRUE, $6, now())",
+        hook_id,
+        account_id,
+        request.collection_id,
+        request.event,
+        request.workflow,
+        user.id,
+    )
+    return {"id": hook_id}
+
+
+@router.post("/hooks/list")
+async def api_list_hooks(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = _require_account(await _default_account_id(db, user.id))
+    rows = await db.conn.fetch(
+        "SELECT h.id, c.name AS collection, h.event, h.workflow, h.is_active "
+        "FROM hook h LEFT JOIN collection c ON c.id = h.collection_id "
+        "WHERE h.account_id = $1 ORDER BY h.created_at",
+        account_id,
+    )
+    return {"hooks": [dict(row) for row in rows]}
+
+
+@router.post("/hooks/delete")
+async def api_delete_hook(
+    request: DeleteIdRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    await db.conn.execute(
+        "DELETE FROM hook WHERE id = $1 AND account_id = $2",
+        request.id,
+        account_id,
+    )
+    return {"deleted": True}
+
+
+@router.post("/custom_endpoints/create")
+async def api_create_endpoint(
+    request: CreateEndpointRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    from ulid import ULID
+
+    from lycheebase.services.automation import WORKFLOW_NAMES
+    from lycheebase.services.schema_engine import validate_identifier
+
+    if request.workflow not in WORKFLOW_NAMES:
+        raise HTTPException(status_code=422, detail=f"unknown workflow {request.workflow!r}")
+    slug = validate_identifier(request.slug, "endpoint slug")
+    try:
+        await db.conn.execute(
+            "INSERT INTO custom_endpoint (id, account_id, slug, workflow, "
+            "description, is_active, created_by, created_at) "
+            "VALUES ($1, $2, $3, $4, $5, TRUE, $6, now())",
+            str(ULID()),
+            account_id,
+            slug,
+            request.workflow,
+            request.description,
+            user.id,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"slug": slug}
+
+
+@router.post("/custom_endpoints/list")
+async def api_list_endpoints(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = _require_account(await _default_account_id(db, user.id))
+    rows = await db.conn.fetch(
+        "SELECT slug, workflow, description, is_active FROM custom_endpoint "
+        "WHERE account_id = $1 ORDER BY slug",
+        account_id,
+    )
+    return {"endpoints": [dict(row) for row in rows]}
+
+
+@router.post("/custom_endpoints/{slug}/dispatch")
+async def api_dispatch_endpoint(
+    slug: str,
+    body: dict[str, Any],
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Public dispatch: runs the mapped workflow with the request body."""
+    from lycheebase.services.automation import dispatch_custom_endpoint
+
+    found, workflow, _ = await dispatch_custom_endpoint(db, slug=slug, body=body)
+    if not found:
+        raise HTTPException(status_code=404, detail="endpoint not found")
+    return {"dispatched": workflow}
+
+
+@router.post("/webhooks/create")
+async def api_create_webhook(
+    request: CreateWebhookRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    from urllib.parse import urlparse
+
+    if not request.url.startswith("http://") and not request.url.startswith("https://"):
+        raise HTTPException(status_code=422, detail="url must be http(s)")
+    host = urlparse(request.url).hostname or ""
+    if host not in ("localhost", "127.0.0.1", "hooks.example.com"):
+        raise HTTPException(status_code=422, detail="webhook host not allowed")
+    from ulid import ULID
+
+    webhook_id = str(ULID())
+    await db.conn.execute(
+        "INSERT INTO webhook (id, account_id, url, events, is_active, "
+        "created_by, created_at) VALUES ($1, $2, $3, $4, TRUE, $5, now())",
+        webhook_id,
+        account_id,
+        request.url,
+        __import__("json").dumps(request.events),
+        user.id,
+    )
+    return {"id": webhook_id}
+
+
+@router.post("/webhooks/list")
+async def api_list_webhooks(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = _require_account(await _default_account_id(db, user.id))
+    rows = await db.conn.fetch(
+        "SELECT id, url, events, is_active FROM webhook "
+        "WHERE account_id = $1 ORDER BY created_at",
+        account_id,
+    )
+    return {"webhooks": [dict(row) for row in rows]}
+
+
+@router.post("/webhooks/delete")
+async def api_delete_webhook(
+    request: DeleteIdRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    await db.conn.execute(
+        "DELETE FROM webhook WHERE id = $1 AND account_id = $2",
+        request.id,
+        account_id,
+    )
+    return {"deleted": True}
+
+
+@router.post("/webhook_deliveries/list")
+async def api_list_webhook_deliveries(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    rows = await db.conn.fetch(
+        "SELECT id, webhook_id, event, status, response_status, error, created_at "
+        "FROM webhook_delivery WHERE account_id = $1 ORDER BY created_at DESC LIMIT 200",
+        account_id,
+    )
+    return {"deliveries": [dict(row) for row in rows]}
+
+
+@router.post("/schedules/create")
+async def api_create_schedule(
+    request: CreateScheduleRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Register a workflow schedule through the Waymark scheduling API."""
+    await _require_admin(db, user)
+    from lycheebase.services.automation import _workflow_class  # noqa: PLC0415
+
+    workflow_cls = _workflow_class(request.workflow)
+    if workflow_cls is None:
+        raise HTTPException(status_code=422, detail=f"unknown workflow {request.workflow!r}")
+    from waymark import schedule_workflow  # type: ignore[import]
+
+    schedule_id = await schedule_workflow(
+        workflow_cls,
+        schedule_name=request.schedule_name,
+        schedule=request.schedule,
+        inputs=request.inputs or {},
+    )
+    return {"schedule_id": schedule_id}
+
+
+@router.post("/schedules/list")
+async def api_list_schedules(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """List registered schedules via the Waymark scheduling API."""
+    await _require_admin(db, user)
+    from waymark import list_schedules  # type: ignore[import]
+
+    schedules = await list_schedules()
+    return {"schedules": [s.__dict__ for s in schedules]}
+
+
+@router.post("/schedules/pause")
+async def api_pause_schedule(
+    request: ScheduleNameRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    await _require_admin(db, user)
+    from waymark import pause_schedule  # type: ignore[import]
+
+    workflow_cls = _workflow_class(request.workflow)
+    if workflow_cls is None:
+        raise HTTPException(status_code=422, detail="unknown workflow")
+    await pause_schedule(workflow_cls, schedule_name=request.schedule_name)
+    return {"paused": True}
+
+
+@router.post("/schedules/delete")
+async def api_delete_schedule(
+    request: ScheduleNameRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    await _require_admin(db, user)
+    from waymark import delete_schedule  # type: ignore[import]
+
+    workflow_cls = _workflow_class(request.workflow)
+    if workflow_cls is None:
+        raise HTTPException(status_code=422, detail="unknown workflow")
+    await delete_schedule(workflow_cls, schedule_name=request.schedule_name)
+    return {"deleted": True}
+
+
+def register_api_routes(app: Any) -> None:
+    """Mount the headless API router on the FastAPI app."""
+    app.include_router(router)

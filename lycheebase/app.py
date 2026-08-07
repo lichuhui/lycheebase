@@ -1,0 +1,129 @@
+"""Mountaineer application assembly.
+
+Creates the ``AppController``, registers core controllers, and applies global
+metadata and logging middleware.
+"""
+
+from importlib.metadata import PackageNotFoundError, distribution
+from pathlib import Path
+
+from mountaineer import AppController
+from mountaineer.client_compiler.postcss import PostCSSBundler
+from mountaineer.plugin import BuildConfig, MountaineerPlugin
+from mountaineer.render import LinkAttribute, Metadata
+from mountaineer_auth.controllers.signup_controller import SignupController as PluginSignupController
+from mountaineer_auth.plugin import AUTH_PLUGIN_CONTROLLERS
+from mountaineer_auth.views import get_auth_view_path
+
+from lycheebase.config import AppConfig, get_config
+from lycheebase.services.db import ensure_waymark_env
+from lycheebase.controllers.api import register_api_routes  # type: ignore[import]
+from lycheebase.controllers.console import (
+    AccountsController,
+    AnalyticsController,
+    ApiKeysController,
+    AuditController,
+    AutomationController,
+    ConfigurationController,
+    EmailTemplatesController,
+    CollectionsController,
+    DashboardController,
+    GroupsController,
+    MacrosController,
+    MigrationsController,
+    RecordsController,
+    RolesController,
+    UsersController,
+    WorkersController,
+    WorkflowsController,
+)  # type: ignore[import]
+
+
+from lycheebase.controllers.auth import SignupController as TenantSignupController  # type: ignore[import]
+from lycheebase.controllers.health import register_health_routes  # type: ignore[import]
+from lycheebase.controllers.home import HomeController  # type: ignore[import]
+from lycheebase.services.middleware import (  # type: ignore[import]
+    RateLimitMiddleware,
+    SecurityHeadersMiddleware,
+)
+
+
+def _view_root(config: AppConfig) -> tuple[AppConfig, Path | None]:
+    """Resolve the views dir, falling back to the local package when running
+    from a bare checkout (``lycheebase`` not installed as a distribution)."""
+    if config.PACKAGE:
+        try:
+            distribution(config.PACKAGE)
+        except PackageNotFoundError:
+            return config.model_copy(update={"PACKAGE": None}), Path(__file__).parent / "views"
+    return config, None
+
+
+def create_app() -> AppController:
+    """Build and return the assembled LycheeBase Mountaineer application."""
+    config, view_root = _view_root(get_config())
+    ensure_waymark_env(config)
+    global_metadata = Metadata(
+        title=config.APP_NAME,
+        links=[
+            LinkAttribute(
+                rel="stylesheet",
+                href="/static/app_main.css",
+            ),
+        ],
+    )
+
+    controller = AppController(
+        config=config,
+        name=config.APP_NAME,
+        version=config.APP_VERSION,
+        global_metadata=global_metadata,
+        custom_builders=[PostCSSBundler()],
+        view_root=view_root,
+    )
+
+    # Core controllers
+    controller.register(HomeController())
+    # M5 admin console pages
+    controller.register(DashboardController())
+    controller.register(CollectionsController())
+    controller.register(AutomationController())
+    controller.register(RecordsController())
+    controller.register(AuditController())
+    controller.register(GroupsController())
+    controller.register(UsersController())
+    controller.register(RolesController())
+    controller.register(MacrosController())
+    controller.register(MigrationsController())
+    controller.register(AccountsController())
+    controller.register(AnalyticsController())
+    controller.register(ApiKeysController())
+    controller.register(WorkflowsController())
+    controller.register(ConfigurationController())
+    controller.register(EmailTemplatesController())
+    controller.register(WorkersController())
+
+    # Health probes: exact-path FastAPI routes (/health, /ready, /live)
+    register_health_routes(controller.app)
+
+    # Headless BaaS API (/api/v1/*) + BaaS middleware (rate limit, security headers)
+    register_api_routes(controller.app)
+    controller.app.add_middleware(RateLimitMiddleware)
+    controller.app.add_middleware(SecurityHeadersMiddleware)
+
+    # Auth plugin (login / signup / logout / verify / reset)
+    # Replace the plugin's SignupController with the tenant-provisioning
+    # subclass; everything else (login/verify/reset + JWT sessions) stays.
+    auth_controllers = [
+        TenantSignupController if c is PluginSignupController else c
+        for c in AUTH_PLUGIN_CONTROLLERS
+    ]
+    auth_plugin = MountaineerPlugin(
+        name="mountaineer-auth",
+        controllers=auth_controllers,
+        view_root=get_auth_view_path(""),
+        build_config=BuildConfig(custom_builders=[PostCSSBundler()]),
+    )
+    controller.register(auth_plugin)
+
+    return controller

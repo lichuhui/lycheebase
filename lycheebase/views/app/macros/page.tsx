@@ -1,0 +1,107 @@
+// @ts-nocheck
+// SQL Macros: list + create stored macro fragments (PRD M5).
+import { useEffect, useState } from "react";
+import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { apiPost } from "../../lib/api";
+import { useServer } from "./_server";
+
+type Macro = { name: string; description: string | null; is_active: boolean };
+
+export default function MacrosPage() {
+  const serverState = useServer();
+  const [macros, setMacros] = useState<Macro[]>([]);
+  const [error, setError] = useState("");
+  const [name, setName] = useState("");
+  const [body, setBody] = useState("");
+
+  const load = () => {
+    apiPost<{ macros: Macro[] }>("/api/v1/macros/list", {})
+      .then((r) => setMacros(r.macros))
+      .catch((err: Error) => setError(err.message));
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const create = async () => {
+    try {
+      await apiPost("/api/v1/macros/create", { name, body });
+      setName("");
+      setBody("");
+      setError("");
+      load();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  return (
+    <ConsoleShell active="/macros">
+      <h1>SQL Macros</h1>
+      <p className="muted">{serverState.app_name}</p>
+      <ErrorNote message={error} />
+
+      <Card title="Create macro">
+        <div className="form-row">
+          <label htmlFor="macro-name">Name</label>
+          <input
+            id="macro-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. @my_condition"
+          />
+        </div>
+        <div className="form-row">
+          <label htmlFor="macro-body">SQL fragment</label>
+          <input
+            id="macro-body"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder={"e.g. \"status\" = 'active'"}
+          />
+        </div>
+        <button type="button" onClick={create}>
+          Create
+        </button>
+        <p className="muted">Fragments are inlined into rule WHERE clauses; DML/`;` rejected.</p>
+      </Card>
+
+      <Card title={`${macros.length} macro(s)`}>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Description</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {macros.map((m) => (
+              <tr key={m.name}>
+                <td>
+                  <code>{m.name}</code>
+                </td>
+                <td className="muted">{m.description ?? "—"}</td>
+                <td>
+                  {m.is_active ? (
+                    <Badge kind="ok">active</Badge>
+                  ) : (
+                    <Badge kind="warn">inactive</Badge>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {macros.length === 0 ? (
+              <tr>
+                <td colSpan={3} className="muted">
+                  No macros yet.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </Card>
+    </ConsoleShell>
+  );
+}

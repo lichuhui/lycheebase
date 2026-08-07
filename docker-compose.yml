@@ -1,0 +1,74 @@
+services:
+  postgres:
+    image: ghcr.io/piercefreeman/autopg:pg18-latest
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lycheebase}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lycheebase}
+      POSTGRES_DB: ${POSTGRES_DB:-lycheebase}
+    ports:
+      - "5433:5432"  # host 5432 is the local dev Postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-lycheebase} -d ${POSTGRES_DB:-lycheebase}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    ports:
+      - "5006:5006"
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-lycheebase}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lycheebase}
+      POSTGRES_DB: ${POSTGRES_DB:-lycheebase}
+      POSTGRES_PORT: 5432
+      API_SECRET_KEY: ${API_SECRET_KEY:-dev-secret-change-me}
+      WAYMARK_DATABASE_URL: postgresql://${POSTGRES_USER:-lycheebase}:${POSTGRES_PASSWORD:-lycheebase}@postgres:5432/${POSTGRES_DB:-lycheebase}
+      WAYMARK_USER_MODULE: lycheebase.workflows
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # migrate is idempotent: fails cleanly when the DB is already current
+    command: ["sh", "-c", "uv run migrate-apply || true && uv run runserver --host 0.0.0.0 --port 5006"]
+  # Waymark worker pool (PRD M4/M6). Uses the prebuilt app image; the bridge
+  # singleton boots on first workflow dispatch (or run waymark-boot-singleton).
+  workers:
+    image: localhost/lycheebase_app
+    # The bridge binds 127.0.0.1 only; the worker shares the app container's
+    # network namespace to reach it. (podman-compose may need manual podman run
+    # with --network container:lycheebase_app_1 for this.)
+    network_mode: "service:app"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-lycheebase}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lycheebase}
+      POSTGRES_DB: ${POSTGRES_DB:-lycheebase}
+      POSTGRES_PORT: 5432
+      WAYMARK_DATABASE_URL: postgresql://${POSTGRES_USER:-lycheebase}:${POSTGRES_PASSWORD:-lycheebase}@postgres:5432/${POSTGRES_DB:-lycheebase}
+      WAYMARK_USER_MODULE: lycheebase.workflows
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["uv", "run", "lycheebase", "workflow-worker", "--bridge", "127.0.0.1:24117"]
+
+  # Waymark worker pool (PRD M4/M6). Disabled by default until workflows are defined.
+  # workers:
+  #   build: .
+  #   environment:
+  #     WAYMARK_DATABASE_URL: postgresql://${POSTGRES_USER:-lycheebase}:${POSTGRES_PASSWORD:-lycheebase}@postgres:5432/${POSTGRES_DB:-lycheebase}
+  #     WAYMARK_USER_MODULE: lycheebase.workflows
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   command: ["uv", "run", "waymark-start-workers"]
+
+volumes:
+  postgres_data:
