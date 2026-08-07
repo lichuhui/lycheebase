@@ -16,7 +16,7 @@ from ulid import ULID
 
 from lycheebase.services.audit import write_audit
 from lycheebase.services.automation import enqueue_webhooks, fire_record_hooks
-from lycheebase.services.events import publish as publish_event
+from lycheebase.services.events import publish_async as publish_event
 from lycheebase.services.macros import MacroContext
 from lycheebase.services.rules import RuleDenied, RuleService
 from lycheebase.services.types import get_field_type, validate_value
@@ -353,7 +353,7 @@ class RecordService:
         await self._fire_automation(
             collection, account_id, "create", record_id, normalized, created_by
         )
-        publish_event("create", collection.name, record_id, account_id, normalized)
+        await publish_event("create", collection.name, record_id, account_id, normalized)
         return record or {}
 
     async def create_records(
@@ -510,7 +510,7 @@ class RecordService:
             normalized,
             (viewer.user_id or "") if viewer else "",
         )
-        publish_event("update", collection.name, record_id, account_id, normalized)
+        await publish_event("update", collection.name, record_id, account_id, normalized)
         return record
 
     async def delete_record(
@@ -564,7 +564,7 @@ class RecordService:
                 {},
                 (viewer.user_id or "") if viewer else "",
             )
-            publish_event("delete", collection.name, record_id, account_id, {})
+            await publish_event("delete", collection.name, record_id, account_id, {})
         return deleted
 
     async def delete_records(

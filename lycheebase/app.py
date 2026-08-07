@@ -4,7 +4,9 @@ Creates the ``AppController``, registers core controllers, and applies global
 metadata and logging middleware.
 """
 
+import asyncio
 from importlib.metadata import PackageNotFoundError, distribution
+from typing import Any
 from pathlib import Path
 
 from mountaineer import AppController
@@ -110,6 +112,34 @@ def create_app() -> AppController:
     register_api_routes(controller.app)
     controller.app.add_middleware(RateLimitMiddleware)
     controller.app.add_middleware(SecurityHeadersMiddleware)
+
+    # Start Postgres LISTEN/NOTIFY event fan-out on first request (PRD M6).
+    # Mountaineer's AppController.app does not expose Starlette lifespan hooks,
+    # so a tiny startup middleware lazily boots the listener once per process.
+    from lycheebase.services import events as _events
+    from lycheebase.services.db import dsn_from_config
+
+    _listener_lock: asyncio.Lock = asyncio.Lock()
+    _listener_started: bool = False
+
+    async def _ensure_listener() -> None:
+        nonlocal _listener_started
+        if not _listener_started:
+            async with _listener_lock:
+                if not _listener_started:
+                    await _events.start_postgres_listener(dsn_from_config(get_config()))
+                    _listener_started = True
+
+    class _EventListenerMiddleware:
+        def __init__(self, asgi_app: Any) -> None:
+            self.asgi_app = asgi_app
+
+        async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+            if scope.get("type") == "http":
+                asyncio.create_task(_ensure_listener())
+            await self.asgi_app(scope, receive, send)
+
+    controller.app.add_middleware(_EventListenerMiddleware)
 
     # Auth plugin (login / signup / logout / verify / reset)
     # Replace the plugin's SignupController with the tenant-provisioning
