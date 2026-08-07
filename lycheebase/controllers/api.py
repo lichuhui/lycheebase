@@ -220,6 +220,8 @@ async def _require_admin(db: DBConnection, user: User) -> str:
 
 
 def _as_http_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, HTTPException):
+        return exc
     if isinstance(exc, RuleDenied):
         return HTTPException(status_code=403, detail=str(exc))
     if isinstance(exc, (QueryError, ValueError)):

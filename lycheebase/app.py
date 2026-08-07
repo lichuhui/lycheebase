@@ -20,6 +20,7 @@ from mountaineer_auth.views import get_auth_view_path
 from lycheebase.config import AppConfig, get_config
 from lycheebase.services.db import ensure_waymark_env
 from lycheebase.controllers.api import register_api_routes  # type: ignore[import]
+from lycheebase.controllers.api_ext import register_ext_routes  # type: ignore[import]
 from lycheebase.controllers.console import (
     AccountsController,
     AnalyticsController,
@@ -110,6 +111,7 @@ def create_app() -> AppController:
 
     # Headless BaaS API (/api/v1/*) + BaaS middleware (rate limit, security headers)
     register_api_routes(controller.app)
+    register_ext_routes(controller.app)
     controller.app.add_middleware(RateLimitMiddleware)
     controller.app.add_middleware(SecurityHeadersMiddleware)
 

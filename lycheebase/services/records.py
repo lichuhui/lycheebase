@@ -700,6 +700,186 @@ class RecordService:
             },
         )
 
+    async def count_records(
+        self,
+        *,
+        collection: Any,
+        account_id: str,
+        filters: Any = None,
+        scoped: bool = True,
+        viewer: MacroContext | None = None,
+    ) -> int:
+        """Count records matching filters (account-scoped unless public)."""
+        field_types = await self.all_field_types(collection.id)
+        if scoped:
+            await self._set_account_context(account_id)
+        params: list[Any] = []
+        where: list[str] = []
+        if scoped:
+            params.append(account_id)
+            where.append('"account_id" = $1')
+        rule_condition = await self._rule_condition(
+            collection, "list", field_types, params, viewer
+        )
+        if rule_condition:
+            where.append(rule_condition)
+        if filters:
+            where.append(compile_filter(filters, field_types, params))
+        computed = await self.computed_fields(collection.id)
+        where_sql = f"WHERE {' AND '.join(where)} " if where else ""
+        if computed:
+            where_sql = self._substitute_computed(where_sql, computed)
+        row = await self.db.conn.fetchrow(
+            f'SELECT count(*)::int AS n FROM "{collection.physical_table}" {where_sql}',
+            *params,
+        )
+        return int(row["n"] or 0) if row else 0
+
+    async def get_records(
+        self,
+        *,
+        collection: Any,
+        account_id: str,
+        record_ids: list[str],
+        scoped: bool = True,
+        viewer: MacroContext | None = None,
+    ) -> list[dict[str, Any]]:
+        """Fetch many records by id (batch, order preserved)."""
+        if not record_ids:
+            return []
+        field_types = await self.all_field_types(collection.id)
+        if scoped:
+            await self._set_account_context(account_id)
+        placeholders = ", ".join(f"${i + 1}" for i in range(len(record_ids)))
+        params: list[Any] = list(record_ids)
+        base_where = f'"id" IN ({placeholders})'
+        if scoped:
+            params.append(account_id)
+            base_where += f" AND account_id = ${len(params)}"
+        rule_params = list(params)
+        view_rule = await self._rule_condition(
+            collection,
+            "view",
+            {**field_types, "id": "text", "account_id": "text"},
+            rule_params,
+            viewer,
+        )
+        if view_rule:
+            base_where += f" AND {view_rule}"
+        sql = f'SELECT * FROM "{collection.physical_table}" WHERE {base_where}'
+        rows = await self.db.conn.fetch(sql, *params)
+        decoded = [await self._row_to_dict(row, field_types) for row in rows]
+        if viewer is not None:
+            decoded = await RuleService(self.db).apply_read_rules(
+                collection, "view", decoded, viewer
+            )
+        return decoded
+
+    async def search_records(
+        self,
+        *,
+        collection: Any,
+        account_id: str,
+        query: str,
+        fields: list[str],
+        limit: int = 20,
+        scoped: bool = True,
+        viewer: MacroContext | None = None,
+    ) -> list[dict[str, Any]]:
+        """ILIKE substring search across text-ish fields."""
+        if limit < 1 or limit > 1000:
+            raise QueryError("limit must be between 1 and 1000")
+        if not query:
+            return []
+        field_types = await self.all_field_types(collection.id)
+        if scoped:
+            await self._set_account_context(account_id)
+        searchable = [
+            f for f in fields if f in field_types and "text" in field_types[f]
+        ]
+        if not searchable:
+            raise QueryError("no searchable (text) fields")
+        params: list[Any] = []
+        where: list[str] = []
+        if scoped:
+            params.append(account_id)
+            where.append('"account_id" = $1')
+        rule_condition = await self._rule_condition(
+            collection, "list", field_types, params, viewer
+        )
+        if rule_condition:
+            where.append(rule_condition)
+        params.append(f"%{query}%")
+        where.append(
+            "(" + " OR ".join(f'"{f}" ILIKE ${len(params)}' for f in searchable) + ")"
+        )
+        params.append(limit)
+        sql = (
+            f'SELECT * FROM "{collection.physical_table}" '
+            f"WHERE {' AND '.join(where)} LIMIT ${len(params)}"
+        )
+        rows = await self.db.conn.fetch(sql, *params)
+        decoded = [await self._row_to_dict(row, field_types) for row in rows]
+        if viewer is not None:
+            decoded = await RuleService(self.db).apply_read_rules(
+                collection, "list", decoded, viewer
+            )
+        return decoded
+
+    async def update_records(
+        self,
+        *,
+        collection: Any,
+        account_id: str,
+        filters: Any,
+        data: dict[str, Any],
+        viewer: MacroContext | None = None,
+    ) -> int:
+        """Bulk update: apply the same field changes to every record matching filters."""
+        if not data:
+            raise QueryError("no fields to update")
+        await self._set_account_context(account_id)
+        field_types = await self.all_field_types(collection.id)
+        await self._check_write_fields(collection, "update", data, viewer)
+        normalized = await self._validate_record_data(field_types, data)
+        sets: list[str] = []
+        params: list[Any] = []
+        for name, value in normalized.items():
+            params.append(value)
+            definition = get_field_type(field_types[name])
+            sets.append(f'"{name}" = ${len(params)}{definition.cast}')
+        sets.append("updated_at = now()")
+        params.append(account_id)
+        where: list[str] = ['"account_id" = $' + str(len(params))]
+        rule_condition = await self._rule_condition(
+            collection,
+            "update",
+            {**field_types, "id": "text", "account_id": "text"},
+            params,
+            viewer,
+        )
+        if rule_condition:
+            where.append(rule_condition)
+        if filters:
+            where.append(compile_filter(filters, field_types, params))
+        sql = (
+            f'UPDATE "{collection.physical_table}" SET {", ".join(sets)} '
+            f"WHERE {' AND '.join(where)}"
+        )
+        result = await self.db.conn.execute(sql, *params)
+        count = int((result or "UPDATE 0").split()[-1])
+        await write_audit(
+            self.db,
+            account_id=account_id,
+            user_id=(viewer.user_id or account_id) if viewer else account_id,
+            action="update_many",
+            collection_name=collection.name,
+            collection_id=collection.id,
+            record_id=None,
+            payload={"filters": filters, "data": normalized, "count": count},
+        )
+        return count
+
     async def export_records(
         self, *, collection: Any, account_id: str
     ) -> list[dict[str, Any]]:

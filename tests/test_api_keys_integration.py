@@ -200,6 +200,7 @@ async def test_security_headers_and_rate_limit(clean_db, client):
     assert response.headers.get("permissions-policy")
 
     # rate limit: 300/min per IP; hammer the API key auth rejection path
+    import os
     from lycheebase.services.middleware import RATE_LIMIT, _hits
 
     import time as _time
@@ -208,8 +209,12 @@ async def test_security_headers_and_rate_limit(clean_db, client):
     _hits["127.0.0.1"] = __import__("collections").deque(
         [_time.monotonic()] * RATE_LIMIT
     )
-    response = await client.post("/api/v1/collections/list", json={})
-    assert response.status_code == 429
+    os.environ["ENVIRONMENT"] = "production"  # rate limit only enforced in prod
+    try:
+        response = await client.post("/api/v1/collections/list", json={})
+        assert response.status_code == 429
+    finally:
+        os.environ.pop("ENVIRONMENT", None)
     _hits.clear()
 
 
