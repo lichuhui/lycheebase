@@ -10,12 +10,11 @@ issues the JWT session cookie, and lands on the dashboard.
 import secrets
 from typing import Any, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from iceaxe import DBConnection
 from iceaxe.mountaineer import DatabaseDependencies
 from mountaineer_auth.authorize import authorize_response  # type: ignore[import]
-from pydantic import BaseModel
 
 from lycheebase.config import get_config
 from lycheebase.services.oauth import find_or_create_user
@@ -30,11 +29,6 @@ from lycheebase.services.saml import (
 router = APIRouter(prefix="/auth/saml", tags=["saml"])
 
 _RELAY_COOKIE = "saml_relay"
-
-
-class SamlResponseBody(BaseModel):
-    SAMLResponse: str
-    RelayState: str | None = None
 
 
 def _acs_url(request: Request, provider: str) -> str:
@@ -72,7 +66,10 @@ async def saml_login(provider: str, request: Request) -> RedirectResponse:
 async def saml_acs(
     provider: str,
     request: Request,
-    body: SamlResponseBody,
+    # SAML HTTP-POST binding submits a form-encoded body (SAMLResponse +
+    # RelayState), per the spec — not JSON.
+    SAMLResponse: str = Form(...),
+    RelayState: str | None = Form(default=None),
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> RedirectResponse:
     try:
@@ -82,11 +79,11 @@ async def saml_acs(
 
     # RelayState round-trips the AuthnRequest ID; reject mismatches.
     relay = request.cookies.get(_RELAY_COOKIE)
-    if body.RelayState and relay and body.RelayState != relay:
+    if RelayState and relay and RelayState != relay:
         raise HTTPException(status_code=400, detail="relay state mismatch")
 
     try:
-        saml_xml = decode_saml_response(body.SAMLResponse)
+        saml_xml = decode_saml_response(SAMLResponse)
         info: dict[str, Any] = parse_response(
             saml_xml,
             provider_cfg,

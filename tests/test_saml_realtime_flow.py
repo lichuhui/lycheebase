@@ -209,7 +209,7 @@ async def test_saml_full_flow_over_http(clean_db, client, mock_idp):
     # 4) submit to the ACS (browser behavior) — signature verified, user created
     response = await client.post(
         "/auth/saml/mockidp/acs",
-        json={"SAMLResponse": saml_response},
+        data={"SAMLResponse": saml_response},
     )
     assert response.status_code == 307, response.text
     assert response.headers["location"].endswith("/dashboard")

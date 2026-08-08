@@ -164,10 +164,7 @@ async def test_saml_acs_provisions_user_and_session(
     saml_xml = _signed_response_xml(idp_key=idp_keys[0], idp_cert=cert, email=email, acs_url=acs_url)
     response = await client.post(
         "/auth/saml/mockidp/acs",
-        json={
-            "SAMLResponse": base64.b64encode(saml_xml.encode()).decode(),
-            "RelayState": None,
-        },
+        data={"SAMLResponse": base64.b64encode(saml_xml.encode()).decode()},
     )
 
     assert response.status_code == 307
@@ -210,7 +207,7 @@ async def test_saml_acs_rejects_tampered_signature(client, idp_keys):
     )
     response = await client.post(
         "/auth/saml/mockidp/acs",
-        json={"SAMLResponse": base64.b64encode(saml_xml.encode()).decode()},
+        data={"SAMLResponse": base64.b64encode(saml_xml.encode()).decode()},
     )
     assert response.status_code == 400
 
