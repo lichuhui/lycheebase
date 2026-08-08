@@ -25,6 +25,7 @@ lycheebase/views/_server/
 lycheebase/views/**/_server/
 lycheebase/views/_ssr/
 lycheebase/views/_static/
+lycheebase/views/_metadata/
 lycheebase/views/dist/
 
 # Mountaineer build artifacts

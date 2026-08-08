@@ -18,6 +18,9 @@ RUN uv sync --frozen --no-dev
 # Frontend views: install JS deps; dev server compiles SSR at runtime
 COPY lycheebase/views ./lycheebase/views
 RUN cd /app/lycheebase/views && pnpm install --config.confirmModulesPurge=false 2>/dev/null || true
+# AOT-compile the frontend + SSR bundles so production starts without a
+# runtime compile (dev mode pays ~60-90s on first SSR request).
+RUN cd /app && .venv/bin/python -c "from mountaineer.cli import handle_build; handle_build(webcontroller='lycheebase.main:controller')"
 
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 5006
