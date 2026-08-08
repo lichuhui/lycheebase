@@ -13,7 +13,7 @@ from typing import Any
 
 from ulid import ULID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from iceaxe import DBConnection
 from iceaxe.mountaineer import DatabaseDependencies
 from mountaineer_auth.dependencies import require_valid_user
@@ -2274,3 +2274,40 @@ async def api_ext_count_collections(
         account_id,
     )
     return {"count": row["n"]}
+
+
+# ---------------------------------------------------------------------------
+# M10: OpenAPI documentation (dedicated controller acceptance item)
+# ---------------------------------------------------------------------------
+
+
+class OpenApiDocRequest(BaseModel):
+    pass
+
+
+@router.get("/openapi.json")
+async def api_ext_openapi_json(
+    request: Request,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Full OpenAPI 3.1 schema of the headless API (admin-only docs)."""
+    await _require_admin(db, user)
+    schema = request.app.openapi()
+    return schema
+
+
+@router.get("/docs")
+async def api_ext_docs_html(
+    request: Request,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> Any:
+    """Swagger UI page for the headless API (admin-only)."""
+    from fastapi.openapi.docs import get_swagger_ui_html
+
+    await _require_admin(db, user)
+    return get_swagger_ui_html(
+        openapi_url="/api/v1/openapi.json",
+        title="LycheeBase BaaS API",
+    )

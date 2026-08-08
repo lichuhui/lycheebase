@@ -60,6 +60,7 @@ from lycheebase.controllers.auth import SignupController as TenantSignupControll
 from lycheebase.controllers.health import register_health_routes  # type: ignore[import]
 from lycheebase.controllers.home import HomeController  # type: ignore[import]
 from lycheebase.services.middleware import (  # type: ignore[import]
+    CorrelationIdMiddleware,
     RateLimitMiddleware,
     SecurityHeadersMiddleware,
 )
@@ -137,6 +138,7 @@ def create_app() -> AppController:
     # Headless BaaS API (/api/v1/*) + BaaS middleware (rate limit, security headers)
     register_api_routes(controller.app)
     register_ext_routes(controller.app)
+    controller.app.add_middleware(CorrelationIdMiddleware)
     controller.app.include_router(oauth_router)
     controller.app.include_router(saml_router)
     controller.app.add_middleware(RateLimitMiddleware)

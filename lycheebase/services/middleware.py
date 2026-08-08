@@ -58,6 +58,34 @@ SECURITY_HEADERS = {
 }
 
 
+class CorrelationIdMiddleware(BaseHTTPMiddleware):
+    """Stamps every request with a correlation ID (M1 acceptance).
+
+    Honors an inbound ``X-Correlation-ID`` (distributed tracing across
+    services); otherwise mints one. The ID is echoed on the response header
+    and attached to the request scope so loggers can include it.
+    """
+
+    def __init__(self, app: Any) -> None:
+        import logging
+
+        super().__init__(app)
+        self.logger = logging.getLogger("lycheebase.correlation")
+
+    async def dispatch(self, request: Request, call_next: Any):
+        import uuid
+
+        correlation_id = request.headers.get("X-Correlation-ID") or str(uuid.uuid4())
+        request.state.correlation_id = correlation_id
+        self.logger.info(
+            "request %s %s", request.method, request.url.path,
+            extra={"correlation_id": correlation_id},
+        )
+        response = await call_next(request)
+        response.headers["X-Correlation-ID"] = correlation_id
+        return response
+
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Adds security response headers to every response."""
 
