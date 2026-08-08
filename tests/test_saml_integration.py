@@ -167,7 +167,7 @@ async def test_saml_acs_provisions_user_and_session(
         data={"SAMLResponse": base64.b64encode(saml_xml.encode()).decode()},
     )
 
-    assert response.status_code == 307
+    assert response.status_code == 302
     assert response.headers["location"].endswith("/dashboard")
     assert client.cookies.get("access_key")
 

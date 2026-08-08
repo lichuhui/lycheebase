@@ -94,7 +94,9 @@ async def saml_acs(
 
     user = await find_or_create_user(db, f"saml-{provider}", info)
 
-    response = RedirectResponse(url="/dashboard", status_code=307)
+    # 302 (not 307): the ACS is a POST; a 307 would replay POST against the
+    # GET-only dashboard and 405.
+    response = RedirectResponse(url="/dashboard", status_code=302)
     response = authorize_response(
         response,
         user_id=cast(Any, user.id),  # ULID string via auth_compat shim

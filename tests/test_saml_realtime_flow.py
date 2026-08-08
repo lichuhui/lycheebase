@@ -213,7 +213,7 @@ async def test_saml_full_flow_over_http(clean_db, client, mock_idp):
         "/auth/saml/mockidp/acs",
         data={"SAMLResponse": saml_response},
     )
-    assert response.status_code == 307, response.text
+    assert response.status_code == 302, response.text
     assert response.headers["location"].endswith("/dashboard")
     assert client.cookies.get("access_key")
 
