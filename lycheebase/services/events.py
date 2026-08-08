@@ -44,8 +44,14 @@ def publish(event: str, collection: str, record_id: str, account_id: str, data: 
 async def publish_async(
     event: str, collection: str, record_id: str, account_id: str, data: dict[str, Any]
 ) -> None:
-    """In-process + cross-process publish via NOTIFY."""
-    publish(event, collection, record_id, account_id, data)
+    """In-process + cross-process publish.
+
+    When the LISTEN connection is live the event is published once, via
+    NOTIFY — the local listener forwards it into the in-process bus, so a
+    direct in-process publish would double-deliver to same-process
+    subscribers. Without a listener (bridge not booted) fall back to the
+    in-process bus directly.
+    """
     if _notify_conn is not None:
         try:
             payload = json.dumps(
@@ -60,6 +66,9 @@ async def publish_async(
             await _notify_conn.execute("SELECT pg_notify($1, $2)", "lycheebase_events", payload)
         except Exception as e:
             logger.warning("Postgres NOTIFY failed: %s", e)
+            publish(event, collection, record_id, account_id, data)
+    else:
+        publish(event, collection, record_id, account_id, data)
 
 
 def subscribe() -> asyncio.Queue[dict[str, Any]]:

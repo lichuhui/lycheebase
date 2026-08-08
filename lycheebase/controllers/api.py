@@ -1033,7 +1033,7 @@ async def api_observability(
 # ---------------------------------------------------------------------------
 
 
-@router.post("/stream")
+@router.get("/stream")
 async def api_realtime_stream(
     http_request: Request,
     user: User | None = Depends(peek_user),
