@@ -9,6 +9,7 @@ from mountaineer_auth.models import VerificationState as PluginVerificationState
 from lycheebase.models.api_key import ApiKey
 from lycheebase.models.email_template import EmailTemplate
 from lycheebase.models.file import FileModel
+from lycheebase.models.oauth import UserIdentity
 from lycheebase.models.automation import (
     CustomEndpoint,
     Hook,
@@ -55,4 +56,5 @@ __all__ = [
     "ApiKey",
     "EmailTemplate",
     "FileModel",
+    "UserIdentity",
 ]
