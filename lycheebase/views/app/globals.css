@@ -81,3 +81,76 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Compatibility layer: legacy page classes (pre-Tailwind UI kit) mapped to
+ * shadcn-style look so existing page content gains the new visual language
+ * without touching every page.
+ * --------------------------------------------------------------------------- */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50;
+  }
+  .card {
+    @apply rounded-lg border bg-card p-5 text-card-foreground shadow-sm;
+  }
+  .form-row {
+    @apply mb-3 flex flex-wrap items-center gap-2;
+  }
+  .form-row input,
+  .form-row select,
+  .form-row textarea {
+    @apply h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring;
+  }
+  .muted {
+    @apply text-sm text-muted-foreground;
+  }
+  .error {
+    @apply mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive;
+  }
+  .tabs {
+    @apply mb-4 flex gap-1 border-b;
+  }
+  .tabs a,
+  .tabs button {
+    @apply -mb-px border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground;
+  }
+  .tabs a.active,
+  .tabs button.active {
+    @apply border-primary font-medium text-foreground;
+  }
+  .stat-grid {
+    @apply mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4;
+  }
+  .stat {
+    @apply rounded-lg border bg-card p-4;
+  }
+  .stat strong {
+    @apply block text-2xl font-semibold;
+  }
+  .stat span {
+    @apply text-xs text-muted-foreground;
+  }
+
+}
+
+/* Tables: shadcn-style data table (unlayered — @layer @apply is unreliable
+   for element selectors under Tailwind 4 + Lightning CSS) */
+table {
+  @apply w-full text-sm;
+}
+thead {
+  @apply border-b;
+}
+thead th {
+  @apply px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground;
+}
+tbody tr {
+  @apply border-b transition-colors hover:bg-muted/50;
+}
+tbody td {
+  @apply px-3 py-2.5 align-middle;
+}
+code {
+  @apply rounded bg-muted px-1.5 py-0.5 text-[13px];
+}
