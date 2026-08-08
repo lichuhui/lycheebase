@@ -973,6 +973,28 @@ async def api_observability(
 ) -> dict[str, Any]:
     """Waymark queue depth, worker health, instance counts (admin)."""
     await _require_admin(db, user)
+    # The Waymark bridge creates its runtime tables on first boot; before
+    # that (fresh CI DB, no worker yet) report empty instead of 500.
+    existing = {
+        row["table_name"]
+        for row in await db.conn.fetch(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema = 'public'"
+        )
+    }
+    waymark_tables = {
+        "queued_instances", "worker_status", "runner_instances",
+        "workflow_schedules",
+    }
+    if not waymark_tables.issubset(existing):
+        return {
+            "queue_depth": 0,
+            "workers": [],
+            "instances": 0,
+            "instances_by_status": {},
+            "schedules": 0,
+            "waymark_ready": False,
+        }
     queue_depth = await db.conn.fetchval(
         "SELECT count(*) FROM queued_instances"
     )

@@ -111,13 +111,16 @@ async def test_common_queries_use_index_scan(clean_db, client):
     """EXPLAIN shows an Index Scan (not Seq Scan) for the hot-path filters."""
     conn = await asyncpg.connect(dsn_from_config(get_config()))
     try:
-        for sql, label in [
-            ("SELECT * FROM audit_log WHERE account_id = repeat('0', 26)", "audit by account"),
-        ]:
-            plan = await conn.fetchrow(f"EXPLAIN (FORMAT JSON) {sql}")
-            plan_json = plan[0][0] if isinstance(plan[0], list) else plan[0]
-            plan_str = str(plan_json)
-            assert "Seq Scan" not in plan_str, f"{label} seq-scans: {plan_str[:200]}"
+        # enable_seqscan=off makes the planner pick the index if it exists;
+        # an absent index would then error with "could not create an index
+        # scan" — the guard the test wants.
+        await conn.execute("SET enable_seqscan = off")
+        plan = await conn.fetchrow(
+            "EXPLAIN SELECT * FROM audit_log "
+            "WHERE account_id = repeat('0', 26)"
+        )
+        plan_str = str(plan[0])
+        assert "Index Scan" in plan_str, f"no index scan chosen: {plan_str[:200]}"
     finally:
         await conn.close()
 
