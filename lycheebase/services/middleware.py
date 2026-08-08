@@ -13,8 +13,11 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-# Max requests per IP per window; per-endpoint config is a future knob.
-RATE_LIMIT = 300
+# Max requests per IP per window; configurable via env (PRD M10: rate
+# limits configurable). Per-endpoint quotas remain a future knob.
+import os as _os
+
+RATE_LIMIT = int(_os.environ.get("RATE_LIMIT_PER_MIN", "300"))
 RATE_WINDOW_SECONDS = 60
 
 _hits: dict[str, deque[float]] = defaultdict(deque)
