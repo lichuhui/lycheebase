@@ -3,7 +3,7 @@ FROM docker.io/library/python:3.14-slim AS base
 WORKDIR /app
 
 # Install uv (the venv manager this project uses) + build deps for asyncpg
-RUN pip install --no-cache-dir --index-url https://pypi.tuna.tsinghua.edu.cn/simple uv \
+RUN pip install --no-cache-dir uv \
     && apt-get update && apt-get install -y --no-install-recommends \
         build-essential libpq-dev nodejs npm \
     && npm config set registry https://registry.npmmirror.com \
@@ -13,7 +13,7 @@ RUN pip install --no-cache-dir --index-url https://pypi.tuna.tsinghua.edu.cn/sim
 # Install the project (deps + package) — uv handles the venv inside /app/.venv
 COPY pyproject.toml uv.lock README.md ./
 COPY lycheebase ./lycheebase
-ENV UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple
+ENV UV_DEFAULT_INDEX=https://pypi.org/simple
 RUN uv sync --frozen --no-dev
 # Frontend views: install JS deps; dev server compiles SSR at runtime
 COPY lycheebase/views ./lycheebase/views
