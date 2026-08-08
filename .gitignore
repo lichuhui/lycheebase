@@ -23,6 +23,8 @@ node_modules/
 lycheebase/views/node_modules/
 lycheebase/views/_server/
 lycheebase/views/**/_server/
+lycheebase/views/_ssr/
+lycheebase/views/_static/
 lycheebase/views/dist/
 
 # Mountaineer build artifacts
