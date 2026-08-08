@@ -240,7 +240,7 @@ async def test_field_visibility_and_masking(clean_db, client):
         f"/api/v1/collections/{collection['id']}/records/list", json={}
     )
     record = response.json()["records"][0]
-    assert set(record.keys()) == {"name", "email"}
+    assert set(record.keys()) == {"name", "email", "id"}  # id always visible
     # masking applied: email masked (no pii_access group)
     assert record["email"] == "j***@example.com"
 

@@ -238,7 +238,8 @@ class RuleService:
         shaped: list[dict[str, Any]] = []
         for record in records:
             if visible is not None:
-                record = {k: v for k, v in record.items() if k in visible}
+                # The primary key is never masked — clients need it to address rows.
+                record = {k: v for k, v in record.items() if k == "id" or k in visible}
             if masks:
                 record = {
                     k: mask_value(v, masks[k]) if k in masks else v
