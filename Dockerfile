@@ -14,7 +14,7 @@ RUN pip install --no-cache-dir uv \
 COPY pyproject.toml uv.lock README.md ./
 COPY lycheebase ./lycheebase
 ENV UV_DEFAULT_INDEX=https://pypi.org/simple
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen  # includes dev deps (ty) so `uv run` boots with no downloads
 # Frontend views: install JS deps; dev server compiles SSR at runtime
 COPY lycheebase/views ./lycheebase/views
 RUN cd /app/lycheebase/views && pnpm install --config.confirmModulesPurge=false 2>/dev/null || true
