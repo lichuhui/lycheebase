@@ -131,7 +131,6 @@
   .stat span {
     @apply text-xs text-muted-foreground;
   }
-
 }
 
 /* Tables: shadcn-style data table (unlayered — @layer @apply is unreliable

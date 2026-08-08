@@ -7,6 +7,9 @@ import {
   Boxes,
   Building2,
   CalendarClock,
+  Check,
+  ChevronsUpDown,
+  CircleUserRound,
   Code2,
   Cog,
   Database,
@@ -21,6 +24,8 @@ import {
   Mail,
   Monitor,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Server,
   Settings,
   ShieldCheck,
@@ -159,73 +164,70 @@ export function Dropdown({
   trigger: React.ReactNode;
   items: Array<{
     label: React.ReactNode;
-    onClick?: () => void;
     active?: boolean;
     icon?: React.ReactNode;
+    href?: string;
+    action?: string;
+    value?: string;
   }>;
   align?: "left" | "right";
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
-
+  const actionAttr = (item: (typeof items)[number]) => {
+    if (item.action === "signout") return { "data-signout": "" };
+    if (item.action === "switch") return { "data-switch-account": item.value };
+    if (item.action === "lang") return { "data-lang": item.value };
+    return {};
+  };
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative" data-dropdown>
       <button
         type="button"
         aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setOpen((o) => !o);
-          }
-        }}
+        data-dropdown-trigger
         className="cursor-pointer border-0 bg-transparent p-0"
       >
         {trigger}
       </button>
-      {open ? (
-        <div
-          className={cn(
-            "absolute z-50 mt-1 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md",
-            align === "right" ? "right-0" : "left-0",
-          )}
-        >
-          {items.map((item, i) => (
-            <button
+      <div
+        className={cn(
+          "absolute z-50 mt-1 hidden min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md",
+          align === "right" ? "right-0" : "left-0",
+        )}
+        data-dropdown-menu
+      >
+        {items.map((item, i) =>
+          item.href ? (
+            <a
               key={i}
+              href={item.href}
               className={cn(
                 "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground",
                 item.active && "bg-accent text-accent-foreground",
               )}
-              onClick={() => {
-                setOpen(false);
-                item.onClick?.();
-              }}
+            >
+              {item.icon}
+              {item.label}
+            </a>
+          ) : (
+            <button
+              key={i}
+              type="button"
+              className={cn(
+                "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground",
+                item.active && "bg-accent text-accent-foreground",
+              )}
+              {...actionAttr(item)}
             >
               {item.icon}
               {item.label}
             </button>
-          ))}
-        </div>
-      ) : null}
+          ),
+        )}
+      </div>
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Sidebar: categorized navigation (shadcn-admin style)
-// ---------------------------------------------------------------------------
 type NavItem = {
   href: string;
   labelKey: string;
@@ -293,49 +295,25 @@ const NAV_GROUPS: Array<{ labelKey: string; items: NavItem[] }> = [
 ];
 
 function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
   const { t } = useI18n();
-  const items = [
-    {
-      label: t("light"),
-      icon: <Sun size={14} />,
-      active: theme === "light",
-      onClick: () => setTheme("light"),
-    },
-    {
-      label: t("dark"),
-      icon: <Moon size={14} />,
-      active: theme === "dark",
-      onClick: () => setTheme("dark"),
-    },
-    {
-      label: t("system"),
-      icon: <Monitor size={14} />,
-      active: theme === "system",
-      onClick: () => setTheme("system"),
-    },
-  ];
+  // Native script (lib/interactions.js) cycles light -> dark -> system on click.
   return (
-    <Dropdown
-      align="right"
-      trigger={
-        <Button variant="ghost" size="icon" className="text-muted-foreground" title={t("theme")}>
-          {theme === "dark" ? (
-            <Moon size={16} />
-          ) : theme === "light" ? (
-            <Sun size={16} />
-          ) : (
-            <Monitor size={16} />
-          )}
-        </Button>
-      }
-      items={items}
-    />
+    <Button
+      variant="ghost"
+      size="icon"
+      className="text-muted-foreground"
+      title={t("theme")}
+      data-theme-toggle
+    >
+      <Sun size={16} data-theme-icon="light" />
+      <Moon size={16} data-theme-icon="dark" style={{ display: "none" }} />
+      <Monitor size={16} data-theme-icon="system" style={{ display: "none" }} />
+    </Button>
   );
 }
 
 function LanguageToggle() {
-  const { locale, setLocale, t } = useI18n();
+  const { locale, t } = useI18n();
   return (
     <Dropdown
       align="right"
@@ -345,8 +323,8 @@ function LanguageToggle() {
         </Button>
       }
       items={[
-        { label: "English", active: locale === "en", onClick: () => setLocale("en") },
-        { label: "中文", active: locale === "zh", onClick: () => setLocale("zh") },
+        { label: "English", active: locale === "en", action: "lang", value: "en" },
+        { label: "中文", active: locale === "zh", action: "lang", value: "zh" },
       ]}
     />
   );
@@ -354,46 +332,193 @@ function LanguageToggle() {
 
 export function Sidebar({ active }: { active: string }) {
   const { t } = useI18n();
+  const [collapsed, setCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("lb_sidebar") === "collapsed";
+  });
+  const [accounts, setAccounts] = useState<
+    Array<{ id: string; code: string; name: string; is_default: boolean }>
+  >([]);
+  const [me, setMe] = useState<{ email: string } | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("lb_sidebar", collapsed ? "collapsed" : "expanded");
+    }
+  }, [collapsed]);
+
+  useEffect(() => {
+    const headers = { "Content-Type": "application/json" };
+    fetch("/api/v1/accounts/list", {
+      method: "POST",
+      headers,
+      credentials: "same-origin",
+      body: "{}",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setAccounts(d.accounts ?? []))
+      .catch(() => {});
+    fetch("/api/v1/auth/me", { method: "POST", headers, credentials: "same-origin", body: "{}" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setMe({ email: d.email }))
+      .catch(() => {});
+  }, []);
+
+  const current = accounts.find((a) => a.is_default) ?? accounts[0];
+
+  const switchAccount = async (id: string) => {
+    try {
+      await fetch("/api/v1/accounts/switch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ id }),
+      });
+      window.location.reload();
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const signOut = () => {
+    window.location.href = "/auth/logout";
+  };
+
   return (
-    <aside className="flex h-full w-60 flex-col border-r bg-card">
-      <div className="flex h-14 items-center gap-2 border-b px-5">
-        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground text-sm font-bold">
-          L
-        </div>
-        <span className="font-semibold">{t("appName")}</span>
+    <aside
+      className={cn(
+        "flex h-full flex-col border-r bg-card transition-[width] duration-200",
+        collapsed ? "w-16" : "w-60",
+      )}
+      data-sidebar
+    >
+      {/* Header: workspace switcher (tenant) */}
+      <div
+        className={cn(
+          "flex h-14 items-center border-b",
+          collapsed ? "justify-center px-2" : "gap-2 px-3",
+        )}
+      >
+        <Dropdown
+          align="left"
+          trigger={
+            <div
+              className={cn(
+                "flex w-full items-center gap-2 rounded-md px-1 py-1 hover:bg-accent",
+                collapsed && "justify-center",
+              )}
+            >
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
+                {current ? current.code.replace(/\d/g, "").slice(0, 1) : "L"}
+              </div>
+              {!collapsed ? (
+                <>
+                  <span className="min-w-0 flex-1 truncate text-left text-sm font-semibold">
+                    {current ? current.name : t("appName")}
+                  </span>
+                  <ChevronsUpDown size={14} className="shrink-0 text-muted-foreground" />
+                </>
+              ) : null}
+            </div>
+          }
+          items={[
+            ...accounts.map((a) => ({
+              label: (
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span className="truncate">
+                    <span className="font-medium">{a.name}</span>
+                    <span className="ml-1 text-xs text-muted-foreground">{a.code}</span>
+                  </span>
+                  {a.is_default ? <Check size={13} className="shrink-0" /> : null}
+                </span>
+              ),
+              active: a.is_default,
+              action: "switch",
+              value: a.id,
+            })),
+            {
+              label: <span className="text-muted-foreground">{t("settings")}</span>,
+              href: "/accounts",
+            },
+          ]}
+        />
+        {/* collapse toggle */}
+        <button
+          type="button"
+          data-sidebar-toggle
+          className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+          title={collapsed ? t("navOverview") : t("navOverview")}
+        >
+          {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+        </button>
       </div>
+
+      {/* Nav groups */}
       <nav className="flex-1 overflow-y-auto px-3 py-4">
         {NAV_GROUPS.map((group) => (
-          <div key={group.labelKey} className="mb-5">
-            <p className="mb-1.5 px-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {t(group.labelKey)}
-            </p>
-            {group.items.map((item) => {
+          <div key={group.labelKey} className={cn("mb-5", collapsed && "mb-3")}>
+            {!collapsed ? (
+              <p className="mb-1.5 px-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {t(group.labelKey)}
+              </p>
+            ) : null}
+            {group.items.map((item: NavItem) => {
               const Icon = item.icon;
               return (
                 <a
                   key={item.href}
                   href={item.href}
+                  title={!collapsed ? undefined : t(item.labelKey)}
                   className={cn(
                     "mb-0.5 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors",
+                    collapsed && "justify-center px-0",
                     active === item.href
                       ? "bg-accent font-medium text-accent-foreground"
                       : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                   )}
                 >
                   <Icon size={15} className="shrink-0" />
-                  {t(item.labelKey)}
+                  {!collapsed ? t(item.labelKey) : null}
                 </a>
               );
             })}
           </div>
         ))}
       </nav>
-      <div className="border-t p-3">
-        <div className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground">
-          <LogOut size={15} />
-          {t("signOut")}
-        </div>
+
+      {/* Footer: user nav */}
+      <div className="border-t p-2">
+        <Dropdown
+          align="left"
+          trigger={
+            <div
+              className={cn(
+                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 hover:bg-accent",
+                collapsed && "justify-center px-0",
+              )}
+            >
+              <CircleUserRound size={20} className="shrink-0 text-muted-foreground" />
+              {!collapsed ? (
+                <span className="min-w-0 flex-1 truncate text-left text-sm text-muted-foreground">
+                  {me ? me.email : t("signOut")}
+                </span>
+              ) : null}
+            </div>
+          }
+          items={[
+            {
+              label: t("profile"),
+              icon: <User size={14} />,
+              href: "/profile",
+            },
+            {
+              label: t("settings"),
+              icon: <Settings size={14} />,
+              href: "/configuration",
+            },
+            { label: t("signOut"), icon: <LogOut size={14} />, action: "signout" },
+          ]}
+        />
       </div>
     </aside>
   );

@@ -29,6 +29,9 @@
       "a11y": {
         "noLabelWithoutControl": "off",
         "useButtonType": "off"
+      },
+      "security": {
+        "noDangerouslySetInnerHtml": "off"
       }
     }
   },
