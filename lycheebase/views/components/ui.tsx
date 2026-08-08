@@ -130,6 +130,7 @@ export function Dropdown({
   trigger,
   items,
   align = "right",
+  summaryClassName,
 }: {
   trigger: React.ReactNode;
   items: Array<{
@@ -141,6 +142,7 @@ export function Dropdown({
     value?: string;
   }>;
   align?: "left" | "right";
+  summaryClassName?: string;
 }) {
   const actionAttr = (item: (typeof items)[number]) => {
     if (item.action === "signout") return { "data-signout": "" };
@@ -150,7 +152,9 @@ export function Dropdown({
   };
   return (
     <details className={cn("dropdown", align === "right" ? "dropdown-end" : "dropdown-start")}>
-      <summary className="btn btn-ghost btn-sm cursor-pointer list-none">{trigger}</summary>
+      <summary className={summaryClassName ?? "btn btn-ghost btn-sm cursor-pointer list-none"}>
+        {trigger}
+      </summary>
       <ul className="menu dropdown-content z-50 w-56 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
         {items.map((item, i) =>
           item.href ? (
@@ -270,6 +274,7 @@ function LanguageToggle() {
   const { locale, t } = useI18n();
   return (
     <Dropdown
+      summaryClassName="cursor-pointer list-none rounded-md p-2 text-base-content/70 hover:bg-base-200"
       trigger={<Languages size={16} />}
       items={[
         { label: "English", active: locale === "en", action: "lang", value: "en" },
@@ -280,13 +285,15 @@ function LanguageToggle() {
 }
 
 // ---------------------------------------------------------------------------
-// Sidebar + ConsoleShell (daisyUI drawer layout)
+// Workspace switcher (tenant) + user nav — static placeholders; the native
+// script (lib/interactions.js) fills account name / email / switch items
+// since React never hydrates under Mountaineer SSR.
 // ---------------------------------------------------------------------------
 function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
   const { t } = useI18n();
   return (
     <details className={cn("dropdown dropdown-start w-full", collapsed && "flex justify-center")}>
-      <summary className="btn btn-ghost btn-sm cursor-pointer list-none w-full justify-start">
+      <summary className="cursor-pointer list-none rounded-md px-1 py-1 hover:bg-base-200">
         <span className="flex w-full items-center gap-2">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-content">
             L
@@ -316,6 +323,36 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
   );
 }
 
+function UserNav({ collapsed }: { collapsed: boolean }) {
+  const { t } = useI18n();
+  return (
+    <Dropdown
+      summaryClassName="cursor-pointer list-none w-full rounded-md px-2 py-1.5 hover:bg-base-200"
+      trigger={
+        <span className="flex w-full items-center gap-2">
+          <CircleUserRound size={20} className="shrink-0 text-base-content/60" />
+          {!collapsed ? (
+            <span
+              className="min-w-0 flex-1 truncate text-left text-sm text-base-content/70"
+              data-user-email
+            >
+              {t("signOut")}
+            </span>
+          ) : null}
+        </span>
+      }
+      items={[
+        { label: t("profile"), icon: <User size={14} />, href: "/profile" },
+        { label: t("settings"), icon: <Settings size={14} />, href: "/configuration" },
+        { label: t("signOut"), icon: <LogOut size={14} />, action: "signout" },
+      ]}
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Sidebar + ConsoleShell
+// ---------------------------------------------------------------------------
 export function Sidebar({ active }: { active: string }) {
   const { t } = useI18n();
   const [collapsed, setCollapsed] = useState(() => {
@@ -337,28 +374,17 @@ export function Sidebar({ active }: { active: string }) {
       )}
       data-sidebar
     >
-      {/* Header: workspace switcher + collapse toggle */}
       <div
         className={cn(
           "flex h-14 items-center border-b border-base-200",
-          collapsed ? "justify-center px-1" : "gap-1 px-2",
+          collapsed ? "justify-center" : "px-2",
         )}
       >
-        <div className="min-w-0 flex-1">
+        <div className="w-full">
           <WorkspaceSwitcher collapsed={collapsed} />
         </div>
-        <button
-          type="button"
-          data-sidebar-toggle
-          onClick={() => setCollapsed((c) => !c)}
-          className="btn btn-ghost btn-sm btn-square text-base-content/60"
-          title={t("navOverview")}
-        >
-          {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-        </button>
       </div>
 
-      {/* Nav groups */}
       <nav className="flex-1 overflow-y-auto p-2">
         <ul className="menu menu-sm w-full gap-0.5">
           {NAV_GROUPS.map((group) => (
@@ -394,37 +420,10 @@ export function Sidebar({ active }: { active: string }) {
         </ul>
       </nav>
 
-      {/* Footer: user nav */}
       <div className="border-t border-base-200 p-2">
         <UserNav collapsed={collapsed} />
       </div>
     </aside>
-  );
-}
-
-function UserNav({ collapsed }: { collapsed: boolean }) {
-  const { t } = useI18n();
-  return (
-    <Dropdown
-      trigger={
-        <span className="flex w-full items-center gap-2">
-          <CircleUserRound size={20} className="shrink-0 text-base-content/60" />
-          {!collapsed ? (
-            <span
-              className="min-w-0 flex-1 truncate text-left text-sm text-base-content/70"
-              data-user-email
-            >
-              {t("signOut")}
-            </span>
-          ) : null}
-        </span>
-      }
-      items={[
-        { label: t("profile"), icon: <User size={14} />, href: "/profile" },
-        { label: t("settings"), icon: <Settings size={14} />, href: "/configuration" },
-        { label: t("signOut"), icon: <LogOut size={14} />, action: "signout" },
-      ]}
-    />
   );
 }
 
@@ -440,6 +439,19 @@ export function ConsoleShell({
       <Sidebar active={active} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="navbar h-14 border-b border-base-200 bg-base-100 px-5">
+          <button
+            type="button"
+            data-sidebar-toggle
+            onClick={() => {
+              const aside = document.querySelector("aside[data-sidebar]");
+              if (aside) aside.classList.toggle("w-16");
+              if (aside) aside.classList.toggle("w-60");
+            }}
+            className="btn btn-ghost btn-sm btn-square text-base-content/60 mr-3"
+            title={t("navOverview")}
+          >
+            <PanelLeftClose size={16} />
+          </button>
           <h1 className="text-sm font-medium capitalize">{t(pageTitle) || pageTitle}</h1>
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
