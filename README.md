@@ -72,7 +72,8 @@ Mountaineer compiles the React views at runtime — no separate dev server.
 - `local` — host disk under `LOCAL_STORAGE_DIR` (default `uploads/`), keyed
   `{account_id}/{file_id}`; the DB row keeps metadata only
 - `s3` — S3-compatible bucket (`S3_BUCKET`, optional `S3_ENDPOINT_URL` for
-  MinIO); requires `uv add boto3`
+  MinIO, credentials via `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` or the
+  standard `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`); requires `boto3`
 
 Upload size (10MB) and MIME checks apply on every provider.
 

@@ -93,4 +93,13 @@ def _s3_client() -> Any:
         import boto3
     except ImportError as exc:  # pragma: no cover
         raise RuntimeError("STORAGE_PROVIDER=s3 requires boto3 (uv add boto3)") from exc
-    return boto3.client("s3", endpoint_url=os.environ.get("S3_ENDPOINT_URL"))
+    return boto3.client(
+        "s3",
+        endpoint_url=os.environ.get("S3_ENDPOINT_URL"),
+        aws_access_key_id=os.environ.get(
+            "S3_ACCESS_KEY_ID", os.environ.get("AWS_ACCESS_KEY_ID")
+        ),
+        aws_secret_access_key=os.environ.get(
+            "S3_SECRET_ACCESS_KEY", os.environ.get("AWS_SECRET_ACCESS_KEY")
+        ),
+    )

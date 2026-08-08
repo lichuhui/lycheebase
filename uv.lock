@@ -761,6 +761,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "argon2-cffi" },
+    { name = "boto3" },
     { name = "defusedxml" },
     { name = "iceaxe" },
     { name = "lxml" },
@@ -783,6 +784,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "argon2-cffi", specifier = ">=25.0.0" },
+    { name = "boto3", specifier = ">=1.40.61" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "iceaxe", specifier = ">=0.13.0" },
     { name = "lxml", specifier = ">=6.1.1" },
