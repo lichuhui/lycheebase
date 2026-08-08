@@ -19,7 +19,7 @@
     return mode;
   }
   function applyTheme(mode) {
-    document.documentElement.classList.toggle("dark", resolveTheme(mode) === "dark");
+    document.documentElement.setAttribute("data-theme", resolveTheme(mode));
     localStorage.setItem("lb_theme", mode);
     $all("[data-theme-icon]").forEach((icon) => {
       icon.style.display = icon.getAttribute("data-theme-icon") === mode ? "" : "none";
@@ -110,5 +110,41 @@
   document.addEventListener("click", (e) => {
     const t = e.target.closest?.("[data-signout]");
     if (t) window.location.href = "/auth/logout";
+  });
+
+  // ---- account / user data (React never hydrates, so fetch natively) ----
+  function postJson(path) {
+    return fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: "{}",
+    }).then((r) => (r.ok ? r.json() : null));
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    postJson("/api/v1/accounts/list").then((d) => {
+      if (!d || !d.accounts || !d.accounts.length) return;
+      const current = d.accounts.find((a) => a.is_default) || d.accounts[0];
+      const nameEl = document.querySelector("[data-account-name]");
+      if (nameEl) nameEl.textContent = current.name;
+      const menu = document.querySelector("[data-account-menu]");
+      if (menu) {
+        menu.innerHTML = "";
+        d.accounts.forEach((a) => {
+          const li = document.createElement("li");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.setAttribute("data-switch-account", a.id);
+          btn.textContent = `${a.name}  ${a.code}${a.is_default ? "  ✓" : ""}`;
+          li.appendChild(btn);
+          menu.appendChild(li);
+        });
+      }
+    });
+    postJson("/api/v1/auth/me").then((d) => {
+      if (!d || !d.email) return;
+      const el = document.querySelector("[data-user-email]");
+      if (el) el.textContent = d.email;
+    });
   });
 })();

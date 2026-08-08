@@ -1,6 +1,5 @@
 import { clsx } from "clsx";
 import {
-  Activity,
   BarChart3,
   Bell,
   BookMarked,
@@ -11,7 +10,6 @@ import {
   ChevronsUpDown,
   CircleUserRound,
   Code2,
-  Cog,
   Database,
   Download,
   FileText,
@@ -39,12 +37,12 @@ import {
   Zap,
 } from "lucide-react";
 // @ts-nocheck
-// Shadcn-style UI kit (self-implemented — no Radix; Mountaineer's dev SSR
-// bundler cannot inline Radix/TanStack deps). Tailwind tokens from globals.css.
-import { useEffect, useRef, useState } from "react";
+// daisyUI 5 component kit (Tailwind 4 + daisyUI classes — pure CSS, no JS
+// runtime, SSR-safe). Interactions (theme/sidebar/tenant) driven by
+// lib/interactions.js native handlers or native HTML (details/drawer).
+import { useEffect, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { useI18n } from "../lib/i18n";
-import { useTheme } from "../lib/theme";
 
 export function cn(...inputs: (string | false | null | undefined)[]) {
   return twMerge(clsx(inputs));
@@ -53,38 +51,26 @@ export function cn(...inputs: (string | false | null | undefined)[]) {
 // ---------------------------------------------------------------------------
 // Button
 // ---------------------------------------------------------------------------
-const buttonVariants: Record<string, string> = {
-  default: "bg-primary text-primary-foreground hover:bg-primary/90",
-  secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-  outline: "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
-  ghost: "hover:bg-accent hover:text-accent-foreground",
-  destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-  link: "text-primary underline-offset-4 hover:underline",
-};
-
 export function Button({
-  variant = "default",
+  variant = "neutral",
   size = "md",
   className,
   ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) {
-  const sizes: Record<string, string> = {
-    sm: "h-8 px-3 text-xs",
-    md: "h-9 px-4 text-sm",
-    lg: "h-10 px-6 text-sm",
-    icon: "h-9 w-9",
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "neutral" | "primary" | "secondary" | "accent" | "ghost" | "outline" | "error";
+  size?: "xs" | "sm" | "md" | "lg";
+}) {
+  const variants: Record<string, string> = {
+    neutral: "btn-neutral",
+    primary: "btn-primary",
+    secondary: "btn-secondary",
+    accent: "btn-accent",
+    ghost: "btn-ghost",
+    outline: "btn-outline",
+    error: "btn-error",
   };
-  return (
-    <button
-      className={cn(
-        "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
-        buttonVariants[variant] ?? buttonVariants.default,
-        sizes[size] ?? sizes.md,
-        className,
-      )}
-      {...props}
-    />
-  );
+  const sizes: Record<string, string> = { xs: "btn-xs", sm: "btn-sm", md: "btn-md", lg: "btn-lg" };
+  return <button className={cn("btn", variants[variant], sizes[size], className)} {...props} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -96,13 +82,13 @@ export function Card({
   className,
 }: { title?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("rounded-lg border bg-card text-card-foreground shadow-sm", className)}>
+    <div className={cn("card border border-base-300 bg-base-100", className)}>
       {title ? (
-        <div className="flex items-center justify-between border-b px-5 py-3">
-          <h3 className="text-sm font-medium">{title}</h3>
+        <div className="flex items-center justify-between border-b border-base-200 px-5 py-3">
+          <h3 className="card-title text-sm">{title}</h3>
         </div>
       ) : null}
-      <div className="p-5">{children}</div>
+      <div className="card-body">{children}</div>
     </div>
   );
 }
@@ -115,34 +101,18 @@ export function Badge({
   children,
 }: { kind?: "ok" | "warn" | "info"; children: React.ReactNode }) {
   const styles: Record<string, string> = {
-    ok: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
-    warn: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
-    info: "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30",
+    ok: "badge-success",
+    warn: "badge-warning",
+    info: "badge-info",
   };
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium",
-        styles[kind],
-      )}
-    >
-      {children}
-    </span>
-  );
+  return <span className={cn("badge badge-sm", styles[kind])}>{children}</span>;
 }
 
 // ---------------------------------------------------------------------------
 // Input / Label
 // ---------------------------------------------------------------------------
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <input
-      className={cn(
-        "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-      )}
-      {...props}
-    />
-  );
+  return <input className={cn("input w-full", props.className)} {...props} />;
 }
 
 export function Label({ children, htmlFor }: { children: React.ReactNode; htmlFor?: string }) {
@@ -154,7 +124,7 @@ export function Label({ children, htmlFor }: { children: React.ReactNode; htmlFo
 }
 
 // ---------------------------------------------------------------------------
-// Dropdown (self-implemented)
+// Dropdown (daisyUI details-based — native open/close, no JS)
 // ---------------------------------------------------------------------------
 export function Dropdown({
   trigger,
@@ -179,55 +149,38 @@ export function Dropdown({
     return {};
   };
   return (
-    <div className="relative" data-dropdown>
-      <button
-        type="button"
-        aria-haspopup="menu"
-        data-dropdown-trigger
-        className="cursor-pointer border-0 bg-transparent p-0"
-      >
-        {trigger}
-      </button>
-      <div
-        className={cn(
-          "absolute z-50 mt-1 hidden min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md",
-          align === "right" ? "right-0" : "left-0",
-        )}
-        data-dropdown-menu
-      >
+    <details className={cn("dropdown", align === "right" ? "dropdown-end" : "dropdown-start")}>
+      <summary className="btn btn-ghost btn-sm cursor-pointer list-none">{trigger}</summary>
+      <ul className="menu dropdown-content z-50 w-56 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
         {items.map((item, i) =>
           item.href ? (
-            <a
-              key={i}
-              href={item.href}
-              className={cn(
-                "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground",
-                item.active && "bg-accent text-accent-foreground",
-              )}
-            >
-              {item.icon}
-              {item.label}
-            </a>
+            <li key={i}>
+              <a href={item.href} className={cn(item.active && "menu-active")}>
+                {item.icon}
+                {item.label}
+              </a>
+            </li>
           ) : (
-            <button
-              key={i}
-              type="button"
-              className={cn(
-                "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground",
-                item.active && "bg-accent text-accent-foreground",
-              )}
-              {...actionAttr(item)}
-            >
-              {item.icon}
-              {item.label}
-            </button>
+            <li key={i}>
+              <button
+                type="button"
+                className={cn(item.active && "menu-active")}
+                {...actionAttr(item)}
+              >
+                {item.icon}
+                {item.label}
+              </button>
+            </li>
           ),
         )}
-      </div>
-    </div>
+      </ul>
+    </details>
   );
 }
 
+// ---------------------------------------------------------------------------
+// Sidebar navigation data
+// ---------------------------------------------------------------------------
 type NavItem = {
   href: string;
   labelKey: string;
@@ -294,21 +247,22 @@ const NAV_GROUPS: Array<{ labelKey: string; items: NavItem[] }> = [
   },
 ];
 
+// ---------------------------------------------------------------------------
+// Theme / language toggles
+// ---------------------------------------------------------------------------
 function ThemeToggle() {
   const { t } = useI18n();
-  // Native script (lib/interactions.js) cycles light -> dark -> system on click.
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className="text-muted-foreground"
+    <button
+      type="button"
+      className="btn btn-ghost btn-sm text-base-content/70"
       title={t("theme")}
       data-theme-toggle
     >
       <Sun size={16} data-theme-icon="light" />
       <Moon size={16} data-theme-icon="dark" style={{ display: "none" }} />
       <Monitor size={16} data-theme-icon="system" style={{ display: "none" }} />
-    </Button>
+    </button>
   );
 }
 
@@ -316,17 +270,49 @@ function LanguageToggle() {
   const { locale, t } = useI18n();
   return (
     <Dropdown
-      align="right"
-      trigger={
-        <Button variant="ghost" size="icon" className="text-muted-foreground" title={t("language")}>
-          <Languages size={16} />
-        </Button>
-      }
+      trigger={<Languages size={16} />}
       items={[
         { label: "English", active: locale === "en", action: "lang", value: "en" },
         { label: "中文", active: locale === "zh", action: "lang", value: "zh" },
       ]}
     />
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Sidebar + ConsoleShell (daisyUI drawer layout)
+// ---------------------------------------------------------------------------
+function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
+  const { t } = useI18n();
+  return (
+    <details className={cn("dropdown dropdown-start w-full", collapsed && "flex justify-center")}>
+      <summary className="btn btn-ghost btn-sm cursor-pointer list-none w-full justify-start">
+        <span className="flex w-full items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-content">
+            L
+          </span>
+          {!collapsed ? (
+            <>
+              <span
+                className="min-w-0 flex-1 truncate text-left text-sm font-semibold"
+                data-account-name
+              >
+                {t("appName")}
+              </span>
+              <ChevronsUpDown size={14} className="shrink-0 opacity-60" />
+            </>
+          ) : null}
+        </span>
+      </summary>
+      <ul
+        className="menu dropdown-content z-50 w-56 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+        data-account-menu
+      >
+        <li>
+          <span className="opacity-60">{t("settings")}</span>
+        </li>
+      </ul>
+    </details>
   );
 }
 
@@ -336,10 +322,6 @@ export function Sidebar({ active }: { active: string }) {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem("lb_sidebar") === "collapsed";
   });
-  const [accounts, setAccounts] = useState<
-    Array<{ id: string; code: string; name: string; is_default: boolean }>
-  >([]);
-  const [me, setMe] = useState<{ email: string } | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -347,186 +329,105 @@ export function Sidebar({ active }: { active: string }) {
     }
   }, [collapsed]);
 
-  useEffect(() => {
-    const headers = { "Content-Type": "application/json" };
-    fetch("/api/v1/accounts/list", {
-      method: "POST",
-      headers,
-      credentials: "same-origin",
-      body: "{}",
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && setAccounts(d.accounts ?? []))
-      .catch(() => {});
-    fetch("/api/v1/auth/me", { method: "POST", headers, credentials: "same-origin", body: "{}" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && setMe({ email: d.email }))
-      .catch(() => {});
-  }, []);
-
-  const current = accounts.find((a) => a.is_default) ?? accounts[0];
-
-  const switchAccount = async (id: string) => {
-    try {
-      await fetch("/api/v1/accounts/switch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ id }),
-      });
-      window.location.reload();
-    } catch {
-      /* ignore */
-    }
-  };
-
-  const signOut = () => {
-    window.location.href = "/auth/logout";
-  };
-
   return (
     <aside
       className={cn(
-        "flex h-full flex-col border-r bg-card transition-[width] duration-200",
+        "flex h-full flex-col border-r border-base-300 bg-base-100 transition-[width] duration-200",
         collapsed ? "w-16" : "w-60",
       )}
       data-sidebar
     >
-      {/* Header: workspace switcher (tenant) */}
+      {/* Header: workspace switcher + collapse toggle */}
       <div
         className={cn(
-          "flex h-14 items-center border-b",
-          collapsed ? "justify-center px-2" : "gap-2 px-3",
+          "flex h-14 items-center border-b border-base-200",
+          collapsed ? "justify-center px-1" : "gap-1 px-2",
         )}
       >
-        <Dropdown
-          align="left"
-          trigger={
-            <div
-              className={cn(
-                "flex w-full items-center gap-2 rounded-md px-1 py-1 hover:bg-accent",
-                collapsed && "justify-center",
-              )}
-            >
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
-                {current ? current.code.replace(/\d/g, "").slice(0, 1) : "L"}
-              </div>
-              {!collapsed ? (
-                <>
-                  <span className="min-w-0 flex-1 truncate text-left text-sm font-semibold">
-                    {current ? current.name : t("appName")}
-                  </span>
-                  <ChevronsUpDown size={14} className="shrink-0 text-muted-foreground" />
-                </>
-              ) : null}
-            </div>
-          }
-          items={[
-            ...accounts.map((a) => ({
-              label: (
-                <span className="flex w-full items-center justify-between gap-2">
-                  <span className="truncate">
-                    <span className="font-medium">{a.name}</span>
-                    <span className="ml-1 text-xs text-muted-foreground">{a.code}</span>
-                  </span>
-                  {a.is_default ? <Check size={13} className="shrink-0" /> : null}
-                </span>
-              ),
-              active: a.is_default,
-              action: "switch",
-              value: a.id,
-            })),
-            {
-              label: <span className="text-muted-foreground">{t("settings")}</span>,
-              href: "/accounts",
-            },
-          ]}
-        />
-        {/* collapse toggle */}
+        <div className="min-w-0 flex-1">
+          <WorkspaceSwitcher collapsed={collapsed} />
+        </div>
         <button
           type="button"
           data-sidebar-toggle
-          className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-          title={collapsed ? t("navOverview") : t("navOverview")}
+          onClick={() => setCollapsed((c) => !c)}
+          className="btn btn-ghost btn-sm btn-square text-base-content/60"
+          title={t("navOverview")}
         >
           {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
         </button>
       </div>
 
       {/* Nav groups */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.labelKey} className={cn("mb-5", collapsed && "mb-3")}>
-            {!collapsed ? (
-              <p className="mb-1.5 px-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {t(group.labelKey)}
-              </p>
-            ) : null}
-            {group.items.map((item: NavItem) => {
-              const Icon = item.icon;
-              return (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  title={!collapsed ? undefined : t(item.labelKey)}
-                  className={cn(
-                    "mb-0.5 flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors",
-                    collapsed && "justify-center px-0",
-                    active === item.href
-                      ? "bg-accent font-medium text-accent-foreground"
-                      : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                  )}
-                >
-                  <Icon size={15} className="shrink-0" />
-                  {!collapsed ? t(item.labelKey) : null}
-                </a>
-              );
-            })}
-          </div>
-        ))}
+      <nav className="flex-1 overflow-y-auto p-2">
+        <ul className="menu menu-sm w-full gap-0.5">
+          {NAV_GROUPS.map((group) => (
+            <li key={group.labelKey}>
+              {!collapsed ? (
+                <p className="menu-title mt-3 text-xs uppercase tracking-wide opacity-50">
+                  {t(group.labelKey)}
+                </p>
+              ) : null}
+              <ul>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.href}>
+                      <a
+                        href={item.href}
+                        title={!collapsed ? undefined : t(item.labelKey)}
+                        className={cn(
+                          "gap-2.5",
+                          collapsed && "justify-center px-2",
+                          active === item.href && "menu-active",
+                        )}
+                      >
+                        <Icon size={15} className="shrink-0" />
+                        {!collapsed ? t(item.labelKey) : null}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ul>
       </nav>
 
       {/* Footer: user nav */}
-      <div className="border-t p-2">
-        <Dropdown
-          align="left"
-          trigger={
-            <div
-              className={cn(
-                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 hover:bg-accent",
-                collapsed && "justify-center px-0",
-              )}
-            >
-              <CircleUserRound size={20} className="shrink-0 text-muted-foreground" />
-              {!collapsed ? (
-                <span className="min-w-0 flex-1 truncate text-left text-sm text-muted-foreground">
-                  {me ? me.email : t("signOut")}
-                </span>
-              ) : null}
-            </div>
-          }
-          items={[
-            {
-              label: t("profile"),
-              icon: <User size={14} />,
-              href: "/profile",
-            },
-            {
-              label: t("settings"),
-              icon: <Settings size={14} />,
-              href: "/configuration",
-            },
-            { label: t("signOut"), icon: <LogOut size={14} />, action: "signout" },
-          ]}
-        />
+      <div className="border-t border-base-200 p-2">
+        <UserNav collapsed={collapsed} />
       </div>
     </aside>
   );
 }
 
-// ---------------------------------------------------------------------------
-// ConsoleShell: sidebar + header + content (shadcn-admin style)
-// ---------------------------------------------------------------------------
+function UserNav({ collapsed }: { collapsed: boolean }) {
+  const { t } = useI18n();
+  return (
+    <Dropdown
+      trigger={
+        <span className="flex w-full items-center gap-2">
+          <CircleUserRound size={20} className="shrink-0 text-base-content/60" />
+          {!collapsed ? (
+            <span
+              className="min-w-0 flex-1 truncate text-left text-sm text-base-content/70"
+              data-user-email
+            >
+              {t("signOut")}
+            </span>
+          ) : null}
+        </span>
+      }
+      items={[
+        { label: t("profile"), icon: <User size={14} />, href: "/profile" },
+        { label: t("settings"), icon: <Settings size={14} />, href: "/configuration" },
+        { label: t("signOut"), icon: <LogOut size={14} />, action: "signout" },
+      ]}
+    />
+  );
+}
+
 export function ConsoleShell({
   active,
   title,
@@ -535,12 +436,12 @@ export function ConsoleShell({
   const { t } = useI18n();
   const pageTitle = title ?? active.split("/").pop()?.replace(/_/g, " ") ?? "";
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
+    <div className="flex h-screen w-full overflow-hidden bg-base-100 text-base-content">
       <Sidebar active={active} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between border-b bg-card px-5">
+        <header className="navbar h-14 border-b border-base-200 bg-base-100 px-5">
           <h1 className="text-sm font-medium capitalize">{t(pageTitle) || pageTitle}</h1>
-          <div className="flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
             <LanguageToggle />
           </div>
@@ -554,7 +455,7 @@ export function ConsoleShell({
 export function ErrorNote({ message }: { message: string }) {
   if (!message) return null;
   return (
-    <div className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive">
+    <div className="mb-4 rounded-box border border-error/40 bg-error/10 px-4 py-2 text-sm text-error">
       {message}
     </div>
   );

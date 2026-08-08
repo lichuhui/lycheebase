@@ -23,6 +23,7 @@
     "@tailwindcss/postcss": "^4.3.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
+    "daisyui": "^5.7.16",
     "oxlint": "^0.15.0",
     "postcss": "^8.5.26",
     "postcss-cli": "^11.0.1",
