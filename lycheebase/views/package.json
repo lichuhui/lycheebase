@@ -17,6 +17,8 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "oxlint": "^0.15.0",
+    "postcss": "^8.5.26",
+    "postcss-cli": "^11.0.1",
     "typescript": "^5.7.0"
   }
 }
