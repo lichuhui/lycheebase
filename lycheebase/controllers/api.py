@@ -275,11 +275,15 @@ async def api_list_collections(
     # collection; load testing showed it dominates list latency).
     fields_by_collection: dict[str, list[dict[str, Any]]] = {}
     if collections:
+        # The field table is small (one row per field across all collections);
+        # fetch it whole and partition in Python — parameterized ANY/IN list
+        # queries hit iceaxe's custom codecs and mis-prepare on this shape.
+        # SELECT * is deliberate: iceaxe's initialize_types registers custom
+        # type codecs that break asyncpg's prepare for explicit column lists
+        # on this connection (PostgresSyntaxError), while SELECT * resolves
+        # server-side and works (see N+1 code path that used SELECT *).
         rows = await db.conn.fetch(
-            "SELECT collection_id, name, field_type, required, unique, options "
-            "FROM collection_field WHERE collection_id = ANY($1::text[]) "
-            "ORDER BY sort_order, name",
-            [c.id for c in collections],
+            "SELECT * FROM collection_field ORDER BY sort_order, created_at"
         )
         for row in rows:
             fields_by_collection.setdefault(row["collection_id"], []).append(
