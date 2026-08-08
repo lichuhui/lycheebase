@@ -22,6 +22,7 @@ from lycheebase.services.db import ensure_waymark_env
 from lycheebase.controllers.api import register_api_routes  # type: ignore[import]
 from lycheebase.controllers.api_ext import register_ext_routes  # type: ignore[import]
 from lycheebase.controllers.oauth import router as oauth_router  # type: ignore[import]
+from lycheebase.controllers.saml import router as saml_router  # type: ignore[import]
 from lycheebase.controllers.console import (
     AccountsController,
     AnalyticsController,
@@ -136,6 +137,7 @@ def create_app() -> AppController:
     register_api_routes(controller.app)
     register_ext_routes(controller.app)
     controller.app.include_router(oauth_router)
+    controller.app.include_router(saml_router)
     controller.app.add_middleware(RateLimitMiddleware)
     controller.app.add_middleware(SecurityHeadersMiddleware)
 

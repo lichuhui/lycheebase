@@ -7,11 +7,14 @@ requires-python = ">=3.14"
 dependencies = [
   "argon2-cffi>=25.0.0",
   "iceaxe>=0.13.0",
-    "python-multipart>=0.0.9",
+  "python-multipart>=0.0.9",
   "mountaineer>=0.12.3",
   "mountaineer-auth>=0.2.1",
   "python-ulid>=4.0.1",
   "waymark>=0.22.0",
+  "signxml>=5.1.0",
+  "defusedxml>=0.7.1",
+  "lxml>=6.1.1",
 ]
 
 [dependency-groups]
@@ -29,15 +32,15 @@ migrate-rollback = "lycheebase.cli:migrate_rollback"
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+default = true
+
 [tool.hatch.build.targets.wheel]
 packages = ["lycheebase"]
 
 [tool.uv]
 default-groups = ["dev"]
-
-[[tool.uv.index]]
-url = "https://pypi.org/simple"
-default = true
 
 [tool.ty.src]
 include = ["lycheebase"]
