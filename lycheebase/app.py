@@ -86,7 +86,7 @@ def create_app() -> AppController:
         links=[
             LinkAttribute(
                 rel="stylesheet",
-                href="/static/app_main.css",
+                href="/static/app_globals.css",
             ),
         ],
     )
