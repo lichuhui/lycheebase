@@ -194,7 +194,7 @@ def create_app() -> AppController:
         view_root=get_auth_view_path(""),
         build_config=BuildConfig(custom_builders=[PostCSSBundler()]),
     )
-    controller.register(SsoLoginController())
+    controller.register(SsoLoginController(post_login_redirect="/dashboard"))
     controller.register(auth_plugin)
 
     return controller
