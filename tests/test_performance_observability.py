@@ -245,3 +245,52 @@ async def test_aggregate_throughput(clean_db, client):
     assert response.status_code == 200, response.text
     assert len(response.json()["rows"]) == 5
     assert elapsed < 10, f"aggregate took {elapsed:.1f}s"
+
+
+# ---------------------------------------------------------------------------
+# M9.5: Waymark console endpoints
+# ---------------------------------------------------------------------------
+
+
+@needs_db
+async def test_workflow_instances_list_search_and_paging(clean_db, client):
+    await _signup(client, "m95@example.com")
+    # seed runner_instances rows directly (waymark bridge not required)
+    conn = await asyncpg.connect(dsn_from_config(get_config()))
+    try:
+        await conn.execute("DELETE FROM runner_instances")
+        await conn.execute(
+            "INSERT INTO runner_instances (instance_id, entry_node, workflow_name, "
+            "current_status, created_at) VALUES "
+            "('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000aa', "
+            "'RecordHookWorkflow', 'completed', now() - interval '1 day'),"
+            "('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000bb', "
+            "'WebhookDeliveryWorkflow', 'failed', now())"
+        )
+    finally:
+        await conn.close()
+
+    listing = await client.post("/api/v1/workflows/instances/list", json={})
+    assert listing.status_code == 200
+    data = listing.json()
+    assert len(data["instances"]) == 2
+    assert "next_cursor" in data
+
+    filtered = await client.post(
+        "/api/v1/workflows/instances/list",
+        json={"status": "failed"},
+    )
+    assert [i["workflow_name"] for i in filtered.json()["instances"]] == [
+        "WebhookDeliveryWorkflow"
+    ]
+
+    detail = await client.post(
+        "/api/v1/workflows/instances/detail",
+        json={"instance_id": "00000000-0000-0000-0000-000000000001"},
+    )
+    assert detail.status_code == 200
+    assert detail.json()["instance"]["workflow_name"] == "RecordHookWorkflow"
+
+    exported = await client.post("/api/v1/workflows/instances/export", json={})
+    assert exported.status_code == 200
+    assert exported.json()["count"] == 2

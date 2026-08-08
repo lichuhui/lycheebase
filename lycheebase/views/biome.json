@@ -1,7 +1,7 @@
 {
   "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
   "files": {
-    "ignore": ["**/_server/**"]
+    "ignore": ["**/_server/**", "**/_static/**", "**/_ssr/**", "**/_metadata/**", "**/dist/**"]
   },
   "organizeImports": {
     "enabled": true

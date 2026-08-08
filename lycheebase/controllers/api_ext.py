@@ -2311,3 +2311,136 @@ async def api_ext_docs_html(
         openapi_url="/api/v1/openapi.json",
         title="LycheeBase BaaS API",
     )
+
+
+# ---------------------------------------------------------------------------
+# M9.5: Waymark console — invocation list / detail / requeue / export
+# ---------------------------------------------------------------------------
+
+
+class InstancesListRequest(BaseModel):
+    workflow_name: str | None = None
+    status: str | None = None
+    limit: int = 50
+    cursor: str | None = None  # instance_id (ULID-time-ordered)
+
+
+class InstanceIdRequest(BaseModel):
+    instance_id: str
+
+
+@router.post("/workflows/instances/list")
+async def api_ext_workflow_instances_list(
+    request: InstancesListRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Invocation list with structured search + cursor pagination (M9.5)."""
+    await _require_admin(db, user)
+    where = ["TRUE"]
+    params: list[Any] = []
+    if request.workflow_name:
+        params.append(request.workflow_name)
+        where.append(f"workflow_name = ${len(params)}")
+    if request.status:
+        params.append(request.status)
+        where.append(f"current_status = ${len(params)}")
+    if request.cursor:
+        params.append(request.cursor)
+        where.append(f"instance_id < ${len(params)}::uuid")
+    params.append(request.limit + 1)
+    rows = await db.conn.fetch(
+        f"SELECT instance_id, workflow_name, current_status, created_at, "
+        f"(error IS NOT NULL) AS has_error, "
+        f"(result IS NOT NULL) AS has_result, schedule_id "
+        f"FROM runner_instances WHERE {' AND '.join(where)} "
+        f"ORDER BY created_at DESC LIMIT ${len(params)}",
+        *params,
+    )
+    has_more = len(rows) > request.limit
+    rows = rows[: request.limit]
+    return {
+        "instances": [dict(r) for r in rows],
+        "next_cursor": rows[-1]["instance_id"] if (has_more and rows) else None,
+    }
+
+
+@router.post("/workflows/instances/detail")
+async def api_ext_workflow_instance_detail(
+    request: InstanceIdRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Single invocation detail (metadata + error/result presence) (M9.5)."""
+    await _require_admin(db, user)
+    row = await db.conn.fetchrow(
+        "SELECT instance_id, workflow_name, current_status, created_at, "
+        "entry_node, schedule_id, workflow_version_id, "
+        "error, result FROM runner_instances WHERE instance_id = $1::uuid",
+        request.instance_id,
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="instance not found")
+    item = dict(row)
+    for key in ("error", "result"):
+        item[key] = (
+            _jsonb(item[key]) if isinstance(item[key], str) else item[key]
+        )
+    return {"instance": item}
+
+
+@router.post("/workflows/instances/requeue")
+async def api_ext_workflow_instance_requeue(
+    request: InstanceIdRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Re-dispatch a workflow instance (waymark has no requeue API; the
+    closest supported operation is re-running the same workflow ad-hoc)."""
+    await _require_admin(db, user)
+    row = await db.conn.fetchrow(
+        "SELECT workflow_name FROM runner_instances WHERE instance_id = $1::uuid",
+        request.instance_id,
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="instance not found")
+    workflow_cls = _workflow_class(row["workflow_name"])
+    if workflow_cls is None:
+        raise HTTPException(status_code=422, detail="unknown workflow")
+
+    from waymark import schedule_workflow  # type: ignore[import]
+
+    from datetime import datetime, timezone
+
+    await schedule_workflow(
+        workflow_cls,
+        schedule_name=f"requeue-{request.instance_id[:8]}",
+        schedule="* * * * *",
+        inputs={"requeue_of": request.instance_id, "at": datetime.now(timezone.utc).isoformat()},
+    )
+    return {"queued": True, "instance_id": request.instance_id}
+
+
+@router.post("/workflows/instances/export")
+async def api_ext_workflow_instances_export(
+    request: InstancesListRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """JSON export of the invocation list (M9.5: export JSON)."""
+    await _require_admin(db, user)
+    where = ["TRUE"]
+    params: list[Any] = []
+    if request.workflow_name:
+        params.append(request.workflow_name)
+        where.append(f"workflow_name = ${len(params)}")
+    if request.status:
+        params.append(request.status)
+        where.append(f"current_status = ${len(params)}")
+    rows = await db.conn.fetch(
+        f"SELECT instance_id, workflow_name, current_status, created_at "
+        f"FROM runner_instances WHERE {' AND '.join(where)} "
+        f"ORDER BY created_at DESC LIMIT 500",
+        *params,
+    )
+    return {"instances": [dict(r) for r in rows], "count": len(rows)}
