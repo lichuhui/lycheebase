@@ -81,7 +81,7 @@ export default function CustomEndpointsPage() {
               <th>Slug</th>
               <th>Workflow</th>
               <th>Status</th>
-              <th></th>
+              <th />
             </tr>
           </thead>
           <tbody>

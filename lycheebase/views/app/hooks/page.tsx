@@ -48,7 +48,7 @@ export default function HooksPage() {
               <th>Event</th>
               <th>Workflow</th>
               <th>Status</th>
-              <th></th>
+              <th />
             </tr>
           </thead>
           <tbody>

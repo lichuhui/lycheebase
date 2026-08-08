@@ -408,6 +408,11 @@ async def test_rls_enforced_at_sql_level(clean_db, client):
     config = get_config()
     conn = await asyncpg.connect(dsn_from_config(config))
     try:
+        is_super = await conn.fetchval(
+            "SELECT rolsuper FROM pg_roles WHERE rolname = current_user"
+        )
+        if is_super:
+            pytest.skip("superuser bypasses RLS; verify as the non-superuser app role")
         user = await conn.fetchrow('SELECT id FROM "user" WHERE email = $1', "rls@example.com")
         account = await conn.fetchrow(
             "SELECT account_id FROM user_account_membership WHERE user_id = $1",

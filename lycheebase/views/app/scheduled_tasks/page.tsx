@@ -76,7 +76,7 @@ export default function ScheduledTasksPage() {
               <th>Schedule</th>
               <th>Cron</th>
               <th>Status</th>
-              <th></th>
+              <th />
             </tr>
           </thead>
           <tbody>

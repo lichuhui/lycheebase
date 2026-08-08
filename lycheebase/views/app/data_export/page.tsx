@@ -53,7 +53,7 @@ export default function DataExportPage() {
             <tr>
               <th>Name</th>
               <th>Visibility</th>
-              <th></th>
+              <th />
             </tr>
           </thead>
           <tbody>
