@@ -23,6 +23,7 @@ from lycheebase.controllers.api import register_api_routes  # type: ignore[impor
 from lycheebase.controllers.api_ext import register_ext_routes  # type: ignore[import]
 from lycheebase.controllers.oauth import router as oauth_router  # type: ignore[import]
 from lycheebase.controllers.saml import router as saml_router  # type: ignore[import]
+from lycheebase.controllers.sso_login import LoginController as SsoLoginController  # type: ignore[import]
 from lycheebase.controllers.console import (
     AccountsController,
     AnalyticsController,
@@ -172,9 +173,18 @@ def create_app() -> AppController:
     # Auth plugin (login / signup / logout / verify / reset)
     # Replace the plugin's SignupController with the tenant-provisioning
     # subclass; everything else (login/verify/reset + JWT sessions) stays.
+    from mountaineer_auth.controllers.login_controller import (
+        LoginController as PluginLoginController,
+    )
+
     auth_controllers = [
         TenantSignupController if c is PluginSignupController else c
         for c in AUTH_PLUGIN_CONTROLLERS
+    ]
+    # The plugin's login is replaced by the SSO login page, registered as a
+    # normal controller below (plugin controllers require precompiled views).
+    auth_controllers = [
+        c for c in auth_controllers if c is not PluginLoginController
     ]
     auth_plugin = MountaineerPlugin(
         name="mountaineer-auth",
@@ -182,6 +192,7 @@ def create_app() -> AppController:
         view_root=get_auth_view_path(""),
         build_config=BuildConfig(custom_builders=[PostCSSBundler()]),
     )
+    controller.register(SsoLoginController())
     controller.register(auth_plugin)
 
     return controller

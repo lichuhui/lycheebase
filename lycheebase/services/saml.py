@@ -41,6 +41,10 @@ def json_loads(raw: str) -> dict[str, Any]:
     return json.loads(raw)
 
 
+def list_providers() -> list[str]:
+    return sorted(_providers())
+
+
 def get_provider(name: str) -> dict[str, Any]:
     provider = _providers().get(name)
     if not provider:
