@@ -120,7 +120,10 @@ async def test_common_queries_use_index_scan(clean_db, client):
             "WHERE account_id = repeat('0', 26)"
         )
         plan_str = str(plan[0])
-        assert "Index Scan" in plan_str, f"no index scan chosen: {plan_str[:200]}"
+        # With enable_seqscan=off the planner must use an index path; the
+        # concrete shape may be Index Scan or Bitmap Heap Scan depending on
+        # the planner's cost model — any non-seq plan satisfies the guard.
+        assert "Seq Scan" not in plan_str, f"seq scan despite index: {plan_str[:200]}"
     finally:
         await conn.close()
 
