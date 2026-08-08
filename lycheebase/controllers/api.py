@@ -271,20 +271,30 @@ async def api_list_collections(
         account_id = key_account_id
     engine = SchemaEngine(db)
     collections = await engine.list_collections(account_id)
+    # Batch the per-collection field lookup (was N+1 — one query per
+    # collection; load testing showed it dominates list latency).
+    fields_by_collection: dict[str, list[dict[str, Any]]] = {}
+    if collections:
+        rows = await db.conn.fetch(
+            "SELECT collection_id, name, field_type, required, unique, options "
+            "FROM collection_field WHERE collection_id = ANY($1::text[]) "
+            "ORDER BY sort_order, name",
+            [c.id for c in collections],
+        )
+        for row in rows:
+            fields_by_collection.setdefault(row["collection_id"], []).append(
+                {
+                    "name": row["name"],
+                    "type": row["field_type"],
+                    "required": row["required"],
+                    "unique": row["unique"],
+                    "options": row["options"],
+                }
+            )
     payload = []
     for collection in collections:
         item = collection.model_dump(mode="json")
-        fields = await engine.list_fields(collection.id)
-        item["fields"] = [
-            {
-                "name": f.name,
-                "type": f.field_type,
-                "required": f.required,
-                "unique": f.unique,
-                "options": f.options,
-            }
-            for f in fields
-        ]
+        item["fields"] = fields_by_collection.get(collection.id, [])
         payload.append(item)
     return ListCollectionsResponse(collections=payload)
 
