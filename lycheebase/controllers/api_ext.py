@@ -711,6 +711,10 @@ async def api_ext_delete_file(
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> dict[str, Any]:
     account_id = _require_account(await _default_account_id(db, user.id))
+    from lycheebase.services import storage
+
+    if not storage.stores_in_db():
+        storage.delete(account_id, request.id)
     deleted = await db.conn.execute(
         "DELETE FROM file WHERE id = $1 AND account_id = $2",
         request.id,

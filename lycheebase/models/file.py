@@ -12,7 +12,7 @@ FILE_TABLE = "file"
 
 
 class FileModel(UlidMixin):
-    """Stored file (binary in Postgres bytea; object storage is a later swap)."""
+    """Stored file metadata; binary lives per STORAGE_PROVIDER (db bytea / local disk / S3)."""
 
     table_name = FILE_TABLE
 
@@ -20,6 +20,6 @@ class FileModel(UlidMixin):
     name: str
     mime_type: str | None = None
     size: int = 0
-    data: bytes
+    data: bytes | None = None  # NULL when a non-db provider stores the binary
     created_by: str = ulid_field("created_by")
     created_at: datetime = timestamp_field()

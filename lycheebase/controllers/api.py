@@ -1072,6 +1072,11 @@ async def api_upload_file(
     if len(data) > 10 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="file exceeds 10MB limit")
     file_id = str(ULID())
+    from lycheebase.services import storage
+
+    binary = data if storage.stores_in_db() else None
+    if not storage.stores_in_db():
+        storage.save(account_id, file_id, data)
     await db.conn.execute(
         "INSERT INTO file (id, account_id, name, mime_type, size, data, "
         "created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, now())",
@@ -1080,7 +1085,7 @@ async def api_upload_file(
         file.filename or "unnamed",
         file.content_type,
         len(data),
-        data,
+        binary,
         user.id if user else key_account_id or "",
     )
     return {"id": file_id, "name": file.filename, "size": len(data)}
@@ -1118,8 +1123,15 @@ async def api_download_file(
     )
     if row is None:
         raise HTTPException(status_code=404, detail="file not found")
+    from lycheebase.services import storage
+
+    binary = row["data"]
+    if not storage.stores_in_db():
+        binary = storage.load(account_id, file_id)
+        if binary is None:
+            raise HTTPException(status_code=404, detail="file data missing on backend")
     return Response(
-        content=row["data"],
+        content=binary,
         media_type=row["mime_type"] or "application/octet-stream",
         headers={"Content-Disposition": f'attachment; filename="{row["name"]}"'},
     )

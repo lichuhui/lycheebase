@@ -64,6 +64,18 @@ Mountaineer compiles the React views at runtime — no separate dev server.
 | `uv run migrate-rollback` | Roll back the last migration |
 | `uv run ty check` | Static type check (zero errors required) |
 
+## File storage providers (M8)
+
+`STORAGE_PROVIDER` env selects where file binaries live:
+
+- `db` (default) — Postgres `file.data` bytea column
+- `local` — host disk under `LOCAL_STORAGE_DIR` (default `uploads/`), keyed
+  `{account_id}/{file_id}`; the DB row keeps metadata only
+- `s3` — S3-compatible bucket (`S3_BUCKET`, optional `S3_ENDPOINT_URL` for
+  MinIO); requires `uv add boto3`
+
+Upload size (10MB) and MIME checks apply on every provider.
+
 ## Podman (replaces Docker)
 
 Requires podman + podman-compose (``uv tool install podman-compose``). The
