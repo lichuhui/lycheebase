@@ -180,7 +180,7 @@ FIELD_TYPES: dict[str, FieldTypeDef] = {
     "macaddr8": FieldTypeDef("MACADDR8", cast=_cast("macaddr8"), validate=_macaddr),
     "uuid": FieldTypeDef("UUID", cast=_cast("uuid"), validate=_uuid),
     "money": FieldTypeDef("MONEY", cast=_cast("money")),
-    "bit": FieldTypeDef("BIT", cast=_cast("bit"), validate=_string),
+    "bit": FieldTypeDef("BIT VARYING", cast=_cast("bit varying"), validate=_string),  # var-length bit strings
     "interval": FieldTypeDef("INTERVAL", cast=_cast("interval"), validate=_string),
     "xml": FieldTypeDef("XML", cast=_cast("xml"), validate=_string),
     "int4range": FieldTypeDef("INT4RANGE", cast=_cast("int4range"), validate=_string),

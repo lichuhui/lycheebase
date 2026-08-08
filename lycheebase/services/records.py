@@ -104,7 +104,11 @@ class RecordService:
                 result[key] = value.isoformat()
             elif field_type == "bit":
                 # asyncpg returns a BitString wrapper; expose as a plain string
-                result[key] = str(value)
+                result[key] = (
+                    value.as_string().replace(" ", "")
+                    if hasattr(value, "as_string")
+                    else str(value)
+                )
             elif isinstance(value, Range):
                 # range types return asyncpg Range; serialize back to "[a,b)"
                 result[key] = str(value)
