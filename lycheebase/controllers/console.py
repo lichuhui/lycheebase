@@ -212,3 +212,144 @@ class AutomationController(ControllerBase):
         return ConsoleRender(
             app_name=config.APP_NAME, version=config.APP_VERSION
         )
+class PermissionsController(ControllerBase):
+    """Permissions matrix console page."""
+    url = "/permissions"
+    view_path = "/app/permissions/page.tsx"
+
+    def render(self) -> ConsoleRender:
+        config = get_config()
+        return ConsoleRender(
+            app_name=config.APP_NAME,
+            version=config.APP_VERSION,
+        )
+
+
+class HooksController(ControllerBase):
+    """Record hooks console page."""
+    url = "/hooks"
+    view_path = "/app/hooks/page.tsx"
+
+    def render(self) -> ConsoleRender:
+        config = get_config()
+        return ConsoleRender(
+            app_name=config.APP_NAME,
+            version=config.APP_VERSION,
+        )
+
+
+class CustomEndpointsController(ControllerBase):
+    """Custom endpoints console page."""
+    url = "/custom_endpoints"
+    view_path = "/app/custom_endpoints/page.tsx"
+
+    def render(self) -> ConsoleRender:
+        config = get_config()
+        return ConsoleRender(
+            app_name=config.APP_NAME,
+            version=config.APP_VERSION,
+        )
+
+
+class WebhooksController(ControllerBase):
+    """Outbound webhooks console page."""
+    url = "/webhooks"
+    view_path = "/app/webhooks/page.tsx"
+
+    def render(self) -> ConsoleRender:
+        config = get_config()
+        return ConsoleRender(
+            app_name=config.APP_NAME,
+            version=config.APP_VERSION,
+        )
+
+
+class ScheduledTasksController(ControllerBase):
+    """Scheduled tasks console page."""
+    url = "/scheduled_tasks"
+    view_path = "/app/scheduled_tasks/page.tsx"
+
+    def render(self) -> ConsoleRender:
+        config = get_config()
+        return ConsoleRender(
+            app_name=config.APP_NAME,
+            version=config.APP_VERSION,
+        )
+
+
+class BuilderController(ControllerBase):
+    """Collection builder console page."""
+    url = "/builder"
+    view_path = "/app/builder/page.tsx"
+
+    def render(self) -> ConsoleRender:
+        config = get_config()
+        return ConsoleRender(
+            app_name=config.APP_NAME,
+            version=config.APP_VERSION,
+        )
+
+
+class SecurityController(ControllerBase):
+    """Security overview console page."""
+    url = "/security"
+    view_path = "/app/security/page.tsx"
+
+    def render(self) -> ConsoleRender:
+        config = get_config()
+        return ConsoleRender(
+            app_name=config.APP_NAME,
+            version=config.APP_VERSION,
+        )
+
+
+class ApiDocsController(ControllerBase):
+    """API reference console page."""
+    url = "/api_docs"
+    view_path = "/app/api_docs/page.tsx"
+
+    def render(self) -> ConsoleRender:
+        config = get_config()
+        return ConsoleRender(
+            app_name=config.APP_NAME,
+            version=config.APP_VERSION,
+        )
+
+
+class ProfileController(ControllerBase):
+    """Profile console page."""
+    url = "/profile"
+    view_path = "/app/profile/page.tsx"
+
+    def render(self) -> ConsoleRender:
+        config = get_config()
+        return ConsoleRender(
+            app_name=config.APP_NAME,
+            version=config.APP_VERSION,
+        )
+
+
+class NotificationsController(ControllerBase):
+    """Realtime notifications console page."""
+    url = "/notifications"
+    view_path = "/app/notifications/page.tsx"
+
+    def render(self) -> ConsoleRender:
+        config = get_config()
+        return ConsoleRender(
+            app_name=config.APP_NAME,
+            version=config.APP_VERSION,
+        )
+
+
+class DataExportController(ControllerBase):
+    """Data export console page."""
+    url = "/data_export"
+    view_path = "/app/data_export/page.tsx"
+
+    def render(self) -> ConsoleRender:
+        config = get_config()
+        return ConsoleRender(
+            app_name=config.APP_NAME,
+            version=config.APP_VERSION,
+        )

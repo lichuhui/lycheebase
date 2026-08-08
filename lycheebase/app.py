@@ -40,6 +40,17 @@ from lycheebase.controllers.console import (
     UsersController,
     WorkersController,
     WorkflowsController,
+    PermissionsController,
+    HooksController,
+    CustomEndpointsController,
+    WebhooksController,
+    ScheduledTasksController,
+    BuilderController,
+    SecurityController,
+    ApiDocsController,
+    ProfileController,
+    NotificationsController,
+    DataExportController,
 )  # type: ignore[import]
 
 
@@ -106,6 +117,17 @@ def create_app() -> AppController:
     controller.register(ConfigurationController())
     controller.register(EmailTemplatesController())
     controller.register(WorkersController())
+    controller.register(PermissionsController())
+    controller.register(HooksController())
+    controller.register(CustomEndpointsController())
+    controller.register(WebhooksController())
+    controller.register(ScheduledTasksController())
+    controller.register(BuilderController())
+    controller.register(SecurityController())
+    controller.register(ApiDocsController())
+    controller.register(ProfileController())
+    controller.register(NotificationsController())
+    controller.register(DataExportController())
 
     # Health probes: exact-path FastAPI routes (/health, /ready, /live)
     register_health_routes(controller.app)

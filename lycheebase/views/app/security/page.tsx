@@ -1,0 +1,80 @@
+// @ts-nocheck
+// Security overview: SQL macros + audit activity (PRD M3/M5).
+import { useEffect, useState } from "react";
+import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { apiPost } from "../../lib/api";
+import { useServer } from "./_server";
+
+type Macro = { name: string; description: string | null; is_active: boolean };
+type AuditStats = { by_action: Record<string, number> };
+
+export default function SecurityPage() {
+  const serverState = useServer();
+  const [macros, setMacros] = useState<Macro[]>([]);
+  const [stats, setStats] = useState<AuditStats | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    apiPost<{ macros: Macro[] }>("/api/v1/macros/list", {})
+      .then((r) => setMacros(r.macros ?? []))
+      .catch((err: Error) => setError(err.message));
+    apiPost<AuditStats>("/api/v1/audit/stats", {})
+      .then(setStats)
+      .catch(() => {});
+  }, []);
+
+  return (
+    <ConsoleShell active="/security">
+      <h1>Security</h1>
+      <p className="muted">{serverState.app_name}</p>
+      <ErrorNote message={error} />
+
+      {stats ? (
+        <div className="stat-grid">
+          {Object.entries(stats.by_action).map(([action, n]) => (
+            <div key={action} className="stat">
+              <strong>{n}</strong>
+              <span className="muted">{action}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      <Card title={`SQL macros (${macros.length})`}>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Description</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {macros.map((m) => (
+              <tr key={m.name}>
+                <td>
+                  <code>@{m.name}</code>
+                </td>
+                <td className="muted">{m.description ?? "—"}</td>
+                <td>
+                  {m.is_active ? (
+                    <Badge kind="ok">active</Badge>
+                  ) : (
+                    <Badge kind="warn">disabled</Badge>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {macros.length === 0 ? (
+              <tr>
+                <td className="muted" colSpan={3}>
+                  No macros defined.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </Card>
+    </ConsoleShell>
+  );
+}
