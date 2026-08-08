@@ -46,6 +46,10 @@ const DICT = {
     system: "System",
     signOut: "Sign out",
     settings: "Settings",
+    search: "Search…",
+    fullscreen: "Fullscreen",
+    closeOthers: "Close others",
+    closeAll: "Close all",
   },
   zh: {
     appName: "LycheeBase",
@@ -90,6 +94,10 @@ const DICT = {
     system: "跟随系统",
     signOut: "退出登录",
     settings: "设置",
+    search: "搜索…",
+    fullscreen: "全屏",
+    closeOthers: "关闭其它",
+    closeAll: "关闭全部",
   },
 };
 

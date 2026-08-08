@@ -121,18 +121,6 @@ export default function DashboardPage() {
 
   return (
     <ConsoleShell active="/dashboard">
-      {/* ── Breadcrumbs ── */}
-      <div className="breadcrumbs mb-4 text-sm">
-        <ul>
-          <li>
-            <a href="/dashboard" className="text-base-content/60 hover:text-base-content">
-              Home
-            </a>
-          </li>
-          <li className="font-medium">Dashboard</li>
-        </ul>
-      </div>
-
       {/* ── Stat Cards Row ── */}
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {statCards.map((stat) => {

@@ -20,10 +20,15 @@ import {
   Lock,
   LogOut,
   Mail,
+  Maximize2,
+  Minimize2,
   Monitor,
   Moon,
+  MoreHorizontal,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   Server,
   Settings,
   ShieldCheck,
@@ -34,6 +39,7 @@ import {
   Users,
   Webhook,
   Workflow,
+  X,
   Zap,
 } from "lucide-react";
 // @ts-nocheck
@@ -148,6 +154,7 @@ export function Dropdown({
     if (item.action === "signout") return { "data-signout": "" };
     if (item.action === "switch") return { "data-switch-account": item.value };
     if (item.action === "lang") return { "data-lang": item.value };
+    if (item.action === "theme-set") return { "data-theme-set": item.value };
     return {};
   };
   return (
@@ -189,6 +196,7 @@ type NavItem = {
   href: string;
   labelKey: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
+  children?: Array<{ href: string; labelKey: string }>;
 };
 
 const NAV_GROUPS: Array<{ labelKey: string; items: NavItem[] }> = [
@@ -203,11 +211,17 @@ const NAV_GROUPS: Array<{ labelKey: string; items: NavItem[] }> = [
   {
     labelKey: "navData",
     items: [
-      { href: "/collections", labelKey: "collections", icon: Database },
-      { href: "/builder", labelKey: "builder", icon: Boxes },
-      { href: "/records", labelKey: "records", icon: Table2 },
-      { href: "/migrations", labelKey: "migrations", icon: GitBranch },
-      { href: "/data_export", labelKey: "dataExport", icon: Download },
+      {
+        href: "/collections",
+        labelKey: "collections",
+        icon: Database,
+        children: [
+          { href: "/records", labelKey: "records" },
+          { href: "/builder", labelKey: "builder" },
+          { href: "/migrations", labelKey: "migrations" },
+          { href: "/data_export", labelKey: "dataExport" },
+        ],
+      },
     ],
   },
   {
@@ -397,6 +411,35 @@ export function Sidebar({ active }: { active: string }) {
               <ul>
                 {group.items.map((item) => {
                   const Icon = item.icon;
+                  const isActive =
+                    active === item.href ||
+                    (item.children?.some((c) => c.href === active) ?? false);
+                  if (item.children) {
+                    return (
+                      <li key={item.href}>
+                        <details open={isActive}>
+                          <summary className={cn("gap-2.5", collapsed && "justify-center px-2")}>
+                            <Icon size={15} className="shrink-0" />
+                            {!collapsed ? t(item.labelKey) : null}
+                          </summary>
+                          {!collapsed ? (
+                            <ul>
+                              {item.children.map((c) => (
+                                <li key={c.href}>
+                                  <a
+                                    href={c.href}
+                                    className={cn(active === c.href && "menu-active")}
+                                  >
+                                    {t(c.labelKey)}
+                                  </a>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </details>
+                      </li>
+                    );
+                  }
                   return (
                     <li key={item.href}>
                       <a
@@ -405,7 +448,7 @@ export function Sidebar({ active }: { active: string }) {
                         className={cn(
                           "gap-2.5",
                           collapsed && "justify-center px-2",
-                          active === item.href && "menu-active",
+                          isActive && "menu-active",
                         )}
                       >
                         <Icon size={15} className="shrink-0" />
@@ -438,26 +481,87 @@ export function ConsoleShell({
     <div className="flex h-screen w-full overflow-hidden bg-base-100 text-base-content">
       <Sidebar active={active} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="navbar h-14 border-b border-base-200 bg-base-100 px-5">
+        {/* 顶部工具栏: 折叠 + 面包屑 + 搜索/主题/全屏/语言 */}
+        <header className="navbar h-14 gap-2 border-b border-base-300 bg-base-100 px-4">
           <button
             type="button"
             data-sidebar-toggle
-            onClick={() => {
-              const aside = document.querySelector("aside[data-sidebar]");
-              if (aside) aside.classList.toggle("w-16");
-              if (aside) aside.classList.toggle("w-60");
-            }}
-            className="btn btn-ghost btn-sm btn-square text-base-content/60 mr-3"
+            className="btn btn-ghost btn-sm btn-square text-base-content/60"
             title={t("navOverview")}
           >
             <PanelLeftClose size={16} />
           </button>
-          <h1 className="text-sm font-medium capitalize">{t(pageTitle) || pageTitle}</h1>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="breadcrumbs text-sm">
+            <ul>
+              <li>
+                <a href="/dashboard" className="text-base-content/50">
+                  {t("dashboard")}
+                </a>
+              </li>
+              <li className="font-medium">{t(pageTitle) || pageTitle}</li>
+            </ul>
+          </div>
+          <div className="ml-auto flex items-center gap-1.5">
+            {/* 全局搜索 */}
+            <div className="relative hidden md:block">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-base-content/40"
+              />
+              <input
+                type="search"
+                data-global-search
+                placeholder={t("search")}
+                className="input input-sm w-40 pl-8 lg:w-56"
+              />
+            </div>
+            {/* 主题设置 */}
+            <Dropdown
+              summaryClassName="btn btn-ghost btn-sm btn-square cursor-pointer list-none"
+              trigger={<Palette size={16} />}
+              items={[
+                { label: t("light"), action: "theme-set", value: "light" },
+                { label: t("dark"), action: "theme-set", value: "dark" },
+                { label: t("system"), action: "theme-set", value: "system" },
+              ]}
+            />
+            {/* 主题循环切换 */}
             <ThemeToggle />
+            {/* 全屏 */}
+            <button
+              type="button"
+              data-fullscreen
+              className="btn btn-ghost btn-sm btn-square text-base-content/70"
+              title={t("fullscreen")}
+            >
+              <Maximize2 size={16} />
+            </button>
             <LanguageToggle />
           </div>
         </header>
+        {/* 多标签区: JS 填充 data-tabs + 固定右侧关闭其它/全部 */}
+        <div className="flex h-9 shrink-0 items-center border-b border-base-200 bg-base-100">
+          <div className="flex flex-1 items-center gap-0.5 overflow-x-auto px-1.5" data-tabs />
+          <div className="flex shrink-0 items-center border-l border-base-200 px-1">
+            <details className="dropdown dropdown-end">
+              <summary className="btn btn-ghost btn-xs btn-square cursor-pointer list-none">
+                <MoreHorizontal size={15} />
+              </summary>
+              <ul className="menu dropdown-content z-50 w-40 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
+                <li>
+                  <button type="button" data-tab-close-others>
+                    {t("closeOthers")}
+                  </button>
+                </li>
+                <li>
+                  <button type="button" data-tab-close-all>
+                    {t("closeAll")}
+                  </button>
+                </li>
+              </ul>
+            </details>
+          </div>
+        </div>
         <main className="flex-1 overflow-y-auto p-5">{children}</main>
       </div>
     </div>
