@@ -258,6 +258,12 @@ async def test_workflow_instances_list_search_and_paging(clean_db, client):
     # seed runner_instances rows directly (waymark bridge not required)
     conn = await asyncpg.connect(dsn_from_config(get_config()))
     try:
+        has_table = await conn.fetchval(
+            "SELECT count(*) FROM information_schema.tables "
+            "WHERE table_schema = 'public' AND table_name = 'runner_instances'"
+        )
+        if not has_table:
+            pytest.skip("waymark runtime tables absent (bridge not booted)")
         await conn.execute("DELETE FROM runner_instances")
         await conn.execute(
             "INSERT INTO runner_instances (instance_id, entry_node, workflow_name, "
