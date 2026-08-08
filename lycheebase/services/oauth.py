@@ -100,7 +100,12 @@ async def exchange_code(
     redirect_uri: str,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> str:
-    """Exchange the authorization code for an access token."""
+    """Exchange the authorization code for an access token.
+
+    Most providers honor ``Accept: application/json``; some (GitHub's token
+    endpoint defaults) return form-encoded, so a non-JSON body is parsed as
+    ``key=value`` pairs rather than failing.
+    """
     async with httpx.AsyncClient(timeout=15, transport=transport) as client:
         response = await client.post(
             provider["token_url"],
@@ -111,9 +116,19 @@ async def exchange_code(
                 "client_id": provider["client_id"],
                 "client_secret": provider["client_secret"],
             },
+            headers={"Accept": "application/json"},
         )
         response.raise_for_status()
-        return response.json()["access_token"]
+        try:
+            return response.json()["access_token"]
+        except (json.JSONDecodeError, KeyError):
+            # Form-encoded fallback (e.g. GitHub without a JSON Accept header).
+            params = dict(
+                item.split("=", 1)
+                for item in response.text.split("&")
+                if "=" in item
+            )
+            return params["access_token"]
 
 
 async def fetch_userinfo(

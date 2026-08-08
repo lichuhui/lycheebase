@@ -222,3 +222,25 @@ async def test_google_template_scope_defaults(clean_db, client):
     provider = oauth_svc.get_provider("google")
     assert provider["authorize_url"].startswith("https://accounts.google.com")
     assert provider["scope"] == "openid email profile"
+
+
+@needs_db
+async def test_github_form_encoded_token_response(clean_db, client):
+    """GitHub's token endpoint returns form-encoded; exchange_code must parse it."""
+    import lycheebase.services.oauth as oauth_svc
+    from lycheebase.services.oauth import exchange_code
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            text="access_token=gho_form_encoded_123&scope=user%3Aemail&token_type=bearer",
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+
+    provider = {"token_url": "https://github.com/login/oauth/access_token",
+                "client_id": "c", "client_secret": "s"}
+    token = await exchange_code(
+        provider, "code-1", "http://test/cb",
+        transport=httpx.MockTransport(handler),
+    )
+    assert token == "gho_form_encoded_123"
