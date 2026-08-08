@@ -110,7 +110,9 @@ def _sign_response(authn: etree._Element, key, cert_pem: bytes, email: str) -> s
         digest_algorithm="sha256",
         c14n_algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315",
     ).sign(response, key=key, cert=cert_pem)
-    return etree.tostring(signed).decode()
+    # Real IdPs (Okta) emit an XML declaration; signxml needs bytes input
+    # when the declaration carries an encoding.
+    return etree.tostring(signed, xml_declaration=True, encoding="UTF-8").decode()
 
 
 @pytest.fixture()

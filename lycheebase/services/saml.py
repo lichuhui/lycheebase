@@ -94,8 +94,12 @@ def parse_response(
     Returns {name_id, email, first_name, last_name, attributes}.
     """
     # XMLDSig verification (signxml) — also enforces well-formed XML safely.
+    # Pass bytes: lxml rejects str input that carries an XML declaration
+    # (real IdPs like Okta emit `<?xml version="1.0" encoding="UTF-8"?>`).
     verified = XMLVerifier().verify(
-        saml_response_xml,
+        saml_response_xml.encode("utf-8")
+        if isinstance(saml_response_xml, str)
+        else saml_response_xml,
         x509_cert=provider["idp_cert"],
     )
     signed = cast(Any, verified)
