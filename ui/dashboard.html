@@ -15,10 +15,10 @@
       --sidebar-width: 220px;
       --sidebar-collapsed-width: 64px;
 
-      /* Dark Theme Specific Colors for Right Side */
-      --right-header-bg: #0f172a; /* Slate 900 equivalent */
+      /* Dark Theme Specific Colors */
+      --right-header-bg: #0f172a;
       --right-tabs-bg: #0f172a;
-      --right-content-bg: #1e293b; /* Slate 800 equivalent */
+      --right-content-bg: #1e293b;
       --right-border-color: rgba(255, 255, 255, 0.08);
       --right-text-primary: rgba(255, 255, 255, 0.85);
       --right-text-secondary: rgba(255, 255, 255, 0.45);
@@ -42,11 +42,31 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      z-index: 10;
+      z-index: 50;
     }
     .sidebar.collapsed {
       width: var(--sidebar-collapsed-width);
     }
+
+    /* Mobile Responsive Sidebar */
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        left: calc(var(--sidebar-width) * -1);
+        top: 0;
+        bottom: 0;
+        z-index: 100;
+        box-shadow: 4px 0 20px rgba(0,0,0,0.5);
+      }
+      .sidebar.mobile-open {
+        left: 0;
+        width: var(--sidebar-width);
+      }
+      .sidebar.collapsed {
+        width: var(--sidebar-width); /* Don't collapse on mobile, just hide */
+      }
+    }
+
     .sidebar-logo {
       height: 56px;
       display: flex;
@@ -85,9 +105,6 @@
     .sidebar.collapsed .sidebar-logo {
       justify-content: center;
       padding: 0;
-    }
-    .sidebar.collapsed .sidebar-logo-icon {
-      margin: 0;
     }
 
     /* Menu */
@@ -201,10 +218,6 @@
     .submenu .menu-item::before {
       display: none;
     }
-    .submenu .menu-item.active {
-      color: var(--sidebar-active-color);
-      background: var(--sidebar-active-bg);
-    }
 
     /* Tooltip for collapsed sidebar */
     .menu-item-tooltip {
@@ -232,6 +245,7 @@
       overflow: hidden;
       min-width: 0;
       background-color: var(--right-content-bg);
+      position: relative;
     }
 
     /* Header */
@@ -274,9 +288,15 @@
       color: var(--right-text-primary);
     }
 
+    .breadcrumb-container {
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+    }
     .breadcrumb-item {
       font-size: 13px;
       color: var(--right-text-secondary);
+      white-space: nowrap;
     }
     .breadcrumb-item.current {
       color: var(--right-text-primary);
@@ -287,7 +307,12 @@
       font-size: 12px;
     }
 
-    /* Tabs Bar - Now below header */
+    /* Hide breadcrumb text on very small screens */
+    @media (max-width: 480px) {
+      .breadcrumb-text { display: none; }
+    }
+
+    /* Tabs Bar - Scrollable */
     .tabs-bar {
       height: 38px;
       background: var(--right-tabs-bg);
@@ -296,10 +321,16 @@
       align-items: center;
       padding: 0 8px;
       gap: 4px;
-      overflow-x: auto;
+      overflow-x: auto; /* Enable horizontal scroll */
+      overflow-y: hidden;
       flex-shrink: 0;
+      scrollbar-width: none; /* Firefox */
+      -ms-overflow-style: none; /* IE/Edge */
     }
-    .tabs-bar::-webkit-scrollbar { height: 0; }
+    .tabs-bar::-webkit-scrollbar {
+      height: 0;
+      width: 0;
+    }
 
     .tab-item {
       display: flex;
@@ -313,7 +344,7 @@
       cursor: pointer;
       white-space: nowrap;
       transition: all 0.2s;
-      flex-shrink: 0;
+      flex-shrink: 0; /* Prevent shrinking */
       gap: 6px;
       border: 1px solid transparent;
     }
@@ -589,6 +620,9 @@
       </nav>
     </aside>
 
+    <!-- Mobile Overlay for Sidebar -->
+    <div id="mobileOverlay" class="settings-overlay" onclick="toggleSidebar()" style="z-index: 90;"></div>
+
     <!-- Main Area -->
     <div class="main-area">
       <!-- Header (with Breadcrumb) -->
@@ -599,12 +633,12 @@
             <svg id="collapseIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </div>
           <!-- Breadcrumb -->
-          <div style="display: flex; align-items: center;">
+          <div class="breadcrumb-container">
             <span class="breadcrumb-item">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: -2px;"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
             </span>
             <span class="breadcrumb-sep">/</span>
-            <span class="breadcrumb-item">仪表盘</span>
+            <span class="breadcrumb-item breadcrumb-text">仪表盘</span>
             <span class="breadcrumb-sep">/</span>
             <span class="breadcrumb-item current" id="breadcrumbCurrent">分析页</span>
           </div>
@@ -655,7 +689,7 @@
               <div class="avatar online" style="width: 28px;">
                 <div style="width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, #1890ff, #096dd9); display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: 600;">A</div>
               </div>
-              <span style="font-size: 13px; color: var(--right-text-secondary);">Admin</span>
+              <span style="font-size: 13px; color: var(--right-text-secondary);" class="breadcrumb-text">Admin</span>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
             </div>
             <div class="user-dropdown" id="userDropdown" style="min-width: 160px;">
@@ -821,7 +855,16 @@
     // Sidebar Collapse
     function toggleSidebar() {
       const sidebar = document.getElementById('sidebar');
-      sidebar.classList.toggle('collapsed');
+      const overlay = document.getElementById('mobileOverlay');
+
+      if (window.innerWidth <= 768) {
+        // Mobile behavior
+        sidebar.classList.toggle('mobile-open');
+        overlay.classList.toggle('open');
+      } else {
+        // Desktop behavior
+        sidebar.classList.toggle('collapsed');
+      }
     }
 
     // Submenu Toggle
@@ -992,6 +1035,11 @@
       if (e.key === 'Escape') {
         closeSearch();
         closeSettings();
+        // Close mobile sidebar on escape
+        if (window.innerWidth <= 768) {
+          document.getElementById('sidebar').classList.remove('mobile-open');
+          document.getElementById('mobileOverlay').classList.remove('open');
+        }
       }
     });
 

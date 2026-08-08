@@ -3,11 +3,11 @@ import {
   BarChart3,
   Bell,
   BookMarked,
-  Boxes,
   Building2,
   CalendarClock,
   Check,
-  ChevronsUpDown,
+  ChevronDown,
+  ChevronUp,
   CircleUserRound,
   Code2,
   Database,
@@ -21,16 +21,15 @@ import {
   LogOut,
   Mail,
   Maximize2,
-  Minimize2,
+  Menu,
   Monitor,
   Moon,
-  MoreHorizontal,
   Palette,
   PanelLeftClose,
-  PanelLeftOpen,
   Search,
   Server,
   Settings,
+  Settings2,
   ShieldCheck,
   Sun,
   Table2,
@@ -43,9 +42,9 @@ import {
   Zap,
 } from "lucide-react";
 // @ts-nocheck
-// daisyUI 5 component kit (Tailwind 4 + daisyUI classes — pure CSS, no JS
-// runtime, SSR-safe). Interactions (theme/sidebar/tenant) driven by
-// lib/interactions.js native handlers or native HTML (details/drawer).
+// Shell components — Naive Admin style (Ant Design Pro dark layout), see
+// ui/dashboard.html reference. Pure CSS (shell.css) + native JS interactions
+// (lib/interactions.js) since Mountaineer SSR never hydrates.
 import { useEffect, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { useI18n } from "../lib/i18n";
@@ -266,303 +265,261 @@ const NAV_GROUPS: Array<{ labelKey: string; items: NavItem[] }> = [
 ];
 
 // ---------------------------------------------------------------------------
-// Theme / language toggles
-// ---------------------------------------------------------------------------
-function ThemeToggle() {
-  const { t } = useI18n();
-  return (
-    <button
-      type="button"
-      className="btn btn-ghost btn-sm text-base-content/70"
-      title={t("theme")}
-      data-theme-toggle
-    >
-      <Sun size={16} data-theme-icon="light" />
-      <Moon size={16} data-theme-icon="dark" style={{ display: "none" }} />
-      <Monitor size={16} data-theme-icon="system" style={{ display: "none" }} />
-    </button>
-  );
-}
-
-function LanguageToggle() {
-  const { locale, t } = useI18n();
-  return (
-    <Dropdown
-      summaryClassName="cursor-pointer list-none rounded-md p-2 text-base-content/70 hover:bg-base-200"
-      trigger={<Languages size={16} />}
-      items={[
-        { label: "English", active: locale === "en", action: "lang", value: "en" },
-        { label: "中文", active: locale === "zh", action: "lang", value: "zh" },
-      ]}
-    />
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Workspace switcher (tenant) + user nav — static placeholders; the native
-// script (lib/interactions.js) fills account name / email / switch items
-// since React never hydrates under Mountaineer SSR.
-// ---------------------------------------------------------------------------
-function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
-  const { t } = useI18n();
-  return (
-    <details className={cn("dropdown dropdown-start w-full", collapsed && "flex justify-center")}>
-      <summary className="cursor-pointer list-none rounded-md px-1 py-1 hover:bg-base-200">
-        <span className="flex w-full items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-content">
-            L
-          </span>
-          {!collapsed ? (
-            <>
-              <span
-                className="min-w-0 flex-1 truncate text-left text-sm font-semibold"
-                data-account-name
-              >
-                {t("appName")}
-              </span>
-              <ChevronsUpDown size={14} className="shrink-0 opacity-60" />
-            </>
-          ) : null}
-        </span>
-      </summary>
-      <ul
-        className="menu dropdown-content z-50 w-56 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
-        data-account-menu
-      >
-        <li>
-          <span className="opacity-60">{t("settings")}</span>
-        </li>
-      </ul>
-    </details>
-  );
-}
-
-function UserNav({ collapsed }: { collapsed: boolean }) {
-  const { t } = useI18n();
-  return (
-    <Dropdown
-      summaryClassName="cursor-pointer list-none w-full rounded-md px-2 py-1.5 hover:bg-base-200"
-      trigger={
-        <span className="flex w-full items-center gap-2">
-          <CircleUserRound size={20} className="shrink-0 text-base-content/60" />
-          {!collapsed ? (
-            <span
-              className="min-w-0 flex-1 truncate text-left text-sm text-base-content/70"
-              data-user-email
-            >
-              {t("signOut")}
-            </span>
-          ) : null}
-        </span>
-      }
-      items={[
-        { label: t("profile"), icon: <User size={14} />, href: "/profile" },
-        { label: t("settings"), icon: <Settings size={14} />, href: "/configuration" },
-        { label: t("signOut"), icon: <LogOut size={14} />, action: "signout" },
-      ]}
-    />
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Sidebar + ConsoleShell
+// Sidebar (Naive Admin style: dark #001529 + groups + submenus)
 // ---------------------------------------------------------------------------
 export function Sidebar({ active }: { active: string }) {
   const { t } = useI18n();
-  const [collapsed, setCollapsed] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem("lb_sidebar") === "collapsed";
-  });
-
+  const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem("lb_sidebar", collapsed ? "collapsed" : "expanded");
+    if (typeof window !== "undefined" && localStorage.getItem("lb_sidebar") === "collapsed") {
+      setCollapsed(true);
     }
-  }, [collapsed]);
-
+  }, []);
   return (
-    <aside
-      className={cn(
-        "flex h-full flex-col border-r border-base-300 bg-base-100 transition-[width] duration-200",
-        collapsed ? "w-16" : "w-60",
-      )}
-      data-sidebar
-    >
-      <div
-        className={cn(
-          "flex h-14 items-center border-b border-base-200",
-          collapsed ? "justify-center" : "px-2",
-        )}
-      >
-        <div className="w-full">
-          <WorkspaceSwitcher collapsed={collapsed} />
-        </div>
+    <aside className={clsx("sidebar", collapsed && "collapsed")} data-sidebar>
+      <div className="sidebar-logo">
+        <div className="sidebar-logo-icon">L</div>
+        <span className="sidebar-logo-text" data-account-name>
+          {t("appName")}
+        </span>
       </div>
-
-      <nav className="flex-1 overflow-y-auto p-2">
-        <ul className="menu menu-sm w-full gap-0.5">
-          {NAV_GROUPS.map((group) => (
-            <li key={group.labelKey}>
-              {!collapsed ? (
-                <p className="menu-title mt-3 text-xs uppercase tracking-wide opacity-50">
-                  {t(group.labelKey)}
-                </p>
-              ) : null}
-              <ul>
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive =
-                    active === item.href ||
-                    (item.children?.some((c) => c.href === active) ?? false);
-                  if (item.children) {
-                    return (
-                      <li key={item.href}>
-                        <details open={isActive}>
-                          <summary className={cn("gap-2.5", collapsed && "justify-center px-2")}>
-                            <Icon size={15} className="shrink-0" />
-                            {!collapsed ? t(item.labelKey) : null}
-                          </summary>
-                          {!collapsed ? (
-                            <ul>
-                              {item.children.map((c) => (
-                                <li key={c.href}>
-                                  <a
-                                    href={c.href}
-                                    className={cn(active === c.href && "menu-active")}
-                                  >
-                                    {t(c.labelKey)}
-                                  </a>
-                                </li>
-                              ))}
-                            </ul>
-                          ) : null}
-                        </details>
-                      </li>
-                    );
-                  }
-                  return (
-                    <li key={item.href}>
-                      <a
-                        href={item.href}
-                        title={!collapsed ? undefined : t(item.labelKey)}
-                        className={cn(
-                          "gap-2.5",
-                          collapsed && "justify-center px-2",
-                          isActive && "menu-active",
-                        )}
-                      >
-                        <Icon size={15} className="shrink-0" />
-                        {!collapsed ? t(item.labelKey) : null}
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            </li>
-          ))}
-        </ul>
+      <nav className="sidebar-menu">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.labelKey}>
+            <div className="menu-group-title">{t(group.labelKey)}</div>
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const isActive =
+                active === item.href || (item.children?.some((c) => c.href === active) ?? false);
+              if (item.children) {
+                return (
+                  <div key={item.href}>
+                    <div className={clsx("menu-item", isActive && "active")} data-submenu-toggle>
+                      <span className="menu-item-icon">
+                        <Icon size={18} />
+                      </span>
+                      <span className="menu-item-text">{t(item.labelKey)}</span>
+                      <span className={clsx("menu-item-arrow", isActive && "open")}>
+                        <ChevronDown size={14} />
+                      </span>
+                      <span className="menu-item-tooltip">{t(item.labelKey)}</span>
+                    </div>
+                    <div className={clsx("submenu", isActive && "open")}>
+                      {item.children.map((c) => (
+                        <a
+                          key={c.href}
+                          href={c.href}
+                          className={clsx("menu-item", active === c.href && "active")}
+                        >
+                          <span className="menu-item-text">{t(c.labelKey)}</span>
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className={clsx("menu-item", active === item.href && "active")}
+                >
+                  <span className="menu-item-icon">
+                    <Icon size={18} />
+                  </span>
+                  <span className="menu-item-text">{t(item.labelKey)}</span>
+                  <span className="menu-item-tooltip">{t(item.labelKey)}</span>
+                </a>
+              );
+            })}
+          </div>
+        ))}
       </nav>
-
-      <div className="border-t border-base-200 p-2">
-        <UserNav collapsed={collapsed} />
-      </div>
     </aside>
   );
 }
+
+// ---------------------------------------------------------------------------
+// ConsoleShell: header toolbar + breadcrumbs + tabs bar + content
+// ---------------------------------------------------------------------------
+const THEME_COLORS = [
+  { name: "#1890ff" },
+  { name: "#722ed1" },
+  { name: "#13c2c2" },
+  { name: "#52c41a" },
+  { name: "#fa8c16" },
+  { name: "#f5222d" },
+];
 
 export function ConsoleShell({
   active,
   title,
   children,
 }: { active: string; title?: string; children: React.ReactNode }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const pageTitle = title ?? active.split("/").pop()?.replace(/_/g, " ") ?? "";
+
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-base-100 text-base-content">
+    <div className="flex h-screen w-full overflow-hidden">
       <Sidebar active={active} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* 顶部工具栏: 折叠 + 面包屑 + 搜索/主题/全屏/语言 */}
-        <header className="navbar h-14 gap-2 border-b border-base-300 bg-base-100 px-4">
-          <button
-            type="button"
-            data-sidebar-toggle
-            className="btn btn-ghost btn-sm btn-square text-base-content/60"
-            title={t("navOverview")}
-          >
-            <PanelLeftClose size={16} />
-          </button>
-          <div className="breadcrumbs text-sm">
-            <ul>
-              <li>
-                <a href="/dashboard" className="text-base-content/50">
-                  {t("dashboard")}
-                </a>
-              </li>
-              <li className="font-medium">{t(pageTitle) || pageTitle}</li>
-            </ul>
-          </div>
-          <div className="ml-auto flex items-center gap-1.5">
-            {/* 全局搜索 */}
-            <div className="relative hidden md:block">
-              <Search
-                size={14}
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-base-content/40"
-              />
-              <input
-                type="search"
-                data-global-search
-                placeholder={t("search")}
-                className="input input-sm w-40 pl-8 lg:w-56"
-              />
+      <div className="main-area">
+        {/* ── header ── */}
+        <header className="main-header">
+          <div className="header-left">
+            <div className="header-btn" data-sidebar-toggle title={t("navOverview")}>
+              <Menu size={18} />
             </div>
-            {/* 主题设置 */}
-            <Dropdown
-              summaryClassName="btn btn-ghost btn-sm btn-square cursor-pointer list-none"
-              trigger={<Palette size={16} />}
-              items={[
-                { label: t("light"), action: "theme-set", value: "light" },
-                { label: t("dark"), action: "theme-set", value: "dark" },
-                { label: t("system"), action: "theme-set", value: "system" },
-              ]}
-            />
-            {/* 主题循环切换 */}
-            <ThemeToggle />
+            <div className="breadcrumb-container" data-breadcrumbs>
+              <a href="/dashboard" className="breadcrumb-item">
+                {t("dashboard")}
+              </a>
+              <span className="breadcrumb-sep">/</span>
+              <span className="breadcrumb-item current">{t(pageTitle) || pageTitle}</span>
+            </div>
+          </div>
+          <div className="header-right">
+            {/* 搜索 */}
+            <div className="header-btn" data-search-open title={t("search")}>
+              <Search size={18} />
+            </div>
+            {/* 设置抽屉 */}
+            <div className="header-btn" data-settings-open title={t("settings")}>
+              <Settings2 size={18} />
+            </div>
+            {/* 主题循环 */}
+            <div className="header-btn" data-theme-toggle title={t("theme")}>
+              <Sun size={18} data-theme-icon="light" />
+              <Moon size={18} data-theme-icon="dark" style={{ display: "none" }} />
+              <Monitor size={18} data-theme-icon="system" style={{ display: "none" }} />
+            </div>
             {/* 全屏 */}
-            <button
-              type="button"
-              data-fullscreen
-              className="btn btn-ghost btn-sm btn-square text-base-content/70"
-              title={t("fullscreen")}
-            >
-              <Maximize2 size={16} />
-            </button>
-            <LanguageToggle />
+            <div className="header-btn" data-fullscreen title={t("fullscreen")}>
+              <Maximize2 size={18} />
+            </div>
+            {/* 语言下拉 */}
+            <div className="header-btn" data-lang-open title={t("language")}>
+              <Languages size={18} />
+            </div>
+            <div className="lang-dropdown" data-lang-menu>
+              <div className={clsx("dropdown-item", locale === "zh" && "active")} data-lang="zh">
+                🇨🇳 简体中文
+              </div>
+              <div className={clsx("dropdown-item", locale === "en" && "active")} data-lang="en">
+                🇺🇸 English
+              </div>
+            </div>
+            {/* 用户头像 */}
+            <div className="avatar online" data-user-open title={t("profile")}>
+              <span data-user-avatar>L</span>
+            </div>
+            <div className="user-dropdown" data-user-menu>
+              <a href="/profile" className="dropdown-item">
+                <User size={14} /> {t("profile")}
+              </a>
+              <a href="/configuration" className="dropdown-item">
+                <Settings2 size={14} /> {t("settings")}
+              </a>
+              <div className="dropdown-item" data-signout>
+                <LogOut size={14} /> {t("signOut")}
+              </div>
+            </div>
           </div>
         </header>
-        {/* 多标签区: JS 填充 data-tabs + 固定右侧关闭其它/全部 */}
-        <div className="flex h-9 shrink-0 items-center border-b border-base-200 bg-base-100">
-          <div className="flex flex-1 items-center gap-0.5 overflow-x-auto px-1.5" data-tabs />
-          <div className="flex shrink-0 items-center border-l border-base-200 px-1">
-            <details className="dropdown dropdown-end">
-              <summary className="btn btn-ghost btn-xs btn-square cursor-pointer list-none">
-                <MoreHorizontal size={15} />
-              </summary>
-              <ul className="menu dropdown-content z-50 w-40 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
-                <li>
-                  <button type="button" data-tab-close-others>
-                    {t("closeOthers")}
-                  </button>
-                </li>
-                <li>
-                  <button type="button" data-tab-close-all>
-                    {t("closeAll")}
-                  </button>
-                </li>
-              </ul>
-            </details>
+
+        {/* ── tabs bar (JS fills data-tabs) ── */}
+        <div className="tabs-bar" data-tabs />
+
+        {/* ── content ── */}
+        <main className="main-content">{children}</main>
+      </div>
+
+      {/* ── search modal ── */}
+      <div className="search-modal" data-search-modal>
+        <div className="search-box">
+          <div className="search-input-row">
+            <Search size={16} />
+            <input type="text" data-global-search placeholder={t("search")} autoComplete="off" />
+            <kbd>ESC</kbd>
+          </div>
+          <div className="search-results" data-search-results>
+            <div className="search-group-title">搜索导航</div>
+            {[
+              { href: "/dashboard", labelKey: "dashboard" },
+              { href: "/analytics", labelKey: "analytics" },
+              { href: "/collections", labelKey: "collections" },
+              { href: "/users", labelKey: "users" },
+              { href: "/audit", labelKey: "audit" },
+              { href: "/workflows", labelKey: "workflows" },
+            ].map((r) => (
+              <a key={r.href} href={r.href} className="dropdown-item">
+                <span className="search-result-icon">
+                  <LayoutDashboard size={13} />
+                </span>
+                {t(r.labelKey)}
+              </a>
+            ))}
           </div>
         </div>
-        <main className="flex-1 overflow-y-auto p-5">{children}</main>
+      </div>
+
+      {/* ── settings drawer ── */}
+      <div className="settings-overlay" data-settings-overlay />
+      <div className="settings-drawer" data-settings-drawer>
+        <div className="settings-drawer-header">
+          <span>{t("settings")}</span>
+          <div className="header-btn" data-settings-close title="Close">
+            <X size={18} />
+          </div>
+        </div>
+        <div className="settings-drawer-body">
+          <div className="settings-group-title">主题模式</div>
+          <div className="settings-options">
+            <div className="settings-option" data-theme-set="light">
+              <Sun size={15} /> 浅色
+            </div>
+            <div className="settings-option" data-theme-set="dark">
+              <Moon size={15} /> 深色
+            </div>
+            <div className="settings-option" data-theme-set="system">
+              <Monitor size={15} /> 跟随系统
+            </div>
+          </div>
+          <div className="settings-group-title">主题色</div>
+          <div className="theme-color-row">
+            {THEME_COLORS.map((c, i) => (
+              <div
+                key={c.name}
+                className={clsx("theme-color-btn", i === 0 && "active")}
+                style={{ background: c.name }}
+                data-theme-color={c.name}
+              />
+            ))}
+          </div>
+          <div className="settings-group-title">界面</div>
+          <div className="settings-toggle-row">
+            <span>显示标签页</span>
+            <input
+              type="checkbox"
+              className="toggle toggle-primary toggle-sm"
+              data-setting="tabs"
+              checked
+            />
+          </div>
+          <div className="settings-toggle-row">
+            <span>显示面包屑</span>
+            <input
+              type="checkbox"
+              className="toggle toggle-primary toggle-sm"
+              data-setting="breadcrumbs"
+              checked
+            />
+          </div>
+        </div>
+        <div className="settings-drawer-footer">
+          <button type="button" className="btn btn-sm btn-primary" data-settings-close>
+            确认
+          </button>
+        </div>
       </div>
     </div>
   );
