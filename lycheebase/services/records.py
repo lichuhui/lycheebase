@@ -298,7 +298,11 @@ class RecordService:
                 f"cannot write to computed fields: {sorted(set(data) & computed)}"
             )
         return {
-            name: validate_value(field_types[name], value)
+            name: (
+                value  # explicit null is fine; NOT NULL columns reject it at the DB
+                if value is None
+                else validate_value(field_types[name], value)
+            )
             for name, value in data.items()
         }
 
@@ -961,7 +965,18 @@ class RecordService:
 
         having_sql = ""
         if having:
-            having_sql = f"HAVING {compile_filter(having, field_types, params)}"
+            # HAVING filters reference aggregate aliases (e.g. sum_qty), which are
+            # numeric; extend the field map so compile_filter can cast them.
+            having_field_types = dict(field_types)
+            having_exprs: dict[str, str] = {}
+            for aggregate in aggregates:
+                op = aggregate.get("op") or ""
+                field = aggregate.get("field", "*")
+                alias = aggregate.get("alias", f"{op}_{field}")
+                having_field_types[alias] = "number"
+                column = "*" if field == "*" else f'"{field}"'
+                having_exprs[alias] = f"{op.upper()}({column})"
+            having_sql = f"HAVING {compile_filter(having, having_field_types, params, expr_fields=having_exprs)}"
 
         where_sql = f"WHERE {' AND '.join(where)} " if where else ""
         sql = (

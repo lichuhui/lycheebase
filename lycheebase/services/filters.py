@@ -51,6 +51,8 @@ def compile_filter(
     spec: Any,
     field_types: dict[str, str],
     params: list[Any],
+    unquoted_fields: set[str] | None = None,
+    expr_fields: dict[str, str] | None = None,
 ) -> str:
     """Compile a filter spec to SQL, appending parameters to ``params``.
 
@@ -83,16 +85,22 @@ def compile_filter(
         raise QueryError(f"unsupported operator {operator!r}")
 
     field_type = field_types[field]
+    # Aggregate aliases (HAVING) must be referenced unquoted — PG treats
+    # quoted names as columns, bare names as SELECT-list aliases.
+    if expr_fields and field in expr_fields:
+        quoted = expr_fields[field]  # raw aggregate expression (HAVING)
+    else:
+        quoted = field if (unquoted_fields and field in unquoted_fields) else f'"{field}"'
     if operator in _NULL_OPS:
-        return f'"{field}" {_OPERATORS[operator]}'
+        return f"{quoted} {_OPERATORS[operator]}"
 
     normalized = _coerce_filter_value(field_type, operator, spec.get("value"))
     params.append(normalized)
     param = f"${len(params)}"
 
     if operator in _IN_LIST_OPS:
-        return f'"{field}" {_OPERATORS[operator]} ({param})'
+        return f"{quoted} {_OPERATORS[operator]} ({param})"
     if operator == "contains":
-        return f'"{field}" {_OPERATORS[operator]} {param}::jsonb'
+        return f"{quoted} {_OPERATORS[operator]} {param}::jsonb"
 
-    return f'"{field}" {_OPERATORS[operator]} {param}{get_field_type(field_type).cast}'
+    return f"{quoted} {_OPERATORS[operator]} {param}{get_field_type(field_type).cast}"
