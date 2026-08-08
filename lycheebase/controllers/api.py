@@ -1298,11 +1298,13 @@ async def api_delete_email_template(
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> dict[str, Any]:
     account_id = await _require_admin(db, user)
-    await db.conn.execute(
+    result = await db.conn.execute(
         "DELETE FROM email_template WHERE id = $1 AND account_id = $2",
         request.template_id,
         account_id,
     )
+    if "DELETE 0" in (result or ""):
+        raise HTTPException(status_code=404, detail="email template not found")
     return {"deleted": True}
 
 
