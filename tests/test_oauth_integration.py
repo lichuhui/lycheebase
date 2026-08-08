@@ -11,6 +11,7 @@ import os
 from urllib.parse import parse_qs, urlparse
 
 import asyncpg
+import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
 from iceaxe import select
@@ -175,3 +176,49 @@ async def test_oauth_callback_rejects_bad_state(client):
 async def test_oauth_unknown_provider_404(client):
     response = await client.get("/auth/oauth/nosuch/login")
     assert response.status_code == 404
+
+
+@needs_db
+async def test_github_template_resolves_private_email(clean_db, client, monkeypatch):
+    """GitHub /user omits email; /user/emails supplies the primary verified one."""
+    import lycheebase.services.oauth as oauth_svc
+    from lycheebase.services.oauth import fetch_userinfo
+
+    os.environ["OAUTH_PROVIDERS"] = json.dumps({"github": {"client_id": "c", "client_secret": "s"}})
+
+    calls = {"emails": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/user":
+            return httpx.Response(200, json={"id": 42, "login": "octocat"})
+        if request.url.path == "/user/emails":
+            calls["emails"] += 1
+            return httpx.Response(
+                200,
+                json=[
+                    {"email": "noreply@github.com", "primary": False, "verified": False},
+                    {"email": "octo@example.com", "primary": True, "verified": True},
+                ],
+            )
+        return httpx.Response(404)
+
+    provider = oauth_svc.get_provider("github")
+    info = await fetch_userinfo(provider, "tok", transport=httpx.MockTransport(handler))
+
+    assert info["email"] == "octo@example.com"
+    assert calls["emails"] == 1
+
+    # Template applied: endpoints + scope come from the built-in defaults.
+    assert provider["userinfo_url"] == "https://api.github.com/user"
+    assert "user:email" in provider["scope"]
+    assert provider["email_url"] == "https://api.github.com/user/emails"
+
+
+@needs_db
+async def test_google_template_scope_defaults(clean_db, client):
+    import lycheebase.services.oauth as oauth_svc
+
+    os.environ["OAUTH_PROVIDERS"] = json.dumps({"google": {"client_id": "c", "client_secret": "s"}})
+    provider = oauth_svc.get_provider("google")
+    assert provider["authorize_url"].startswith("https://accounts.google.com")
+    assert provider["scope"] == "openid email profile"
