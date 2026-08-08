@@ -1,24 +1,28 @@
+/* ===================== LycheeBase Shell =====================
+   Naive Admin (Ant Design Pro) layout structure, restyled strictly with
+   daisyUI semantic colors (https://daisyui.com/docs/colors/ + /themes/):
+   sidebar = neutral, header/tabs = base-200, content = base-100,
+   active = primary, text = base-content (+ opacity for muted).
+   All colors follow the active data-theme automatically.
+   ============================================================ */
 :root {
-  --sidebar-bg: #001529;
-  --sidebar-hover: rgba(255, 255, 255, 0.08);
-  --sidebar-active-bg: rgba(24, 144, 255, 0.15);
-  --sidebar-active-color: #1890ff;
+  --sidebar-bg: var(--color-neutral);
+  --sidebar-hover: color-mix(in oklab, var(--color-neutral-content) 8%, transparent);
+  --sidebar-active-bg: color-mix(in oklab, var(--color-primary) 18%, transparent);
+  --sidebar-active-color: var(--color-primary);
   --sidebar-width: 220px;
   --sidebar-collapsed-width: 64px;
-
-  /* Dark Theme Specific Colors */
-  --right-header-bg: #0f172a;
-  --right-tabs-bg: #0f172a;
-  --right-content-bg: #1e293b;
-  --right-border-color: rgba(255, 255, 255, 0.08);
-  --right-text-primary: rgba(255, 255, 255, 0.85);
-  --right-text-secondary: rgba(255, 255, 255, 0.45);
+  --right-header-bg: var(--color-base-200);
+  --right-tabs-bg: var(--color-base-200);
+  --right-content-bg: var(--color-base-100);
+  --right-border-color: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --right-text-primary: var(--color-base-content);
+  --right-text-secondary: color-mix(in oklab, var(--color-base-content) 55%, transparent);
 }
 
 * {
   box-sizing: border-box;
 }
-
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
@@ -41,8 +45,6 @@ body {
 .sidebar.collapsed {
   width: var(--sidebar-collapsed-width);
 }
-
-/* Mobile Responsive Sidebar */
 @media (max-width: 768px) {
   .sidebar {
     position: fixed;
@@ -57,16 +59,15 @@ body {
     width: var(--sidebar-width);
   }
   .sidebar.collapsed {
-    width: var(--sidebar-width); /* Don't collapse on mobile, just hide */
+    width: var(--sidebar-width);
   }
 }
-
 .sidebar-logo {
   height: 56px;
   display: flex;
   align-items: center;
   padding: 0 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid color-mix(in oklab, var(--color-neutral-content) 12%, transparent);
   flex-shrink: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -74,19 +75,23 @@ body {
 .sidebar-logo-icon {
   width: 32px;
   height: 32px;
-  background: linear-gradient(135deg, #1890ff, #096dd9);
+  background: linear-gradient(
+    135deg,
+    var(--color-primary),
+    color-mix(in oklab, var(--color-primary) 70%, black)
+  );
   border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: var(--color-primary-content);
   font-weight: 700;
   font-size: 16px;
   flex-shrink: 0;
 }
 .sidebar-logo-text {
   margin-left: 12px;
-  color: white;
+  color: var(--color-neutral-content);
   font-size: 16px;
   font-weight: 600;
   opacity: 1;
@@ -112,14 +117,13 @@ body {
   width: 4px;
 }
 .sidebar-menu::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in oklab, var(--color-neutral-content) 12%, transparent);
   border-radius: 2px;
 }
-
 .menu-group-title {
   padding: 12px 20px 6px;
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.35);
+  color: color-mix(in oklab, var(--color-neutral-content) 45%, transparent);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   white-space: nowrap;
@@ -131,13 +135,12 @@ body {
   padding: 0;
   margin: 0;
 }
-
 .menu-item {
   display: flex;
   align-items: center;
   padding: 0 16px;
   height: 40px;
-  color: rgba(255, 255, 255, 0.7);
+  color: color-mix(in oklab, var(--color-neutral-content) 75%, transparent);
   cursor: pointer;
   transition: all 0.2s;
   position: relative;
@@ -146,10 +149,11 @@ body {
   margin: 2px 8px;
   border-radius: 6px;
   font-size: 14px;
+  text-decoration: none;
 }
 .menu-item:hover {
   background: var(--sidebar-hover);
-  color: white;
+  color: var(--color-neutral-content);
 }
 .menu-item.active {
   background: var(--sidebar-active-bg);
@@ -197,7 +201,6 @@ body {
 .sidebar.collapsed .menu-item-arrow {
   display: none;
 }
-
 .submenu {
   overflow: hidden;
   max-height: 0;
@@ -223,14 +226,15 @@ body {
   display: none;
   position: absolute;
   left: calc(var(--sidebar-collapsed-width) + 4px);
-  background: rgba(0, 0, 0, 0.85);
-  color: white;
+  background: var(--color-base-300);
+  color: var(--color-base-content);
   padding: 4px 10px;
   border-radius: 4px;
   font-size: 12px;
   white-space: nowrap;
   z-index: 1000;
   pointer-events: none;
+  border: 1px solid var(--right-border-color);
 }
 .sidebar.collapsed .menu-item:hover .menu-item-tooltip {
   display: block;
@@ -269,7 +273,6 @@ body {
   align-items: center;
   gap: 4px;
 }
-
 .header-btn {
   width: 36px;
   height: 36px;
@@ -283,10 +286,9 @@ body {
   position: relative;
 }
 .header-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
   color: var(--right-text-primary);
 }
-
 .breadcrumb-container {
   display: flex;
   align-items: center;
@@ -296,8 +298,12 @@ body {
   font-size: 13px;
   color: var(--right-text-secondary);
   white-space: nowrap;
+  text-decoration: none;
 }
 .breadcrumb-item.current {
+  color: var(--right-text-primary);
+}
+a.breadcrumb-item:hover {
   color: var(--right-text-primary);
 }
 .breadcrumb-sep {
@@ -305,15 +311,13 @@ body {
   color: var(--right-text-secondary);
   font-size: 12px;
 }
-
-/* Hide breadcrumb text on very small screens */
 @media (max-width: 480px) {
   .breadcrumb-text {
     display: none;
   }
 }
 
-/* Tabs Bar - Scrollable */
+/* Tabs Bar — scrollable */
 .tabs-bar {
   height: 38px;
   background: var(--right-tabs-bg);
@@ -322,17 +326,16 @@ body {
   align-items: center;
   padding: 0 8px;
   gap: 4px;
-  overflow-x: auto; /* Enable horizontal scroll */
+  overflow-x: auto;
   overflow-y: hidden;
   flex-shrink: 0;
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE/Edge */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 .tabs-bar::-webkit-scrollbar {
   height: 0;
   width: 0;
 }
-
 .tab-item {
   display: flex;
   align-items: center;
@@ -340,18 +343,18 @@ body {
   padding: 0 12px;
   font-size: 12px;
   color: var(--right-text-secondary);
-  background: rgba(255, 255, 255, 0.04);
+  background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
   border-radius: 4px;
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.2s;
-  flex-shrink: 0; /* Prevent shrinking */
+  flex-shrink: 0;
   gap: 6px;
   border: 1px solid transparent;
 }
 .tab-item:hover {
   color: var(--right-text-primary);
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
 }
 .tab-item.active {
   background: var(--right-content-bg);
@@ -374,7 +377,7 @@ body {
 }
 .tab-close:hover {
   opacity: 1 !important;
-  background: rgba(255, 255, 255, 0.1);
+  background: color-mix(in oklab, var(--color-base-content) 12%, transparent);
 }
 
 /* Content */
@@ -382,7 +385,8 @@ body {
   flex: 1;
   overflow-y: auto;
   padding: 16px;
-  background: var(--right-content-bg);
+  background-color: var(--right-content-bg);
+  color: var(--right-text-primary);
 }
 
 /* Settings Drawer */
@@ -484,25 +488,30 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  text-decoration: none;
 }
 .dropdown-item:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
   color: var(--right-text-primary);
 }
 .dropdown-item.active {
   color: var(--sidebar-active-color);
-  background: rgba(24, 144, 255, 0.15);
+  background: color-mix(in oklab, var(--color-primary) 15%, transparent);
 }
 
-/* ================= LycheeBase additions (from ui/dashboard.html markup) ===== */
+/* ================= LycheeBase additions ================= */
 
-/* ---- avatar ---- */
+/* avatar */
 .avatar {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #1890ff, #096dd9);
-  color: #fff;
+  background: linear-gradient(
+    135deg,
+    var(--color-primary),
+    color-mix(in oklab, var(--color-primary) 70%, black)
+  );
+  color: var(--color-primary-content);
   font-weight: 600;
   font-size: 14px;
   display: flex;
@@ -521,11 +530,11 @@ body {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #52c41a;
+  background: var(--color-success);
   border: 2px solid var(--right-header-bg);
 }
 
-/* ---- search modal internals ---- */
+/* search modal internals */
 .search-input-row {
   display: flex;
   align-items: center;
@@ -543,7 +552,7 @@ body {
   font-size: 15px;
 }
 .search-input-row kbd {
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
   color: var(--right-text-secondary);
   padding: 2px 8px;
   border-radius: 4px;
@@ -569,7 +578,7 @@ body {
   justify-content: center;
 }
 
-/* ---- settings drawer internals ---- */
+/* settings drawer internals */
 .settings-drawer-header {
   height: 48px;
   display: flex;
@@ -618,7 +627,7 @@ body {
 .settings-option.active {
   border-color: var(--sidebar-active-color);
   color: var(--sidebar-active-color);
-  background: rgba(24, 144, 255, 0.1);
+  background: color-mix(in oklab, var(--color-primary) 10%, transparent);
 }
 .theme-color-row {
   display: flex;
@@ -643,38 +652,4 @@ body {
   justify-content: flex-end;
   padding: 0 16px;
   border-top: 1px solid var(--right-border-color);
-}
-
-/* ---- breadcrumb link ---- */
-.breadcrumb-item {
-  text-decoration: none;
-}
-a.breadcrumb-item:hover {
-  color: var(--right-text-primary);
-}
-
-/* ---- submenu children alignment ---- */
-.submenu .menu-item {
-  padding-left: 48px;
-}
-.submenu .menu-item.active::before {
-  display: none;
-}
-
-/* ---- content area: page components on dark bg ---- */
-.main-content {
-  color: var(--right-text-primary);
-}
-.main-content .card {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--right-border-color);
-}
-.main-content .card-title {
-  color: var(--right-text-primary);
-}
-.main-content table {
-  color: var(--right-text-primary);
-}
-.main-content .muted {
-  color: var(--right-text-secondary);
 }
