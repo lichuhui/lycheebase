@@ -492,7 +492,7 @@
       chip.className = `tab-chip${tab.href === current ? " active" : ""}`;
       chip.innerHTML = `
         <span class="tab-dot"></span>
-        <a href="${tab.href}" class="whitespace-nowrap no-underline" style="color:inherit">${tab.label}</a>
+        <a href="${tab.href}" class="whitespace-nowrap no-underline" style="color:inherit">${(T[state.lang] && T[state.lang][tab.href]) || tab.label}</a>
         ${tab.pinned ? `<span class="tab-pin" data-unpin="${tab.href}" title="取消固定">${ctxSvg("pin")}</span>` : `<span class="tab-close" data-close="${tab.href}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>`}
       `;
       chip.onclick = (e) => {
@@ -920,7 +920,13 @@
       saveConfig();
       applyTheme();
     }
-    if (e.target.closest("[data-search-open]")) openSearch();
+    if (e.target.closest("[data-lang-open]")) {
+        const dd = e.target.closest(".dropdown");
+        if (dd) dd.classList.toggle("dropdown-open");
+      } else if (!e.target.closest("[data-lang]") && !e.target.closest(".dropdown")) {
+        document.querySelectorAll(".dropdown.dropdown-open").forEach((d) => d.classList.remove("dropdown-open"));
+      }
+      if (e.target.closest("[data-search-open]")) openSearch();
     if (e.target.closest("[data-search-close]")) closeSearch();
     if (e.target.closest("[data-settings-open]")) openSetting();
     if (e.target.closest("[data-settings-close]")) closeSetting();
