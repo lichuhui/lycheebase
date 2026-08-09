@@ -447,6 +447,13 @@ kbd.kbd-sm {
   border-color: transparent;
   box-shadow: none;
 }
+#tabsBar .btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
 
 /* ── 页面内容区旧式裸按钮：主题化（浏览器默认白底在 dark 下突兀） ── */
 main button:not(.btn) {

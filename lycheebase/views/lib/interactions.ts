@@ -964,26 +964,36 @@ export const INTERACTIONS_JS = `
       tsBox.addEventListener("scroll", updateScrollBtns);
       window.addEventListener("resize", updateScrollBtns);
     }
-    // 用户数据
+    // 用户数据：lb_user 缓存优先（首帧即显示，无导航闪现），postJson 刷新并回写
+    function applyUser(u) {
+      if (!u) return;
+      const nameEls = document.querySelectorAll(
+        "[data-user-name], [data-user-name2], [data-profile-name], [data-lock-name]",
+      );
+      nameEls.forEach((el) => (el.textContent = u.name || ""));
+      const emailEls = document.querySelectorAll(
+        "[data-user-email], [data-user-email2], [data-profile-email]",
+      );
+      emailEls.forEach((el) => (el.textContent = u.email || ""));
+    }
+    try {
+      const cachedUser = JSON.parse(localStorage.getItem("lb_user") || "null");
+      if (cachedUser) applyUser(cachedUser);
+    } catch (_) {}
     postJson("/api/v1/accounts/list").then((d) => {
       if (!d || !d.accounts || !d.accounts.length) return;
       const current = d.accounts.find((a) => a.is_default) || d.accounts[0];
-      const els = document.querySelectorAll(
-        "[data-user-name], [data-user-name2], [data-profile-name], [data-lock-name]",
-      );
-      els.forEach((el) => (el.textContent = current.name));
+      localStorage.setItem("lb_user", JSON.stringify({ name: current.name }));
+      applyUser({ name: current.name });
     });
     postJson("/api/v1/auth/me").then((d) => {
       if (!d || !d.email) return;
-      const letter = d.email.charAt(0).toUpperCase();
-      const els = document.querySelectorAll(
-        "[data-user-avatar], [data-user-avatar2], [data-user-avatar3], [data-lock-avatar]",
-      );
-      els.forEach((el) => (el.textContent = letter));
-      const emails = document.querySelectorAll(
-        "[data-user-email], [data-user-email2], [data-profile-email]",
-      );
-      emails.forEach((el) => (el.textContent = d.email));
+      let prev = {};
+      try {
+        prev = JSON.parse(localStorage.getItem("lb_user") || "null") || {};
+      } catch (_) {}
+      localStorage.setItem("lb_user", JSON.stringify({ ...prev, email: d.email }));
+      applyUser({ email: d.email });
     });
   }
   if (document.readyState === "loading") {
