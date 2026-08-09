@@ -522,6 +522,12 @@ export const INTERACTIONS_JS = `
     // 关闭其它 / 全部（右键 + tabActionMenu 共用）
     renderTabActions();
   }
+  // tabs 横向滚动按钮（点击两侧箭头平滑滚动）
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-tab-scroll]");
+    if (!b) return;
+    $("#tabsScroll").scrollBy({ left: parseInt(b.dataset.tabScroll, 10) * 240, behavior: "smooth" });
+  });
   function closeTab(id) {
     const tabs = getTabs();
     const i = tabs.findIndex((x) => x.href === id);

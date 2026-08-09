@@ -208,6 +208,29 @@ html[data-theme="dark"] {
   opacity: 0.8;
   transition: background .15s ease;
 }
+
+/* 标签 chip 进入动画（新增/重绘时平滑出现） */
+.tab-chip {
+  animation: tabIn .18s ease;
+}
+@keyframes tabIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 标签栏横向滚动：隐藏滚动条，用两侧按钮滚动 */
+#tabsScroll {
+  scrollbar-width: none;
+}
+#tabsScroll::-webkit-scrollbar {
+  display: none;
+}
 .tab-chip:hover {
   background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
   opacity: 1;
@@ -280,6 +303,23 @@ html[data-theme="dark"] {
 /* 提前折叠（body 顶部脚本设置，SSR 展开→折叠无闪动） */
 html.lb-pre-collapsed #sidebar {
   width: var(--sidebar-w-c);
+}
+html.lb-pre-collapsed #logoText,
+html.lb-pre-collapsed #sidebar .mi-text,
+html.lb-pre-collapsed #sidebar .chev,
+html.lb-pre-collapsed #sidebar .group-title span,
+html.lb-pre-collapsed #sidebar .dot-badge {
+  display: none;
+}
+html.lb-pre-collapsed #sidebar .group-title {
+  justify-content: center;
+  padding: 10px 0 6px;
+}
+html.lb-pre-collapsed #sidebar #sidebarUserBtn {
+  justify-content: center;
+  padding: 6px;
+  border-color: transparent;
+  background: transparent;
 }
 
 @keyframes spinOnce {
