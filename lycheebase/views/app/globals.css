@@ -6,14 +6,18 @@
  * existing page content renders correctly until pages are rewritten with
  * daisyUI classes directly.
  * --------------------------------------------------------------------------- */
-.btn:not(.btn-primary):not(.btn-secondary):not(.btn-accent):not(.btn-neutral):not(.btn-info):not(.btn-success):not(.btn-warning):not(.btn-error) {
+.btn:not(.btn-primary):not(.btn-secondary):not(.btn-accent):not(.btn-neutral):not(.btn-info):not(
+    .btn-success
+  ):not(.btn-warning):not(.btn-error) {
   color: var(--color-base-content);
   background-color: transparent;
   background-image: none;
   border-color: color-mix(in oklab, var(--color-base-content) 20%, transparent);
   box-shadow: none;
 }
-.btn:not(.btn-primary):not(.btn-secondary):not(.btn-accent):not(.btn-neutral):not(.btn-info):not(.btn-success):not(.btn-warning):not(.btn-error):hover {
+.btn:not(.btn-primary):not(.btn-secondary):not(.btn-accent):not(.btn-neutral):not(.btn-info):not(
+    .btn-success
+  ):not(.btn-warning):not(.btn-error):hover {
   background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
   border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
 }

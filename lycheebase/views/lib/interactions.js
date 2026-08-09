@@ -381,11 +381,11 @@
     let top = r.top - 6;
     if (top + fh > innerHeight - 8) top = Math.max(8, innerHeight - fh - 8);
     f.style.top = `${top}px`;
-    f.style.left = `${r.right + 6}px`;
+    f.style.left = `${r.right - 4}px`;
   }
   function scheduleHideFlyout() {
     clearTimeout(flyHideTimer);
-    flyHideTimer = setTimeout(hideFlyout, 150);
+    flyHideTimer = setTimeout(hideFlyout, 350);
   }
   function hideFlyout() {
     $("#menuFlyout").classList.add("hidden");
@@ -512,24 +512,51 @@
       renderTabs();
     }
   }
-  const CTX_OPS = ["refresh", "pin", "close", "left", "right", "other", "all"];
+  const CTX_ICONS = {
+    refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
+    pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+    pinOff:
+      '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/><path d="m2 2 20 20"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    chevL: '<path d="m15 18-6-6 6-6"/>',
+    chevR: '<path d="m9 18 6-6-6-6"/>',
+  };
+  function ctxSvg(ic, size = 13) {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flex-none">${CTX_ICONS[ic]}</svg>`;
+  }
   function ctxItems(targetId) {
-    const i = getTabs().findIndex((x) => x.href === targetId);
-    const tb = getTabs()[i];
-    const names = {
-      refresh: "刷新当前",
-      pin: tb?.pinned ? "取消固定" : "固定标签",
-      close: "关闭当前",
-      left: "关闭左侧",
-      right: "关闭右侧",
-      other: "关闭其它",
-      all: "关闭全部",
-    };
-    return CTX_OPS.map((op) => {
-      const disabled = op === "close" && tb?.pinned;
-      return `<div class="ctx-item ${disabled ? "disabled" : ""}" data-op="${op}">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>${names[op]}</div>`;
-    }).join("");
+    const tabs = getTabs();
+    const i = tabs.findIndex((x) => x.href === targetId);
+    const tb = tabs[i];
+    return [
+      { op: "refresh", label: "刷新当前", ic: "refresh", disabled: false },
+      {
+        op: "pin",
+        label: tb?.pinned ? "取消固定" : "固定标签",
+        ic: tb?.pinned ? "pinOff" : "pin",
+        disabled: false,
+      },
+      { op: "close", label: "关闭当前", ic: "x", disabled: !!tb?.pinned },
+      {
+        op: "left",
+        label: "关闭左侧",
+        ic: "chevL",
+        disabled: !tabs.slice(0, i).some((x) => !x.pinned),
+      },
+      {
+        op: "right",
+        label: "关闭右侧",
+        ic: "chevR",
+        disabled: !tabs.slice(i + 1).some((x) => !x.pinned),
+      },
+      {
+        op: "other",
+        label: "关闭其它",
+        ic: "x",
+        disabled: !tabs.some((x) => !x.pinned && x.href !== targetId),
+      },
+      { op: "all", label: "关闭全部", ic: "x", disabled: !tabs.some((x) => !x.pinned) },
+    ];
   }
   function runCtxOp(op, targetId) {
     if (op === "refresh") window.location.reload();
@@ -539,7 +566,12 @@
   }
   function openCtxMenu(x, y, targetId) {
     const m = $("#ctxMenu");
-    m.innerHTML = ctxItems(targetId);
+    m.innerHTML = ctxItems(targetId)
+      .map(
+        (it, idx) =>
+          `<button type="button" class="ctx-item ${it.disabled ? "disabled" : ""}" data-i="${idx}">${ctxSvg(it.ic)}<span>${it.label}</span></button>`,
+      )
+      .join("");
     m.classList.remove("hidden");
     const mw = 170;
     const mh = m.offsetHeight || 280;
@@ -549,20 +581,27 @@
     if (top + mh > innerHeight - 8) top = innerHeight - mh - 8;
     m.style.left = `${left}px`;
     m.style.top = `${top}px`;
-    m.querySelectorAll(".ctx-item").forEach(
-      (b) =>
-        (b.onclick = () => {
-          m.classList.add("hidden");
-          if (!b.classList.contains("disabled")) runCtxOp(b.dataset.op, targetId);
-        }),
-    );
+    m.querySelectorAll(".ctx-item").forEach((b) => {
+      const item = ctxItems(targetId)[+b.dataset.i];
+      if (!item) return;
+      b.onclick = () => {
+        m.classList.add("hidden");
+        if (!item.disabled) runCtxOp(item.op, targetId);
+      };
+    });
   }
   function renderTabActions() {
     const current = location.pathname;
-    $("#tabActionMenu").innerHTML = ctxItems(current);
-    $$("#tabActionMenu .ctx-item").forEach(
-      (a) => (a.onclick = () => runCtxOp(a.dataset.op, current)),
-    );
+    $("#tabActionMenu").innerHTML = ctxItems(current)
+      .map(
+        (it, idx) =>
+          `<li><a class="flex items-center gap-2 ${it.disabled ? "pointer-events-none opacity-35" : ""}" data-i="${idx}">${ctxSvg(it.ic)}<span>${it.label}</span></a></li>`,
+      )
+      .join("");
+    $$("#tabActionMenu a[data-i]").forEach((a) => {
+      const item = ctxItems(current)[+a.dataset.i];
+      if (item) a.onclick = () => runCtxOp(item.op, current);
+    });
   }
   document.addEventListener("click", (e) => {
     if (!e.target.closest("#ctxMenu")) $("#ctxMenu").classList.add("hidden");
