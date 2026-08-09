@@ -1777,12 +1777,12 @@ async def api_ext_change_password(
     from lycheebase.services.passwords import hash_password, verify_password
 
     row = await db.conn.fetchrow(
-        "SELECT password_hash FROM \"user\" WHERE id = $1", user.id
+        "SELECT hashed_password FROM \"user\" WHERE id = $1", user.id
     )
-    if row is None or not verify_password(row["password_hash"], request.old_password):
+    if row is None or not verify_password(request.old_password, row["hashed_password"]):
         raise HTTPException(status_code=403, detail="old password incorrect")
     await db.conn.execute(
-        "UPDATE \"user\" SET password_hash = $2 WHERE id = $1",
+        "UPDATE \"user\" SET hashed_password = $2 WHERE id = $1",
         user.id,
         hash_password(request.new_password),
     )
@@ -2399,6 +2399,11 @@ async def api_ext_workflow_instance_requeue(
     """Re-dispatch a workflow instance (waymark has no requeue API; the
     closest supported operation is re-running the same workflow ad-hoc)."""
     await _require_admin(db, user)
+    import uuid as _uuid
+    try:
+        _uuid.UUID(request.instance_id)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="invalid instance id") from None
     row = await db.conn.fetchrow(
         "SELECT workflow_name FROM runner_instances WHERE instance_id = $1::uuid",
         request.instance_id,
