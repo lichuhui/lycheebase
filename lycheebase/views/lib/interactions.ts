@@ -250,9 +250,11 @@ export const INTERACTIONS_JS = `
     // 主题色 → 覆盖 daisyUI primary 变量（vben 行为）
     document.documentElement.style.setProperty("--color-primary", state.color);
     document.documentElement.style.setProperty("--p", state.color);
-    $$("#colorPresets .color-dot").forEach((d) =>
-      d.classList.toggle("ring-2 ring-base-content", d.dataset.color === state.color),
-    );
+    $$("#colorPresets .color-dot").forEach((d) => {
+      const on = d.dataset.color === state.color;
+      d.classList.toggle("ring-2", on);
+      d.classList.toggle("ring-base-content", on);
+    });
   }
   const PRESETS = ["#2d8cf0", "#5b8ff9", "#13c2c2", "#52c41a", "#fa8c16", "#f5222d", "#722ed1"];
   function renderPresets() {
@@ -444,6 +446,7 @@ export const INTERACTIONS_JS = `
     if (!tabs.some((x) => x.href === href)) {
       tabs.push({ href, label: t(href), pinned: false });
       saveTabs(tabs);
+      renderTabs();
     }
   }
   function renderTabs() {
@@ -516,77 +519,97 @@ export const INTERACTIONS_JS = `
     }
   }
   const CTX_ICONS = {
-  refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
-  pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
-  pinOff:
-    '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/><path d="m2 2 20 20"/>',
-  x: '<path d="M18 6 6 18M6 6l12 12"/>',
-  chevL: '<path d="m15 18-6-6 6-6"/>',
-  chevR: '<path d="m9 18 6-6-6-6"/>',
-};
-function ctxSvg(ic, size = 13) {
-  return \`<svg width="\${size}" height="\${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flex-none">\${CTX_ICONS[ic]}</svg>\`;
-}
-function ctxItems(targetId) {
-  const tabs = getTabs();
-  const i = tabs.findIndex((x) => x.href === targetId);
-  const tb = tabs[i];
-  return [
-    { op: "refresh", label: "刷新当前", ic: "refresh", disabled: false },
-    { op: "pin", label: tb?.pinned ? "取消固定" : "固定标签", ic: tb?.pinned ? "pinOff" : "pin", disabled: false },
-    { op: "close", label: "关闭当前", ic: "x", disabled: !!tb?.pinned },
-    { op: "left", label: "关闭左侧", ic: "chevL", disabled: !tabs.slice(0, i).some((x) => !x.pinned) },
-    { op: "right", label: "关闭右侧", ic: "chevR", disabled: !tabs.slice(i + 1).some((x) => !x.pinned) },
-    { op: "other", label: "关闭其它", ic: "x", disabled: !tabs.some((x) => !x.pinned && x.href !== targetId) },
-    { op: "all", label: "关闭全部", ic: "x", disabled: !tabs.some((x) => !x.pinned) },
-  ];
-}
-function runCtxOp(op, targetId) {
+    refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
+    pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+    pinOff:
+      '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/><path d="m2 2 20 20"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    chevL: '<path d="m15 18-6-6 6-6"/>',
+    chevR: '<path d="m9 18 6-6-6-6"/>',
+  };
+  function ctxSvg(ic, size = 13) {
+    return \`<svg width="\${size}" height="\${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flex-none">\${CTX_ICONS[ic]}</svg>\`;
+  }
+  function ctxItems(targetId) {
+    const tabs = getTabs();
+    const i = tabs.findIndex((x) => x.href === targetId);
+    const tb = tabs[i];
+    return [
+      { op: "refresh", label: "刷新当前", ic: "refresh", disabled: false },
+      {
+        op: "pin",
+        label: tb?.pinned ? "取消固定" : "固定标签",
+        ic: tb?.pinned ? "pinOff" : "pin",
+        disabled: false,
+      },
+      { op: "close", label: "关闭当前", ic: "x", disabled: !!tb?.pinned },
+      {
+        op: "left",
+        label: "关闭左侧",
+        ic: "chevL",
+        disabled: !tabs.slice(0, i).some((x) => !x.pinned),
+      },
+      {
+        op: "right",
+        label: "关闭右侧",
+        ic: "chevR",
+        disabled: !tabs.slice(i + 1).some((x) => !x.pinned),
+      },
+      {
+        op: "other",
+        label: "关闭其它",
+        ic: "x",
+        disabled: !tabs.some((x) => !x.pinned && x.href !== targetId),
+      },
+      { op: "all", label: "关闭全部", ic: "x", disabled: !tabs.some((x) => !x.pinned) },
+    ];
+  }
+  function runCtxOp(op, targetId) {
     if (op === "refresh") window.location.reload();
     if (op === "pin") togglePin(targetId);
     if (op === "close") closeTab(targetId);
     if (["left", "right", "other", "all"].includes(op)) closeTabs(op, targetId);
   }
   function openCtxMenu(x, y, targetId) {
-  const m = $("#ctxMenu");
-  m.innerHTML = ctxItems(targetId)
-    .map(
-      (it, idx) =>
-        \`<button type="button" class="ctx-item \${it.disabled ? "disabled" : ""}" data-i="\${idx}">\${ctxSvg(it.ic)}<span>\${it.label}</span></button>\`,
-    )
-    .join("");
-  m.classList.remove("hidden");
-  const mw = 170;
-  const mh = m.offsetHeight || 280;
-  let left = x;
-  let top = y;
-  if (left + mw > innerWidth - 8) left = innerWidth - mw - 8;
-  if (top + mh > innerHeight - 8) top = innerHeight - mh - 8;
-  m.style.left = \`\${left}px\`;
-  m.style.top = \`\${top}px\`;
-  m.querySelectorAll(".ctx-item").forEach((b) => {
-    const item = ctxItems(targetId)[+b.dataset.i];
-    if (!item) return;
-    b.onclick = () => {
-      m.classList.add("hidden");
-      if (!item.disabled) runCtxOp(item.op, targetId);
-    };
-  });
-}
-function renderTabActions() {
-  const current = location.pathname;
-  $("#tabActionMenu").innerHTML = ctxItems(current)
-    .map(
-      (it, idx) =>
-        \`<li><a class="flex items-center gap-2 \${it.disabled ? "pointer-events-none opacity-35" : ""}" data-i="\${idx}">\${ctxSvg(it.ic)}<span>\${it.label}</span></a></li>\`,
-    )
-    .join("");
-  $$("#tabActionMenu a[data-i]").forEach((a) => {
-    const item = ctxItems(current)[+a.dataset.i];
-    if (item) a.onclick = () => runCtxOp(item.op, current);
-  });
-}
-document.addEventListener("click", (e) => {
+    const m = $("#ctxMenu");
+    m.innerHTML = ctxItems(targetId)
+      .map(
+        (it, idx) =>
+          \`<button type="button" class="ctx-item \${it.disabled ? "disabled" : ""}" data-i="\${idx}">\${ctxSvg(it.ic)}<span>\${it.label}</span></button>\`,
+      )
+      .join("");
+    m.classList.remove("hidden");
+    const mw = 170;
+    const mh = m.offsetHeight || 280;
+    let left = x;
+    let top = y;
+    if (left + mw > innerWidth - 8) left = innerWidth - mw - 8;
+    if (top + mh > innerHeight - 8) top = innerHeight - mh - 8;
+    m.style.left = \`\${left}px\`;
+    m.style.top = \`\${top}px\`;
+    m.querySelectorAll(".ctx-item").forEach((b) => {
+      const item = ctxItems(targetId)[+b.dataset.i];
+      if (!item) return;
+      b.onclick = () => {
+        m.classList.add("hidden");
+        if (!item.disabled) runCtxOp(item.op, targetId);
+      };
+    });
+  }
+  function renderTabActions() {
+    const current = location.pathname;
+    $("#tabActionMenu").innerHTML = ctxItems(current)
+      .map(
+        (it, idx) =>
+          \`<li><a class="flex items-center gap-2 \${it.disabled ? "pointer-events-none opacity-35" : ""}" data-i="\${idx}">\${ctxSvg(it.ic)}<span>\${it.label}</span></a></li>\`,
+      )
+      .join("");
+    $$("#tabActionMenu a[data-i]").forEach((a) => {
+      const item = ctxItems(current)[+a.dataset.i];
+      if (item) a.onclick = () => runCtxOp(item.op, current);
+    });
+  }
+  document.addEventListener("click", (e) => {
     if (!e.target.closest("#ctxMenu")) $("#ctxMenu").classList.add("hidden");
     // 点击 sidebar / flyout 菜单项 → 先记录标签页，再由浏览器默认导航
     const link = e.target.closest?.("#menuBox a[href^='/'], #menuFlyout a[href^='/']");

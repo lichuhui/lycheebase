@@ -247,9 +247,11 @@
     // 主题色 → 覆盖 daisyUI primary 变量（vben 行为）
     document.documentElement.style.setProperty("--color-primary", state.color);
     document.documentElement.style.setProperty("--p", state.color);
-    $$("#colorPresets .color-dot").forEach((d) =>
-      d.classList.toggle("ring-2 ring-base-content", d.dataset.color === state.color),
-    );
+    $$("#colorPresets .color-dot").forEach((d) => {
+      const on = d.dataset.color === state.color;
+      d.classList.toggle("ring-2", on);
+      d.classList.toggle("ring-base-content", on);
+    });
   }
   const PRESETS = ["#2d8cf0", "#5b8ff9", "#13c2c2", "#52c41a", "#fa8c16", "#f5222d", "#722ed1"];
   function renderPresets() {
@@ -441,6 +443,7 @@
     if (!tabs.some((x) => x.href === href)) {
       tabs.push({ href, label: t(href), pinned: false });
       saveTabs(tabs);
+      renderTabs();
     }
   }
   function renderTabs() {
