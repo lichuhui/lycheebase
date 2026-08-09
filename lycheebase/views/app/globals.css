@@ -64,658 +64,275 @@ code {
   @apply rounded bg-base-200 px-1.5 py-0.5 text-[13px];
 }
 
-/* ===================== LycheeBase Shell =====================
-   Naive Admin (Ant Design Pro) layout structure, restyled strictly with
-   daisyUI semantic colors (https://daisyui.com/docs/colors/ + /themes/):
-   sidebar = neutral, header/tabs = base-200, content = base-100,
-   active = primary, text = base-content (+ opacity for muted).
-   All colors follow the active data-theme automatically.
-   ============================================================ */
+html[data-theme="dark"] {
+  --color-base-100: #1a1a1f;
+  --color-base-200: #101014;
+  --color-base-300: #26262c;
+  --color-base-content: #d7d7dc;
+}
 :root {
-  --sidebar-bg: var(--color-neutral);
-  --sidebar-hover: color-mix(in oklab, var(--color-neutral-content) 8%, transparent);
-  --sidebar-active-bg: color-mix(in oklab, var(--color-primary) 18%, transparent);
-  --sidebar-active-color: var(--color-primary);
-  --sidebar-width: 220px;
-  --sidebar-collapsed-width: 64px;
-  --right-header-bg: var(--color-base-200);
-  --right-tabs-bg: var(--color-base-200);
-  --right-content-bg: var(--color-base-100);
-  --right-border-color: color-mix(in oklab, var(--color-base-content) 10%, transparent);
-  --right-text-primary: var(--color-base-content);
-  --right-text-secondary: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+  --sidebar-w: 224px;
+  --sidebar-w-c: 68px;
+  #sidebar {
+    width: var(--sidebar-w);
+  }
+  #sidebar.collapsed {
+    width: var(--sidebar-w-c);
+  }
 }
-
 * {
-  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, currentColor 18%, transparent) transparent;
 }
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    sans-serif;
-  overflow: hidden;
-  background-color: var(--right-content-bg);
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
-
-/* Sidebar */
-.sidebar {
-  width: var(--sidebar-width);
-  background: var(--sidebar-bg);
-  transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  z-index: 50;
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, currentColor 18%, transparent);
+  border-radius: 4px;
 }
-.sidebar.collapsed {
-  width: var(--sidebar-collapsed-width);
-}
-@media (max-width: 768px) {
-  .sidebar {
-    position: fixed;
-    left: calc(var(--sidebar-width) * -1);
-    top: 0;
-    bottom: 0;
-    z-index: 100;
-    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.5);
-  }
-  .sidebar.mobile-open {
-    left: 0;
-    width: var(--sidebar-width);
-  }
-  .sidebar.collapsed {
-    width: var(--sidebar-width);
-  }
-}
-.sidebar-logo {
-  height: 56px;
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  border-bottom: 1px solid color-mix(in oklab, var(--color-neutral-content) 12%, transparent);
-  flex-shrink: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.sidebar-logo-icon {
-  width: 32px;
-  height: 32px;
-  background: linear-gradient(
-    135deg,
-    var(--color-primary),
-    color-mix(in oklab, var(--color-primary) 70%, black)
-  );
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-primary-content);
-  font-weight: 700;
-  font-size: 16px;
-  flex-shrink: 0;
-}
-.sidebar-logo-text {
-  margin-left: 12px;
-  color: var(--color-neutral-content);
-  font-size: 16px;
-  font-weight: 600;
-  opacity: 1;
-  transition: opacity 0.2s;
-}
-.sidebar.collapsed .sidebar-logo-text {
-  opacity: 0;
-  width: 0;
-}
-.sidebar.collapsed .sidebar-logo {
-  justify-content: center;
-  padding: 0;
+*::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-/* Menu */
-.sidebar-menu {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 8px 0;
+#sidebar {
+  transition: width .25s cubic-bezier(0.4, 0, 0.2, 1), transform .25s cubic-bezier(0.4, 0, 0.2, 1);
 }
-.sidebar-menu::-webkit-scrollbar {
-  width: 4px;
+.fade-item {
+  transition: opacity .2s ease, width .2s ease;
 }
-.sidebar-menu::-webkit-scrollbar-thumb {
-  background: color-mix(in oklab, var(--color-neutral-content) 12%, transparent);
-  border-radius: 2px;
-}
-.menu-group-title {
-  padding: 12px 20px 6px;
-  font-size: 11px;
-  color: color-mix(in oklab, var(--color-neutral-content) 45%, transparent);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.sidebar.collapsed .menu-group-title {
-  opacity: 0;
-  height: 0;
-  padding: 0;
-  margin: 0;
-}
+
+/* 菜单项 */
 .menu-item {
   display: flex;
   align-items: center;
-  padding: 0 16px;
-  height: 40px;
-  color: color-mix(in oklab, var(--color-neutral-content) 75%, transparent);
-  cursor: pointer;
-  transition: all 0.2s;
-  position: relative;
-  white-space: nowrap;
-  overflow: hidden;
-  margin: 2px 8px;
-  border-radius: 6px;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
   font-size: 14px;
-  text-decoration: none;
+  color: var(--color-base-content);
+  opacity: 0.85;
+  cursor: pointer;
+  white-space: nowrap;
+  position: relative;
 }
 .menu-item:hover {
-  background: var(--sidebar-hover);
-  color: var(--color-neutral-content);
+  background: color-mix(in oklab, var(--color-base-content) 7%, transparent);
+  opacity: 1;
 }
 .menu-item.active {
-  background: var(--sidebar-active-bg);
-  color: var(--sidebar-active-color);
-}
-.menu-item.active::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  background: var(--sidebar-active-color);
-  border-radius: 0 3px 3px 0;
-}
-.menu-item-icon {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.menu-item-text {
-  margin-left: 12px;
+  background: color-mix(in oklab, var(--color-primary) 16%, transparent);
+  color: var(--color-primary);
   opacity: 1;
-  transition: opacity 0.2s;
+  font-weight: 500;
 }
-.sidebar.collapsed .menu-item-text {
-  opacity: 0;
-  width: 0;
-}
-.sidebar.collapsed .menu-item {
-  justify-content: center;
-  padding: 0;
-  margin: 2px 8px;
-}
-.menu-item-arrow {
-  margin-left: auto;
-  transition: transform 0.2s;
-}
-.menu-item-arrow.open {
-  transform: rotate(180deg);
-}
-.sidebar.collapsed .menu-item-arrow {
-  display: none;
+.menu-item .mi-icon {
+  flex: none;
+  display: inline-flex;
 }
 .submenu {
   overflow: hidden;
-  max-height: 0;
-  transition: max-height 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: max-height .28s ease;
 }
-.submenu.open {
-  max-height: 500px;
-}
-.sidebar.collapsed .submenu {
-  display: none;
-}
-.submenu .menu-item {
-  padding-left: 48px;
-  height: 36px;
-  font-size: 13px;
-}
-.submenu .menu-item::before {
-  display: none;
-}
-
-/* Tooltip for collapsed sidebar */
-.menu-item-tooltip {
-  display: none;
-  position: absolute;
-  left: calc(var(--sidebar-collapsed-width) + 4px);
-  background: var(--color-base-300);
-  color: var(--color-base-content);
-  padding: 4px 10px;
-  border-radius: 4px;
+.group-title {
+  padding: 10px 12px 6px;
   font-size: 12px;
+  opacity: 0.45;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   white-space: nowrap;
-  z-index: 1000;
-  pointer-events: none;
-  border: 1px solid var(--right-border-color);
 }
-.sidebar.collapsed .menu-item:hover .menu-item-tooltip {
-  display: block;
+.chev {
+  transition: transform .2s ease;
 }
-
-/* Main Area */
-.main-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  min-width: 0;
-  background-color: var(--right-content-bg);
-  position: relative;
+.open > .menu-item .chev {
+  transform: rotate(180deg);
 }
 
-/* Header */
-.main-header {
-  height: 48px;
-  background: var(--right-header-bg);
-  border-bottom: 1px solid var(--right-border-color);
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  flex-shrink: 0;
-}
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-  min-width: 0;
-}
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.header-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
+/* 折叠态 */
+#sidebar.collapsed .menu-item {
   justify-content: center;
-  cursor: pointer;
-  color: var(--right-text-secondary);
-  transition: all 0.2s;
-  position: relative;
+  padding: 9px 0;
 }
-.header-btn:hover {
-  background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
-  color: var(--right-text-primary);
+#sidebar.collapsed .mi-text,
+#sidebar.collapsed .chev,
+#sidebar.collapsed .group-title span,
+#sidebar.collapsed .dot-badge {
+  display: none;
 }
-.breadcrumb-container {
-  display: flex;
-  align-items: center;
-  overflow: hidden;
+#sidebar.collapsed .group-title {
+  justify-content: center;
+  padding: 10px 0 6px;
 }
-.breadcrumb-item {
-  font-size: 13px;
-  color: var(--right-text-secondary);
-  white-space: nowrap;
-  text-decoration: none;
+#sidebar.collapsed .submenu {
+  display: none;
 }
-.breadcrumb-item.current {
-  color: var(--right-text-primary);
-}
-a.breadcrumb-item:hover {
-  color: var(--right-text-primary);
-}
-.breadcrumb-sep {
-  margin: 0 6px;
-  color: var(--right-text-secondary);
+.flyout-title {
+  padding: 8px 12px 4px;
   font-size: 12px;
+  opacity: 0.5;
 }
-@media (max-width: 480px) {
-  .breadcrumb-text {
-    display: none;
-  }
+#menuFlyout .menu-item {
+  justify-content: flex-start;
+  padding: 8px 12px;
 }
 
-/* Tabs Bar — scrollable */
-.tabs-bar {
-  height: 38px;
-  background: var(--right-tabs-bg);
-  border-bottom: 1px solid var(--right-border-color);
-  display: flex;
+/* 标签页 */
+.tab-chip {
+  display: inline-flex;
   align-items: center;
-  padding: 0 8px;
-  gap: 4px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  flex-shrink: 0;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.tabs-bar::-webkit-scrollbar {
-  height: 0;
-  width: 0;
-}
-.tab-item {
-  display: flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 12px;
-  font-size: 12px;
-  color: var(--right-text-secondary);
-  background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
-  border-radius: 4px;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 13px;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.2s;
-  flex-shrink: 0;
-  gap: 6px;
   border: 1px solid transparent;
+  color: var(--color-base-content);
+  opacity: 0.8;
+  transition: background .15s ease;
 }
-.tab-item:hover {
-  color: var(--right-text-primary);
+.tab-chip:hover {
   background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  opacity: 1;
 }
-.tab-item.active {
-  background: var(--right-content-bg);
-  color: var(--sidebar-active-color);
-  border-color: var(--right-border-color);
-  border-bottom-color: var(--right-content-bg);
+.tab-chip.active {
+  background: var(--color-base-100);
+  border-color: var(--color-base-300);
+  color: var(--color-primary);
+  opacity: 1;
+}
+.tab-chip.active .tab-dot {
+  background: var(--color-primary);
+}
+.tab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+  flex: none;
 }
 .tab-close {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: all 0.15s;
-}
-.tab-item:hover .tab-close {
-  opacity: 0.6;
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 5px;
+  opacity: 0.55;
 }
 .tab-close:hover {
-  opacity: 1 !important;
+  opacity: 1;
   background: color-mix(in oklab, var(--color-base-content) 12%, transparent);
 }
 
-/* Content */
-.main-content {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px;
-  background-color: var(--right-content-bg);
-  color: var(--right-text-primary);
+@keyframes spinOnce {
+  from {
+    transform: rotate(0);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin-once {
+  animation: spinOnce .6s ease;
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.fade-in {
+  animation: fadeIn .25s ease;
+}
+@keyframes shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
 }
 
-/* Settings Drawer */
-.settings-drawer {
-  position: fixed;
-  top: 0;
-  right: -320px;
-  width: 320px;
-  height: 100vh;
-  background: var(--right-header-bg);
-  box-shadow: -4px 0 20px rgba(0, 0, 0, 0.3);
-  transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  z-index: 100;
+/* 灰色 / 色弱模式 */
+html.gray-mode body {
+  filter: grayscale(1);
+}
+html.weak-mode body {
+  filter: invert(0.8);
+}
+
+/* 锁屏 */
+#lockScreen {
+  backdrop-filter: blur(14px);
+  background: color-mix(in oklab, var(--color-base-200) 72%, transparent);
+}
+
+/* 右键菜单 */
+#ctxMenu {
+  min-width: 150px;
+}
+#ctxMenu .ctx-item {
   display: flex;
-  flex-direction: column;
-  border-left: 1px solid var(--right-border-color);
-}
-.settings-drawer.open {
-  right: 0;
-}
-.settings-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  z-index: 99;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.3s;
-}
-.settings-overlay.open {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* Theme Colors */
-.theme-color-btn {
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  cursor: pointer;
-  border: 2px solid transparent;
-  transition: all 0.2s;
-}
-.theme-color-btn.active {
-  border-color: var(--right-text-primary);
-  transform: scale(1.1);
-}
-
-/* Search Modal */
-.search-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  display: none;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 20vh;
-  background: rgba(0, 0, 0, 0.6);
-}
-.search-modal.open {
-  display: flex;
-}
-.search-box {
-  width: 560px;
-  max-width: 90vw;
-  background: var(--right-header-bg);
-  border: 1px solid var(--right-border-color);
-  border-radius: 12px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
-  overflow: hidden;
-}
-
-/* Dropdown */
-.lang-dropdown,
-.user-dropdown {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  margin-top: 8px;
-  background: var(--right-header-bg);
-  border: 1px solid var(--right-border-color);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-  min-width: 140px;
-  padding: 4px;
-  z-index: 50;
-  display: none;
-}
-.lang-dropdown.open,
-.user-dropdown.open {
-  display: block;
-}
-.dropdown-item {
-  padding: 8px 12px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 12px;
   font-size: 13px;
-  color: var(--right-text-secondary);
   border-radius: 6px;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-decoration: none;
 }
-.dropdown-item:hover {
+#ctxMenu .ctx-item:hover {
   background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
-  color: var(--right-text-primary);
 }
-.dropdown-item.active {
-  color: var(--sidebar-active-color);
-  background: color-mix(in oklab, var(--color-primary) 15%, transparent);
+#ctxMenu .ctx-item.disabled {
+  opacity: 0.35;
+  pointer-events: none;
 }
 
-/* ================= LycheeBase additions ================= */
-
-/* avatar */
-.avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: linear-gradient(
-    135deg,
-    var(--color-primary),
-    color-mix(in oklab, var(--color-primary) 70%, black)
-  );
-  color: var(--color-primary-content);
-  font-weight: 600;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
+kbd.kbd-sm {
+  font-size: 11px;
+}
+.icon-btn {
   position: relative;
-  margin-left: 8px;
-}
-.avatar.online::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--color-success);
-  border: 2px solid var(--right-header-bg);
 }
 
-/* search modal internals */
-.search-input-row {
+/* 个人信息弹出框 */
+.p-item {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--right-border-color);
-  color: var(--right-text-secondary);
-}
-.search-input-row input {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  color: var(--right-text-primary);
-  font-size: 15px;
-}
-.search-input-row kbd {
-  background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
-  color: var(--right-text-secondary);
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 11px;
-}
-.search-results {
-  padding: 8px 6px;
-  max-height: 50vh;
-  overflow-y: auto;
-}
-.search-group-title {
-  padding: 6px 10px;
-  font-size: 11px;
-  color: var(--right-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.search-result-icon {
-  width: 18px;
-  height: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* settings drawer internals */
-.settings-drawer-header {
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--right-border-color);
-  color: var(--right-text-primary);
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
   font-size: 14px;
-  font-weight: 600;
-}
-.settings-drawer-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px;
-}
-.settings-group-title {
-  padding: 10px 0 8px;
-  font-size: 12px;
-  color: var(--right-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.settings-options {
-  display: flex;
-  gap: 8px;
-}
-.settings-option {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 8px;
-  border-radius: 8px;
   cursor: pointer;
-  border: 1px solid var(--right-border-color);
-  color: var(--right-text-secondary);
-  font-size: 12px;
-  transition: all 0.2s;
+  text-align: left;
 }
-.settings-option:hover {
-  border-color: var(--sidebar-active-color);
-  color: var(--right-text-primary);
+.p-item:hover {
+  background: color-mix(in oklab, var(--color-base-content) 7%, transparent);
 }
-.settings-option.active {
-  border-color: var(--sidebar-active-color);
-  color: var(--sidebar-active-color);
-  background: color-mix(in oklab, var(--color-primary) 10%, transparent);
+.p-item-danger {
+  color: #f0447c;
 }
-.theme-color-row {
-  display: flex;
-  gap: 10px;
-  padding: 4px 0;
+.p-item-danger:hover {
+  background: color-mix(in oklab, #f0447c 10%, transparent);
 }
-.settings-toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 0;
-  font-size: 13px;
-  color: var(--right-text-primary);
+
+/* 折叠态用户卡片 */
+#sidebar.collapsed #sidebarUserBtn {
+  justify-content: center;
+  padding: 6px;
+  border-color: transparent;
+  background: transparent;
 }
-.settings-toggle-row .toggle {
-  transform: scale(0.85);
-}
-.settings-drawer-footer {
-  height: 56px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 16px;
-  border-top: 1px solid var(--right-border-color);
+#sidebar.collapsed #sidebarUserBtn:hover {
+  background: color-mix(in oklab, var(--color-base-content) 7%, transparent);
 }

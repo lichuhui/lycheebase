@@ -7,7 +7,7 @@ import {
   CalendarClock,
   Check,
   ChevronDown,
-  ChevronUp,
+  ChevronRight,
   CircleUserRound,
   Code2,
   Database,
@@ -24,8 +24,8 @@ import {
   Menu,
   Monitor,
   Moon,
-  Palette,
   PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Server,
   Settings,
@@ -42,9 +42,10 @@ import {
   Zap,
 } from "lucide-react";
 // @ts-nocheck
-// Shell components — Naive Admin style (Ant Design Pro dark layout), see
-// ui/dashboard.html reference. Pure CSS (shell.css) + native JS interactions
-// (lib/interactions.js) since Mountaineer SSR never hydrates.
+// Shell components — Vben Admin clone (ui/vben-k3-复刻.html), daisyUI 5
+// classes + native JS interactions (lib/interactions.js). React never
+// hydrates under Mountaineer SSR, so all behavior is vanilla JS; this file
+// only emits the SSR markup skeleton (ids/classes match the JS hooks).
 import { useEffect, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { useI18n } from "../lib/i18n";
@@ -129,67 +130,7 @@ export function Label({ children, htmlFor }: { children: React.ReactNode; htmlFo
 }
 
 // ---------------------------------------------------------------------------
-// Dropdown (daisyUI details-based — native open/close, no JS)
-// ---------------------------------------------------------------------------
-export function Dropdown({
-  trigger,
-  items,
-  align = "right",
-  summaryClassName,
-}: {
-  trigger: React.ReactNode;
-  items: Array<{
-    label: React.ReactNode;
-    active?: boolean;
-    icon?: React.ReactNode;
-    href?: string;
-    action?: string;
-    value?: string;
-  }>;
-  align?: "left" | "right";
-  summaryClassName?: string;
-}) {
-  const actionAttr = (item: (typeof items)[number]) => {
-    if (item.action === "signout") return { "data-signout": "" };
-    if (item.action === "switch") return { "data-switch-account": item.value };
-    if (item.action === "lang") return { "data-lang": item.value };
-    if (item.action === "theme-set") return { "data-theme-set": item.value };
-    return {};
-  };
-  return (
-    <details className={cn("dropdown", align === "right" ? "dropdown-end" : "dropdown-start")}>
-      <summary className={summaryClassName ?? "btn btn-ghost btn-sm cursor-pointer list-none"}>
-        {trigger}
-      </summary>
-      <ul className="menu dropdown-content z-50 w-56 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
-        {items.map((item, i) =>
-          item.href ? (
-            <li key={i}>
-              <a href={item.href} className={cn(item.active && "menu-active")}>
-                {item.icon}
-                {item.label}
-              </a>
-            </li>
-          ) : (
-            <li key={i}>
-              <button
-                type="button"
-                className={cn(item.active && "menu-active")}
-                {...actionAttr(item)}
-              >
-                {item.icon}
-                {item.label}
-              </button>
-            </li>
-          ),
-        )}
-      </ul>
-    </details>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Sidebar navigation data
+// Sidebar navigation data (mirrors ui/vben-k3-复刻.html MENUS)
 // ---------------------------------------------------------------------------
 type NavItem = {
   href: string;
@@ -198,8 +139,9 @@ type NavItem = {
   children?: Array<{ href: string; labelKey: string }>;
 };
 
-const NAV_GROUPS: Array<{ labelKey: string; items: NavItem[] }> = [
+const NAV_GROUPS: Array<{ group: string; labelKey: string; items: NavItem[] }> = [
   {
+    group: "g_overview",
     labelKey: "navOverview",
     items: [
       { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
@@ -208,6 +150,7 @@ const NAV_GROUPS: Array<{ labelKey: string; items: NavItem[] }> = [
     ],
   },
   {
+    group: "g_data",
     labelKey: "navData",
     items: [
       {
@@ -224,6 +167,7 @@ const NAV_GROUPS: Array<{ labelKey: string; items: NavItem[] }> = [
     ],
   },
   {
+    group: "g_access",
     labelKey: "navAccess",
     items: [
       { href: "/users", labelKey: "users", icon: Users },
@@ -235,6 +179,7 @@ const NAV_GROUPS: Array<{ labelKey: string; items: NavItem[] }> = [
     ],
   },
   {
+    group: "g_automation",
     labelKey: "navAutomation",
     items: [
       { href: "/workflows", labelKey: "workflows", icon: Workflow },
@@ -245,6 +190,7 @@ const NAV_GROUPS: Array<{ labelKey: string; items: NavItem[] }> = [
     ],
   },
   {
+    group: "g_system",
     labelKey: "navSystem",
     items: [
       { href: "/macros", labelKey: "macros", icon: Code2 },
@@ -255,6 +201,7 @@ const NAV_GROUPS: Array<{ labelKey: string; items: NavItem[] }> = [
     ],
   },
   {
+    group: "g_account",
     labelKey: "navAccount",
     items: [
       { href: "/accounts", labelKey: "accounts", icon: Building2 },
@@ -265,7 +212,7 @@ const NAV_GROUPS: Array<{ labelKey: string; items: NavItem[] }> = [
 ];
 
 // ---------------------------------------------------------------------------
-// Sidebar (Naive Admin style: dark #001529 + groups + submenus)
+// Sidebar (Vben Admin style: daisyUI surfaces, submenus, collapse, flyout)
 // ---------------------------------------------------------------------------
 export function Sidebar({ active }: { active: string }) {
   const { t } = useI18n();
@@ -275,81 +222,141 @@ export function Sidebar({ active }: { active: string }) {
       setCollapsed(true);
     }
   }, []);
+  const openGroups = new Set<string>();
+  NAV_GROUPS.forEach((g) => {
+    const groupActive = g.items.some(
+      (it) => it.href === active || (it.children?.some((c) => c.href === active) ?? false),
+    );
+    if (groupActive) openGroups.add(g.group);
+  });
   return (
-    <aside className={clsx("sidebar", collapsed && "collapsed")} data-sidebar>
-      <div className="sidebar-logo">
-        <div className="sidebar-logo-icon">L</div>
-        <span className="sidebar-logo-text" data-account-name>
-          {t("appName")}
+    <aside
+      id="sidebar"
+      className={clsx(
+        "fixed lg:static z-40 h-full bg-base-100 border-r border-base-300 flex flex-col",
+        "-translate-x-full lg:translate-x-0",
+        collapsed && "collapsed",
+      )}
+    >
+      <div
+        id="logoBox"
+        className="h-12 flex items-center gap-2 px-4 border-b border-base-300/60 flex-none cursor-pointer overflow-hidden"
+      >
+        <span className="flex-none inline-flex">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <path d="M4 7.5 14 3l10 4.5v13L14 25l-10-4.5v-13Z" fill="url(#lg1)" />
+            <path
+              d="M14 3v22M4 7.5l10 4.5 10-4.5M14 12v13"
+              stroke="white"
+              strokeOpacity="0.5"
+              strokeWidth="1"
+            />
+            <defs>
+              <linearGradient id="lg1" x1="4" y1="3" x2="24" y2="25">
+                <stop stopColor="oklch(var(--p))" />
+                <stop offset="1" stopColor="oklch(calc(var(--p) * 0.7))" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span id="logoText" className="font-semibold text-[15px] whitespace-nowrap fade-item">
+          LycheeBase
         </span>
       </div>
-      <nav className="sidebar-menu">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.labelKey}>
-            <div className="menu-group-title">{t(group.labelKey)}</div>
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              const isActive =
-                active === item.href || (item.children?.some((c) => c.href === active) ?? false);
-              if (item.children) {
+
+      <nav id="menuBox" className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-2">
+        {NAV_GROUPS.map((group) => {
+          const groupActive = group.items.some(
+            (it) => it.href === active || (it.children?.some((c) => c.href === active) ?? false),
+          );
+          return (
+            <div key={group.group}>
+              <div className="group-title">
+                <span className="fade-item">{t(group.labelKey)}</span>
+              </div>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive =
+                  active === item.href || (item.children?.some((c) => c.href === active) ?? false);
+                if (item.children) {
+                  return (
+                    <div key={item.href} className={clsx(groupActive && "open")}>
+                      <button
+                        type="button"
+                        className={clsx("menu-item", isActive && "active")}
+                        data-submenu-toggle
+                        data-group={item.href}
+                      >
+                        <span className="mi-icon">
+                          <Icon size={17} />
+                        </span>
+                        <span className="mi-text fade-item">{t(item.labelKey)}</span>
+                        <span className="chev ml-auto">
+                          <ChevronDown size={14} />
+                        </span>
+                      </button>
+                      <div className="submenu">
+                        {item.children.map((c) => (
+                          <a
+                            key={c.href}
+                            href={c.href}
+                            className={clsx("menu-item", active === c.href && "active")}
+                            data-nav={c.href}
+                          >
+                            <span className="mi-text fade-item">{t(c.labelKey)}</span>
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                }
                 return (
-                  <div key={item.href}>
-                    <div className={clsx("menu-item", isActive && "active")} data-submenu-toggle>
-                      <span className="menu-item-icon">
-                        <Icon size={18} />
-                      </span>
-                      <span className="menu-item-text">{t(item.labelKey)}</span>
-                      <span className={clsx("menu-item-arrow", isActive && "open")}>
-                        <ChevronDown size={14} />
-                      </span>
-                      <span className="menu-item-tooltip">{t(item.labelKey)}</span>
-                    </div>
-                    <div className={clsx("submenu", isActive && "open")}>
-                      {item.children.map((c) => (
-                        <a
-                          key={c.href}
-                          href={c.href}
-                          className={clsx("menu-item", active === c.href && "active")}
-                        >
-                          <span className="menu-item-text">{t(c.labelKey)}</span>
-                        </a>
-                      ))}
-                    </div>
-                  </div>
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    className={clsx("menu-item", active === item.href && "active")}
+                    data-nav={item.href}
+                  >
+                    <span className="mi-icon">
+                      <Icon size={17} />
+                    </span>
+                    <span className="mi-text fade-item">{t(item.labelKey)}</span>
+                  </a>
                 );
-              }
-              return (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  className={clsx("menu-item", active === item.href && "active")}
-                >
-                  <span className="menu-item-icon">
-                    <Icon size={18} />
-                  </span>
-                  <span className="menu-item-text">{t(item.labelKey)}</span>
-                  <span className="menu-item-tooltip">{t(item.labelKey)}</span>
-                </a>
-              );
-            })}
-          </div>
-        ))}
+              })}
+            </div>
+          );
+        })}
       </nav>
+
+      <div className="flex-none border-t border-dashed border-base-300 p-2">
+        <button
+          id="sidebarUserBtn"
+          type="button"
+          className="w-full flex items-center gap-2.5 p-2 rounded-xl border border-base-300 bg-base-200/40 hover:bg-base-200/70 transition"
+        >
+          <span className="w-9 h-9 rounded-lg flex-none flex items-center justify-center bg-primary text-primary-content font-semibold">
+            <span data-user-avatar>L</span>
+          </span>
+          <span className="mi-text flex-1 text-left leading-[1.2] overflow-hidden">
+            <span className="block text-sm font-medium truncate" data-user-name>
+              {t("appName")}
+            </span>
+            <span className="block text-xs opacity-50 truncate" data-user-email>
+              {t("signOut")}
+            </span>
+          </span>
+          <ChevronRight size={14} className="mi-text flex-none opacity-50" />
+        </button>
+      </div>
     </aside>
   );
 }
 
 // ---------------------------------------------------------------------------
-// ConsoleShell: header toolbar + breadcrumbs + tabs bar + content
+// ConsoleShell — full Vben Admin clone skeleton
 // ---------------------------------------------------------------------------
-const THEME_COLORS = [
-  { name: "#1890ff" },
-  { name: "#722ed1" },
-  { name: "#13c2c2" },
-  { name: "#52c41a" },
-  { name: "#fa8c16" },
-  { name: "#f5222d" },
-];
+const PRESET_COLORS = ["#2d8cf0", "#5b8ff9", "#13c2c2", "#52c41a", "#fa8c16", "#f5222d", "#722ed1"];
 
 export function ConsoleShell({
   active,
@@ -360,165 +367,465 @@ export function ConsoleShell({
   const pageTitle = title ?? active.split("/").pop()?.replace(/_/g, " ") ?? "";
 
   return (
-    <div className="flex h-screen w-full overflow-hidden">
+    <div id="app" className="flex h-screen w-screen overflow-hidden">
+      <div id="sidebarMask" className="fixed inset-0 bg-black/50 z-30 hidden lg:hidden" />
       <Sidebar active={active} />
-      <div className="main-area">
+
+      <div className="flex-1 flex flex-col min-w-0 h-full">
         {/* ── header ── */}
-        <header className="main-header">
-          <div className="header-left">
-            <div className="header-btn" data-sidebar-toggle title={t("navOverview")}>
-              <Menu size={18} />
-            </div>
-            <div className="breadcrumb-container" data-breadcrumbs>
-              <a href="/dashboard" className="breadcrumb-item">
-                {t("dashboard")}
-              </a>
-              <span className="breadcrumb-sep">/</span>
-              <span className="breadcrumb-item current">{t(pageTitle) || pageTitle}</span>
+        <header
+          id="header"
+          className="h-12 flex-none bg-base-100 border-b border-base-300 flex items-center gap-1 px-2"
+        >
+          <button
+            id="collapseBtn"
+            type="button"
+            className="btn btn-ghost btn-sm btn-square"
+            title={t("navOverview")}
+          >
+            <PanelLeftClose size={17} />
+          </button>
+          <nav
+            id="breadcrumb"
+            className="hidden sm:flex items-center gap-1.5 text-sm ml-1 whitespace-nowrap"
+            data-breadcrumbs
+          />
+          <div className="flex-1" />
+
+          <button
+            id="searchBtn"
+            type="button"
+            className="btn btn-ghost btn-sm h-8 rounded-lg border border-base-300 bg-base-200/60 font-normal opacity-90 hover:opacity-100 px-2.5 gap-2"
+            data-search-open
+          >
+            <Search size={14} />
+            <span className="hidden md:inline">{t("search")}</span>
+            <kbd className="kbd kbd-sm hidden md:inline">⌘K</kbd>
+          </button>
+          <button
+            id="searchBtnSm"
+            type="button"
+            className="btn btn-ghost btn-sm btn-square md:hidden"
+            data-search-open
+          >
+            <Search size={15} />
+          </button>
+
+          <button
+            id="settingBtn"
+            type="button"
+            className="btn btn-ghost btn-sm btn-square icon-btn"
+            data-settings-open
+            title={t("settings")}
+          >
+            <Settings2 size={17} />
+          </button>
+          <button
+            id="themeBtn"
+            type="button"
+            className="btn btn-ghost btn-sm btn-square"
+            data-theme-toggle
+            title={t("theme")}
+          >
+            <Sun size={17} data-theme-icon="light" />
+            <Moon size={17} data-theme-icon="dark" style={{ display: "none" }} />
+            <Monitor size={17} data-theme-icon="system" style={{ display: "none" }} />
+          </button>
+
+          <div className="dropdown dropdown-end">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-square"
+              data-lang-open
+              title={t("language")}
+            >
+              <Languages size={17} />
+            </button>
+            <ul className="dropdown-content menu bg-base-100 border border-base-300 rounded-box z-50 w-36 p-1.5 shadow-xl">
+              <li>
+                <a className={clsx("lang-item", locale === "zh" && "active")} data-lang="zh">
+                  简体中文
+                </a>
+              </li>
+              <li>
+                <a className={clsx("lang-item", locale === "en" && "active")} data-lang="en">
+                  English
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <button
+            id="fullBtn"
+            type="button"
+            className="btn btn-ghost btn-sm btn-square"
+            data-fullscreen
+            title={t("fullscreen")}
+          >
+            <Maximize2 size={17} />
+          </button>
+          <button
+            id="refreshBtn"
+            type="button"
+            className="btn btn-ghost btn-sm btn-square"
+            data-refresh
+            title={t("navOverview")}
+          >
+            <svg
+              id="refreshIcon"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <path d="M21 3v6h-6" />
+            </svg>
+          </button>
+
+          <div className="dropdown dropdown-end">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-square indicator"
+              data-notice-open
+              title={t("notifications")}
+            >
+              <span
+                id="noticeDot"
+                className="indicator-item status status-error status-xs translate-x-[-2px] translate-y-[2px]"
+              />
+              <Bell size={17} />
+            </button>
+            <div className="dropdown-content bg-base-100 border border-base-300 rounded-box z-50 w-80 shadow-xl">
+              <div className="flex items-center justify-between px-4 py-2.5 border-b border-base-300">
+                <span className="font-medium text-sm">{t("notifications")}</span>
+                <button id="clearNotice" type="button" className="btn btn-ghost btn-xs">
+                  {t("settings")}
+                </button>
+              </div>
+              <ul
+                id="noticeList"
+                className="menu menu-sm p-1.5 max-h-72 overflow-auto text-[13px]"
+              />
             </div>
           </div>
-          <div className="header-right">
-            {/* 搜索 */}
-            <div className="header-btn" data-search-open title={t("search")}>
-              <Search size={18} />
-            </div>
-            {/* 设置抽屉 */}
-            <div className="header-btn" data-settings-open title={t("settings")}>
-              <Settings2 size={18} />
-            </div>
-            {/* 主题循环 */}
-            <div className="header-btn" data-theme-toggle title={t("theme")}>
-              <Sun size={18} data-theme-icon="light" />
-              <Moon size={18} data-theme-icon="dark" style={{ display: "none" }} />
-              <Monitor size={18} data-theme-icon="system" style={{ display: "none" }} />
-            </div>
-            {/* 全屏 */}
-            <div className="header-btn" data-fullscreen title={t("fullscreen")}>
-              <Maximize2 size={18} />
-            </div>
-            {/* 语言下拉 */}
-            <div className="header-btn" data-lang-open title={t("language")}>
-              <Languages size={18} />
-            </div>
-            <div className="lang-dropdown" data-lang-menu>
-              <div className={clsx("dropdown-item", locale === "zh" && "active")} data-lang="zh">
-                🇨🇳 简体中文
-              </div>
-              <div className={clsx("dropdown-item", locale === "en" && "active")} data-lang="en">
-                🇺🇸 English
-              </div>
-            </div>
-            {/* 用户头像 */}
-            <div className="avatar online" data-user-open title={t("profile")}>
-              <span data-user-avatar>L</span>
-            </div>
-            <div className="user-dropdown" data-user-menu>
-              <a href="/profile" className="dropdown-item">
-                <User size={14} /> {t("profile")}
-              </a>
-              <a href="/configuration" className="dropdown-item">
-                <Settings2 size={14} /> {t("settings")}
-              </a>
-              <div className="dropdown-item" data-signout>
-                <LogOut size={14} /> {t("signOut")}
-              </div>
-            </div>
-          </div>
+
+          <button
+            id="lockBtn"
+            type="button"
+            className="btn btn-ghost btn-sm btn-square"
+            data-lock
+            title={t("settings")}
+          >
+            <Lock size={17} />
+          </button>
+          <button
+            id="logoutBtn"
+            type="button"
+            className="btn btn-ghost btn-sm btn-square"
+            data-signout
+            title={t("signOut")}
+          >
+            <LogOut size={17} />
+          </button>
+
+          <button
+            id="profileBtn"
+            type="button"
+            className="flex items-center gap-2.5 ml-1 pl-1.5 pr-2 h-10 rounded-xl hover:bg-base-200/70 transition"
+            data-profile-open="header"
+          >
+            <span className="w-8 h-8 rounded-lg ring-1 ring-base-300 flex-none flex items-center justify-center bg-primary text-primary-content text-sm font-semibold">
+              <span data-user-avatar2>L</span>
+            </span>
+            <span className="hidden md:flex flex-col items-start leading-[1.15]">
+              <span className="text-sm font-medium" data-user-name2>
+                {t("appName")}
+              </span>
+              <span className="text-[11px] opacity-50" data-user-email2>
+                {t("signOut")}
+              </span>
+            </span>
+          </button>
         </header>
 
-        {/* ── tabs bar (JS fills data-tabs) ── */}
-        <div className="tabs-bar" data-tabs />
+        {/* ── tabs bar ── */}
+        <div
+          id="tabsBar"
+          className="h-[42px] flex-none bg-base-100 border-b border-base-300 flex items-center gap-1 px-2"
+        >
+          <div
+            id="tabsScroll"
+            className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto h-full py-1.5"
+            data-tabs
+          />
+          <div className="flex-none flex items-center gap-0.5 pl-1 border-l border-base-300">
+            <button
+              id="tabRefreshBtn"
+              type="button"
+              className="btn btn-ghost btn-xs btn-square"
+              data-refresh
+              title={t("navOverview")}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+            </button>
+            <button
+              id="tabFullBtn"
+              type="button"
+              className="btn btn-ghost btn-xs btn-square"
+              data-content-full
+              title={t("fullscreen")}
+            >
+              <Maximize2 size={14} />
+            </button>
+            <div className="dropdown dropdown-end">
+              <button type="button" className="btn btn-ghost btn-xs btn-square" data-tab-actions>
+                <ChevronDown size={14} />
+              </button>
+              <ul
+                id="tabActionMenu"
+                className="dropdown-content menu bg-base-100 border border-base-300 rounded-box z-50 w-40 p-1.5 shadow-xl"
+              />
+            </div>
+          </div>
+        </div>
 
         {/* ── content ── */}
-        <main className="main-content">{children}</main>
+        <main id="main" className="flex-1 min-h-0 overflow-auto bg-base-200">
+          <div id="content" className="p-4 fade-in">
+            {children}
+          </div>
+        </main>
+
+        <footer
+          id="footer"
+          className="flex-none h-9 flex items-center justify-center text-xs opacity-50 border-t border-base-300"
+          data-footer
+        >
+          LycheeBase · {t("dashboard")}
+        </footer>
       </div>
 
       {/* ── search modal ── */}
-      <div className="search-modal" data-search-modal>
-        <div className="search-box">
-          <div className="search-input-row">
-            <Search size={16} />
-            <input type="text" data-global-search placeholder={t("search")} autoComplete="off" />
-            <kbd>ESC</kbd>
+      <div id="searchModal" className="fixed inset-0 z-[70] hidden">
+        <div className="absolute inset-0 bg-black/50" data-search-close />
+        <div className="relative mx-auto mt-[12vh] w-[92%] max-w-xl bg-base-100 border border-base-300 rounded-2xl">
+          <div className="flex items-center gap-2 px-4 border-b border-base-300">
+            <Search size={16} className="opacity-50" />
+            <input
+              id="searchInput"
+              type="text"
+              className="input input-ghost w-full h-12 focus:outline-none focus:bg-transparent border-none text-sm"
+              placeholder={t("search")}
+              autoComplete="off"
+            />
+            <kbd className="kbd kbd-sm flex-none">ESC</kbd>
           </div>
-          <div className="search-results" data-search-results>
-            <div className="search-group-title">搜索导航</div>
-            {[
-              { href: "/dashboard", labelKey: "dashboard" },
-              { href: "/analytics", labelKey: "analytics" },
-              { href: "/collections", labelKey: "collections" },
-              { href: "/users", labelKey: "users" },
-              { href: "/audit", labelKey: "audit" },
-              { href: "/workflows", labelKey: "workflows" },
-            ].map((r) => (
-              <a key={r.href} href={r.href} className="dropdown-item">
-                <span className="search-result-icon">
-                  <LayoutDashboard size={13} />
-                </span>
-                {t(r.labelKey)}
-              </a>
-            ))}
+          <ul id="searchResult" className="max-h-80 overflow-auto p-2" />
+          <div className="flex items-center gap-4 px-4 py-2 border-t border-base-300 text-xs opacity-50">
+            <span className="flex items-center gap-1">
+              <kbd className="kbd kbd-sm">↑↓</kbd> 切换
+            </span>
+            <span className="flex items-center gap-1">
+              <kbd className="kbd kbd-sm">↵</kbd> 打开
+            </span>
+            <span className="flex items-center gap-1">
+              <kbd className="kbd kbd-sm">ESC</kbd> 关闭
+            </span>
           </div>
         </div>
       </div>
 
       {/* ── settings drawer ── */}
-      <div className="settings-overlay" data-settings-overlay />
-      <div className="settings-drawer" data-settings-drawer>
-        <div className="settings-drawer-header">
-          <span>{t("settings")}</span>
-          <div className="header-btn" data-settings-close title="Close">
-            <X size={18} />
+      <div id="settingWrap" className="fixed inset-0 z-[80] hidden">
+        <div className="absolute inset-0 bg-black/40" data-settings-close />
+        <aside
+          id="settingPanel"
+          className="absolute right-0 top-0 h-full w-[300px] max-w-[85vw] bg-base-100 border-l border-base-300 translate-x-full transition-transform duration-300 flex flex-col"
+        >
+          <div className="h-12 flex items-center justify-between px-4 border-b border-base-300 flex-none">
+            <span className="font-medium">{t("settings")}</span>
+            <button type="button" className="btn btn-ghost btn-sm btn-square" data-settings-close>
+              <X size={17} />
+            </button>
           </div>
-        </div>
-        <div className="settings-drawer-body">
-          <div className="settings-group-title">主题模式</div>
-          <div className="settings-options">
-            <div className="settings-option" data-theme-set="light">
-              <Sun size={15} /> 浅色
-            </div>
-            <div className="settings-option" data-theme-set="dark">
-              <Moon size={15} /> 深色
-            </div>
-            <div className="settings-option" data-theme-set="system">
-              <Monitor size={15} /> 跟随系统
-            </div>
+          <div className="flex-1 overflow-y-auto p-4 space-y-6 text-sm">
+            <section>
+              <h4 className="opacity-50 text-xs mb-3">{t("theme")}</h4>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline theme-mode-btn"
+                  data-theme-set="light"
+                >
+                  <Sun size={15} /> {t("light")}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline theme-mode-btn"
+                  data-theme-set="dark"
+                >
+                  <Moon size={15} /> {t("dark")}
+                </button>
+              </div>
+            </section>
+            <section>
+              <h4 className="opacity-50 text-xs mb-3">主题色</h4>
+              <div id="colorPresets" className="flex flex-wrap gap-2.5" />
+            </section>
+            <section>
+              <h4 className="opacity-50 text-xs mb-2">界面功能</h4>
+              <div id="settingToggles" className="space-y-1" />
+            </section>
+            <button
+              id="resetSetting"
+              type="button"
+              className="btn btn-outline btn-error btn-sm w-full"
+              data-reset-config
+            >
+              重置配置
+            </button>
+            <button
+              id="copySetting"
+              type="button"
+              className="btn btn-primary btn-sm w-full"
+              data-copy-config
+            >
+              拷贝配置
+            </button>
           </div>
-          <div className="settings-group-title">主题色</div>
-          <div className="theme-color-row">
-            {THEME_COLORS.map((c, i) => (
-              <div
-                key={c.name}
-                className={clsx("theme-color-btn", i === 0 && "active")}
-                style={{ background: c.name }}
-                data-theme-color={c.name}
-              />
-            ))}
-          </div>
-          <div className="settings-group-title">界面</div>
-          <div className="settings-toggle-row">
-            <span>显示标签页</span>
-            <input
-              type="checkbox"
-              className="toggle toggle-primary toggle-sm"
-              data-setting="tabs"
-              checked
-            />
-          </div>
-          <div className="settings-toggle-row">
-            <span>显示面包屑</span>
-            <input
-              type="checkbox"
-              className="toggle toggle-primary toggle-sm"
-              data-setting="breadcrumbs"
-              checked
-            />
-          </div>
-        </div>
-        <div className="settings-drawer-footer">
-          <button type="button" className="btn btn-sm btn-primary" data-settings-close>
-            确认
+        </aside>
+      </div>
+
+      {/* ── profile popover ── */}
+      <div id="profileWrap" className="fixed inset-0 z-[88] hidden">
+        <div className="absolute inset-0" data-profile-close />
+        <div
+          id="profilePanel"
+          className="absolute w-[330px] max-w-[92vw] bg-base-100 border border-base-300 rounded-2xl shadow-2xl fade-in"
+        >
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs btn-square absolute top-3 left-3 z-10"
+            data-profile-close
+          >
+            <X size={15} />
           </button>
+          <div className="flex flex-col items-center pt-10 pb-5 px-5">
+            <div className="relative">
+              <span className="w-20 h-20 rounded-full ring-1 ring-base-300 flex items-center justify-center bg-primary text-primary-content text-2xl font-semibold">
+                <span data-user-avatar3>L</span>
+              </span>
+            </div>
+            <div className="mt-3 text-lg font-semibold" data-profile-name>
+              {t("appName")}
+            </div>
+            <div className="text-sm opacity-50" data-profile-email>
+              {t("signOut")}
+            </div>
+            <div className="flex items-center gap-2 mt-4" />
+          </div>
+          <div className="border-t border-dashed border-base-300 mx-3" />
+          <div className="p-3">
+            <div className="px-2 pt-1 pb-1.5 text-xs font-medium opacity-45">账户</div>
+            <button type="button" className="p-item" data-profile-act="profile">
+              <CircleUserRound size={16} /> 查看资料
+            </button>
+            <button type="button" className="p-item" data-profile-act="settings">
+              <Settings2 size={16} /> 设置
+            </button>
+            <button type="button" className="p-item" data-profile-act="lock">
+              <Lock size={16} /> 锁定屏幕
+              <kbd className="kbd kbd-sm ml-auto">L</kbd>
+            </button>
+            <div className="px-2 pt-3 pb-1.5 text-xs font-medium opacity-45">平台</div>
+            <button type="button" className="p-item" data-profile-act="billing">
+              <FileText size={16} /> 账单
+            </button>
+            <button type="button" className="p-item" data-profile-act="support">
+              <CircleUserRound size={16} /> 支持
+            </button>
+            <button type="button" className="p-item p-item-danger" data-signout>
+              <LogOut size={16} /> {t("signOut")}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ── lock screen ── */}
+      <div
+        id="lockScreen"
+        className="fixed inset-0 z-[100] hidden flex-col items-center justify-center gap-6 select-none"
+      >
+        <div className="text-center">
+          <div id="lockClock" className="text-6xl font-light tracking-widest">
+            00:00
+          </div>
+          <div id="lockDate" className="opacity-60 mt-2 text-sm" />
+        </div>
+        <div className="flex flex-col items-center gap-3 bg-base-100/70 border border-base-300 rounded-2xl p-6 shadow-lg">
+          <span className="w-16 h-16 rounded-full ring ring-primary/50 ring-offset-2 ring-offset-base-100 flex items-center justify-center bg-primary text-primary-content text-xl font-semibold">
+            <span data-lock-avatar>L</span>
+          </span>
+          <div className="font-medium" data-lock-name>
+            {t("appName")}
+          </div>
+          <input
+            id="unlockInput"
+            type="password"
+            className="input input-bordered input-sm w-full bg-base-200"
+            placeholder="密码"
+          />
+          <button
+            id="unlockBtn"
+            type="button"
+            className="btn btn-primary btn-sm w-full"
+            data-unlock
+          >
+            解锁
+          </button>
+        </div>
+      </div>
+
+      {/* ── overlays ── */}
+      <div
+        id="ctxMenu"
+        className="fixed z-[90] hidden bg-base-100 border border-base-300 rounded-xl shadow-2xl p-1.5"
+      />
+      <div
+        id="menuFlyout"
+        className="fixed z-[85] hidden min-w-[150px] bg-base-100 border border-base-300 rounded-xl shadow-2xl"
+      />
+      <div id="toastBox" className="fixed bottom-6 right-6 z-[110] flex flex-col gap-2 items-end" />
+      <div id="confirmModal" className="fixed inset-0 z-[105] hidden">
+        <div className="absolute inset-0 bg-black/50" />
+        <div className="relative mx-auto mt-[30vh] w-[90%] max-w-sm bg-base-100 border border-base-300 rounded-2xl p-5">
+          <h3 id="confirmTitle" className="font-medium" />
+          <p id="confirmText" className="text-sm opacity-70 mt-2" />
+          <div className="flex justify-end gap-2 mt-5">
+            <button id="confirmCancel" type="button" className="btn btn-ghost btn-sm">
+              取消
+            </button>
+            <button id="confirmOk" type="button" className="btn btn-primary btn-sm">
+              确定
+            </button>
+          </div>
         </div>
       </div>
     </div>

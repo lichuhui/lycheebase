@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - DaisyUI v5 Fixed</title>
+
+    <!-- ✅ 正确加载顺序：先 Tailwind v3，再 DaisyUI v5 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5.7.16/daisyui.css" rel="stylesheet" />
+
+    <!-- 图标 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <style>
+        .layout-transition { transition: all 0.3s ease-in-out; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-base-200 text-base-content min-h-screen layout-transition">
+
+    <div id="app-layout" class="flex h-screen overflow-hidden">
+
+        <!-- 侧边栏 -->
+        <aside id="sidebar" class="w-64 bg-base-100 border-r border-base-300 flex-shrink-0 layout-transition hidden md:flex flex-col">
+            <div class="p-4 text-xl font-bold text-primary flex items-center gap-2">
+                <i class="fa-solid fa-chart-line"></i> Dashboard
+            </div>
+            <nav class="flex-1 px-2 space-y-1">
+                <a href="#" class="btn btn-ghost btn-sm w-full justify-start"><i class="fa-solid fa-house w-5"></i> 首页</a>
+                <a href="#" class="btn btn-ghost btn-sm w-full justify-start"><i class="fa-solid fa-users w-5"></i> 用户管理</a>
+                <a href="#" class="btn btn-ghost btn-sm w-full justify-start"><i class="fa-solid fa-gear w-5"></i> 设置</a>
+            </nav>
+        </aside>
+
+        <!-- 主内容区 -->
+        <div class="flex-1 flex flex-col min-w-0">
+
+            <!-- 顶部导航 -->
+            <header class="navbar bg-base-100 border-b border-base-300 px-4 flex-shrink-0">
+                <div class="flex-1">
+                    <button id="mobile-menu-btn" class="btn btn-square btn-ghost md:hidden">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <h1 class="text-lg font-semibold ml-2">控制面板</h1>
+                </div>
+
+                <div class="flex-none gap-2">
+                    <!-- 布局切换 -->
+                    <div class="tooltip tooltip-bottom" data-tip="切换布局">
+                        <button id="layout-toggle" class="btn btn-ghost btn-circle btn-sm">
+                            <i class="fa-solid fa-table-columns"></i>
+                        </button>
+                    </div>
+
+                    <!-- 主题切换 -->
+                    <div class="dropdown dropdown-end">
+                        <label tabindex="0" class="btn btn-ghost btn-sm gap-2">
+                            <i class="fa-solid fa-palette"></i>
+                            <span class="hidden sm:inline" id="current-theme-name">Light</span>
+                            <i class="fa-solid fa-chevron-down text-xs"></i>
+                        </label>
+                        <ul tabindex="0" id="theme-list"
+                            class="dropdown-content z-[1] menu p-2 shadow bg-base-100 rounded-box w-52 max-h-96 overflow-y-auto no-scrollbar mt-2">
+                        </ul>
+                    </div>
+                </div>
+            </header>
+
+            <!-- 主体内容 -->
+            <main class="flex-1 overflow-auto p-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                    <div class="stats shadow bg-base-100">
+                        <div class="stat">
+                            <div class="stat-title">总访问量</div>
+                            <div class="stat-value text-primary">89,421</div>
+                            <div class="stat-desc">较上周增长 12%</div>
+                        </div>
+                    </div>
+                    <div class="stats shadow bg-base-100">
+                        <div class="stat">
+                            <div class="stat-title">活跃用户</div>
+                            <div class="stat-value text-secondary">3,241</div>
+                            <div class="stat-desc">实时在线</div>
+                        </div>
+                    </div>
+                    <div class="stats shadow bg-base-100">
+                        <div class="stat">
+                            <div class="stat-title">服务器负载</div>
+                            <div class="stat-value text-accent">42%</div>
+                            <div class="stat-desc">状态良好</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card bg-base-100 shadow-xl">
+                    <div class="card-body">
+                        <h2 class="card-title">DaisyUI v5.7.16 (已修复)</h2>
+                        <p>布局类和组件样式现在应正常显示。使用 Tailwind v3 CDN + DaisyUI v5 CSS 组合。</p>
+                        <div class="alert alert-info mt-4">
+                            <i class="fa-solid fa-circle-info"></i>
+                            <span>偏好设置已自动保存至 localStorage。</span>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        // DaisyUI v5 兼容主题列表
+        const DAISY_THEMES = [
+            "light", "dark", "synthwave", "retro", "cyberpunk", "valentine",
+            "halloween", "garden", "forest", "aqua", "lofi", "pastel",
+            "fantasy", "wireframe", "black", "luxury", "dracula", "cmyk",
+            "autumn", "business", "acid", "lemonade", "night", "coffee",
+            "winter", "dim", "nord", "sunset", "cupcake", "bumblebee",
+            "emerald", "corporate"
+        ];
+
+        const themeListEl = document.getElementById('theme-list');
+        const currentThemeNameEl = document.getElementById('current-theme-name');
+        const htmlEl = document.documentElement;
+
+        function initThemes() {
+            themeListEl.innerHTML = DAISY_THEMES.map(theme => `
+                <li>
+                    <button onclick="setTheme('${theme}')"
+                            class="flex items-center gap-2 ${htmlEl.getAttribute('data-theme') === theme ? 'active' : ''}"
+                            data-theme-name="${theme}">
+                        <span class="capitalize">${theme}</span>
+                    </button>
+                </li>
+            `).join('');
+            setTheme(localStorage.getItem('daisy-theme') || 'light');
+        }
+
+        window.setTheme = function(theme) {
+            if (!DAISY_THEMES.includes(theme)) theme = 'light';
+            htmlEl.setAttribute('data-theme', theme);
+            localStorage.setItem('daisy-theme', theme);
+            currentThemeNameEl.textContent = theme.charAt(0).toUpperCase() + theme.slice(1);
+            document.querySelectorAll('#theme-list li button').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.themeName === theme);
+            });
+        };
+
+        // 布局切换
+        const sidebar = document.getElementById('sidebar');
+        const layoutToggle = document.getElementById('layout-toggle');
+        let currentLayout = localStorage.getItem('dashboard-layout') || 'sidebar';
+
+        function applyLayout(layout) {
+            currentLayout = layout;
+            localStorage.setItem('dashboard-layout', layout);
+            if (layout === 'top') {
+                sidebar.classList.add('hidden');
+                sidebar.classList.remove('md:flex');
+                layoutToggle.innerHTML = '<i class="fa-solid fa-sidebar"></i>';
+            } else {
+                sidebar.classList.remove('hidden');
+                sidebar.classList.add('md:flex');
+                layoutToggle.innerHTML = '<i class="fa-solid fa-table-columns"></i>';
+            }
+        }
+
+        layoutToggle.addEventListener('click', () => {
+            applyLayout(currentLayout === 'sidebar' ? 'top' : 'sidebar');
+        });
+
+        document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+            sidebar.classList.toggle('hidden');
+            sidebar.classList.toggle('fixed');
+            sidebar.classList.toggle('inset-y-0');
+            sidebar.classList.toggle('left-0');
+            sidebar.classList.toggle('z-50');
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initThemes();
+            applyLayout(currentLayout);
+        });
+    </script>
+</body>
+</html>

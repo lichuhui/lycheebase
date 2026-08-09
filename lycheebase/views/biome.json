@@ -21,14 +21,19 @@
       },
       "suspicious": {
         "noExplicitAny": "off",
-        "noArrayIndexKey": "off"
+        "noArrayIndexKey": "off",
+        "noAssignInExpressions": "off"
       },
       "correctness": {
         "useExhaustiveDependencies": "off"
       },
       "a11y": {
         "noLabelWithoutControl": "off",
-        "useButtonType": "off"
+        "useButtonType": "off",
+        "noSvgWithoutTitle": "off",
+        "useValidAnchor": "off",
+        "useHeadingContent": "off",
+        "noNoninteractiveElementToInteractiveRole": "off"
       },
       "security": {
         "noDangerouslySetInnerHtml": "off"
@@ -39,5 +44,17 @@
     "formatter": {
       "quoteStyle": "double"
     }
-  }
+  },
+  "overrides": [
+    {
+      "include": ["lib/interactions.js"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noAssignInExpressions": "off"
+          }
+        }
+      }
+    }
+  ]
 }

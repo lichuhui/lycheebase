@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vben Admin Naive · 布局复刻</title>
+<link href="https://cdn.jsdelivr.net/npm/daisyui@5.7.16/daisyui.css" rel="stylesheet" type="text/css" />
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style>
+  html[data-theme="dark"] {
+    --color-base-100: #1a1a1f;
+    --color-base-200: #101014;
+    --color-base-300: #26262c;
+    --color-base-content: #d7d7dc;
+  }
+  :root { --sidebar-w: 224px; --sidebar-w-c: 68px; }
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, currentColor 18%, transparent) transparent; }
+  *::-webkit-scrollbar { width: 6px; height: 6px; }
+  *::-webkit-scrollbar-thumb { background: color-mix(in oklab, currentColor 18%, transparent); border-radius: 4px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+
+  #sidebar { transition: width .25s cubic-bezier(.4,0,.2,1), transform .25s cubic-bezier(.4,0,.2,1); }
+  .fade-item { transition: opacity .2s ease, width .2s ease; }
+
+  /* 菜单项 */
+  .menu-item { display:flex; align-items:center; gap:10px; width:100%; padding:9px 12px; border-radius:8px;
+    font-size:14px; color: var(--color-base-content); opacity:.85; cursor:pointer; white-space:nowrap; position:relative; }
+  .menu-item:hover { background: color-mix(in oklab, var(--color-base-content) 7%, transparent); opacity:1; }
+  .menu-item.active { background: color-mix(in oklab, var(--color-primary) 16%, transparent); color: var(--color-primary); opacity:1; font-weight:500; }
+  .menu-item .mi-icon { flex:none; display:inline-flex; }
+  .submenu { overflow:hidden; transition:max-height .28s ease; }
+  .group-title { padding:10px 12px 6px; font-size:12px; opacity:.45; display:flex; align-items:center; gap:8px; white-space:nowrap; }
+  .chev { transition: transform .2s ease; }
+  .open > .menu-item .chev { transform: rotate(180deg); }
+
+  /* 折叠态 */
+  #sidebar.collapsed .menu-item { justify-content:center; padding:9px 0; }
+  #sidebar.collapsed .mi-text, #sidebar.collapsed .chev, #sidebar.collapsed .group-title span,
+  #sidebar.collapsed .dot-badge { display:none; }
+  #sidebar.collapsed .group-title { justify-content:center; padding:10px 0 6px; }
+  #sidebar.collapsed .submenu { display:none; }
+  .flyout-title { padding:8px 12px 4px; font-size:12px; opacity:.5; }
+  #menuFlyout .menu-item { justify-content:flex-start; padding:8px 12px; }
+
+  /* 标签页 */
+  .tab-chip { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 10px; border-radius:7px;
+    font-size:13px; cursor:pointer; white-space:nowrap; border:1px solid transparent; color:var(--color-base-content); opacity:.8;
+    transition: background .15s ease; }
+  .tab-chip:hover { background: color-mix(in oklab, var(--color-base-content) 8%, transparent); opacity:1; }
+  .tab-chip.active { background: var(--color-base-100); border-color: var(--color-base-300); color: var(--color-primary); opacity:1; }
+  .tab-chip.active .tab-dot { background: var(--color-primary); }
+  .tab-dot { width:7px; height:7px; border-radius:99px; background: color-mix(in oklab, var(--color-base-content) 35%, transparent); flex:none; }
+  .tab-close { display:inline-flex; padding:2px; border-radius:5px; opacity:.55; }
+  .tab-close:hover { opacity:1; background: color-mix(in oklab, var(--color-base-content) 12%, transparent); }
+
+  @keyframes spinOnce { from { transform: rotate(0);} to { transform: rotate(360deg);} }
+  .spin-once { animation: spinOnce .6s ease; }
+  @keyframes fadeIn { from {opacity:0; transform:translateY(6px);} to {opacity:1; transform:none;} }
+  .fade-in { animation: fadeIn .25s ease; }
+  @keyframes shimmer { 0% {background-position:-400px 0;} 100% {background-position:400px 0;} }
+
+  /* 灰色 / 色弱模式 */
+  html.gray-mode body { filter: grayscale(1); }
+  html.weak-mode body { filter: invert(.8); }
+
+  /* 锁屏 */
+  #lockScreen { backdrop-filter: blur(14px); background: color-mix(in oklab, var(--color-base-200) 72%, transparent); }
+
+  /* 右键菜单 */
+  #ctxMenu { min-width:150px; }
+  #ctxMenu .ctx-item { display:flex; align-items:center; gap:8px; width:100%; text-align:left; padding:7px 12px; font-size:13px; border-radius:6px; cursor:pointer; }
+  #ctxMenu .ctx-item:hover { background: color-mix(in oklab, var(--color-base-content) 8%, transparent); }
+  #ctxMenu .ctx-item.disabled { opacity:.35; pointer-events:none; }
+
+  kbd.kbd-sm { font-size:11px; }
+  .icon-btn { position:relative; }
+
+  /* 个人信息弹出框 */
+  .p-item { display:flex; align-items:center; gap:10px; width:100%; padding:9px 10px; border-radius:10px; font-size:14px; cursor:pointer; text-align:left; }
+  .p-item:hover { background: color-mix(in oklab, var(--color-base-content) 7%, transparent); }
+  .p-item-danger { color:#f0447c; }
+  .p-item-danger:hover { background: color-mix(in oklab, #f0447c 10%, transparent); }
+
+  /* 折叠态用户卡片 */
+  #sidebar.collapsed #sidebarUserBtn { justify-content:center; padding:6px; border-color:transparent; background:transparent; }
+  #sidebar.collapsed #sidebarUserBtn:hover { background: color-mix(in oklab, var(--color-base-content) 7%, transparent); }
+</style>
+</head>
+<body class="bg-base-200 text-base-content overflow-hidden">
+
+<div id="app" class="flex h-screen w-screen overflow-hidden">
+
+  <!-- ============ 侧边栏 ============ -->
+  <div id="sidebarMask" class="fixed inset-0 bg-black/50 z-30 hidden lg:hidden"></div>
+  <aside id="sidebar"
+         class="fixed lg:static z-40 h-full bg-base-100 border-r border-base-300 flex flex-col -translate-x-full lg:translate-x-0"
+         style="width:var(--sidebar-w)">
+    <!-- Logo -->
+    <div class="h-12 flex items-center gap-2 px-4 border-b border-base-300/60 flex-none cursor-pointer overflow-hidden" id="logoBox">
+      <span class="flex-none inline-flex">
+        <svg width="28" height="28" viewBox="0 0 48 48" fill="none">
+          <path d="M8 40V10l16 22V10" stroke="url(#g1)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M26 40l14-22" stroke="url(#g2)" stroke-width="6" stroke-linecap="round"/>
+          <defs>
+            <linearGradient id="g1" x1="8" y1="10" x2="24" y2="40"><stop stop-color="#8b5cf6"/><stop offset="1" stop-color="#38bdf8"/></linearGradient>
+            <linearGradient id="g2" x1="26" y1="18" x2="40" y2="40"><stop stop-color="#38bdf8"/><stop offset="1" stop-color="#34d399"/></linearGradient>
+          </defs>
+        </svg>
+      </span>
+      <span class="font-semibold text-[15px] whitespace-nowrap fade-item" id="logoText">Vben Admin Naive</span>
+    </div>
+    <!-- 菜单 -->
+    <nav id="menuBox" class="flex-1 overflow-y-auto overflow-x-hidden px-2 py-2"></nav>
+    <!-- 底部用户卡片 -->
+    <div class="flex-none border-t border-dashed border-base-300 p-2">
+      <button id="sidebarUserBtn" class="w-full flex items-center gap-2.5 p-2 rounded-xl border border-base-300 bg-base-200/40 hover:bg-base-200 transition cursor-pointer">
+        <img src="assets/avatar.png" alt="avatar" class="w-9 h-9 rounded-lg object-cover flex-none" />
+        <span class="mi-text flex-1 text-left leading-[1.2] overflow-hidden">
+          <span class="block text-sm font-medium truncate">Denish N</span>
+          <span class="block text-xs opacity-50 truncate">@withden</span>
+        </span>
+        <svg class="mi-text flex-none opacity-50" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ============ 右侧 ============ -->
+  <div class="flex-1 flex flex-col min-w-0 h-full">
+
+    <!-- ===== 顶栏 ===== -->
+    <header id="header" class="h-12 flex-none bg-base-100 border-b border-base-300 flex items-center gap-1 px-2">
+      <!-- 折叠按钮 -->
+      <button class="btn btn-ghost btn-sm btn-square" id="collapseBtn" data-tip="折叠菜单">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <!-- 面包屑 -->
+      <nav id="breadcrumb" class="hidden sm:flex items-center gap-1.5 text-sm ml-1 whitespace-nowrap"></nav>
+
+      <div class="flex-1"></div>
+
+      <!-- 搜索 -->
+      <button id="searchBtn" class="btn btn-ghost btn-sm h-8 rounded-lg border border-base-300 bg-base-200/60 font-normal opacity-80 hover:opacity-100 hidden md:inline-flex gap-2 px-3">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <span data-i18n="search">搜索</span>
+        <kbd class="kbd kbd-sm">⌘K</kbd>
+      </button>
+      <button id="searchBtnSm" class="btn btn-ghost btn-sm btn-square md:hidden" data-tip="搜索">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      </button>
+
+      <!-- 设置 -->
+      <button class="btn btn-ghost btn-sm btn-square icon-btn" id="settingBtn" data-tip="项目配置">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+
+      <!-- 主题切换 -->
+      <button class="btn btn-ghost btn-sm btn-square" id="themeBtn" data-tip="明暗切换"></button>
+
+      <!-- 语言 -->
+      <div class="dropdown dropdown-end">
+        <button tabindex="0" class="btn btn-ghost btn-sm btn-square" data-tip="语言">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+        </button>
+        <ul tabindex="0" class="dropdown-content menu bg-base-100 border border-base-300 rounded-box z-50 w-36 p-1.5 shadow-xl text-sm">
+          <li><a data-lang="zh" class="lang-item">简体中文</a></li>
+          <li><a data-lang="en" class="lang-item">English</a></li>
+        </ul>
+      </div>
+
+      <!-- 全屏 -->
+      <button class="btn btn-ghost btn-sm btn-square" id="fullBtn" data-tip="全屏"></button>
+
+      <!-- 刷新 -->
+      <button class="btn btn-ghost btn-sm btn-square" id="refreshBtn" data-tip="刷新页面">
+        <svg id="refreshIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+
+      <!-- 通知 -->
+      <div class="dropdown dropdown-end">
+        <button tabindex="0" class="btn btn-ghost btn-sm btn-square indicator" data-tip="通知">
+          <span class="indicator-item status status-error status-xs translate-x-[-2px] translate-y-[2px]" id="noticeDot"></span>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        </button>
+        <div tabindex="0" class="dropdown-content bg-base-100 border border-base-300 rounded-box z-50 w-80 shadow-xl">
+          <div class="flex items-center justify-between px-4 py-2.5 border-b border-base-300">
+            <span class="font-medium text-sm" data-i18n="notice">通知</span>
+            <button class="btn btn-ghost btn-xs" id="clearNotice" data-i18n="clearNotice">清空</button>
+          </div>
+          <ul id="noticeList" class="menu menu-sm p-1.5 max-h-72 overflow-auto text-[13px]"></ul>
+        </div>
+      </div>
+
+      <!-- 锁屏 -->
+      <button class="btn btn-ghost btn-sm btn-square" id="lockBtn" data-tip="锁定屏幕">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      </button>
+
+      <!-- 退出 -->
+      <button class="btn btn-ghost btn-sm btn-square" id="logoutBtn" data-tip="退出登录">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+      </button>
+
+      <!-- 头像 / 用户信息 -->
+      <button id="profileBtn" class="flex items-center gap-2.5 ml-1 pl-1.5 pr-2 h-10 rounded-xl hover:bg-base-200/70 transition cursor-pointer">
+        <img src="assets/avatar.png" alt="avatar" class="w-8 h-8 rounded-lg ring-1 ring-base-300 object-cover flex-none" />
+        <span class="hidden md:flex flex-col items-start leading-[1.15]">
+          <span class="text-sm font-medium">Denish</span>
+          <span class="text-[11px] opacity-50">Team</span>
+        </span>
+      </button>
+    </header>
+
+    <!-- ===== 多标签页 ===== -->
+    <div id="tabsBar" class="h-[42px] flex-none bg-base-100 border-b border-base-300 flex items-center gap-1 px-2">
+      <div id="tabsScroll" class="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto h-full py-1.5" style="scrollbar-width:none"></div>
+      <div class="flex-none flex items-center gap-0.5 pl-1 border-l border-base-300">
+        <button class="btn btn-ghost btn-xs btn-square" id="tabRefreshBtn" data-tip="刷新当前标签">
+          <svg id="tabRefreshIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
+        <button class="btn btn-ghost btn-xs btn-square" id="tabFullBtn" data-tip="内容区全屏">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        </button>
+        <div class="dropdown dropdown-end">
+          <button tabindex="0" class="btn btn-ghost btn-xs btn-square" data-tip="标签操作">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <ul tabindex="0" class="dropdown-content menu bg-base-100 border border-base-300 rounded-box z-50 w-40 p-1.5 shadow-xl text-[13px]" id="tabActionMenu"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 内容区 ===== -->
+    <main id="main" class="flex-1 min-h-0 overflow-auto bg-base-200">
+      <div id="content" class="p-4 fade-in"></div>
+    </main>
+
+    <!-- ===== 页脚 ===== -->
+    <footer id="footer" class="flex-none h-9 flex items-center justify-center text-xs opacity-50 border-t border-base-300 bg-base-100">
+      Vben Admin Naive · Layout Clone (daisyUI 5.7.16)
+    </footer>
+  </div>
+</div>
+
+<!-- ============ 全局搜索弹窗 (Ctrl+K) ============ -->
+<div id="searchModal" class="fixed inset-0 z-[70] hidden">
+  <div class="absolute inset-0 bg-black/50" data-close-search></div>
+  <div class="relative mx-auto mt-[12vh] w-[92%] max-w-xl bg-base-100 border border-base-300 rounded-2xl shadow-2xl overflow-hidden fade-in">
+    <div class="flex items-center gap-2 px-4 border-b border-base-300">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="opacity-50"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="searchInput" type="text" class="input input-ghost w-full h-12 focus:outline-none focus:bg-transparent border-none text-sm" placeholder="搜索菜单…" />
+      <kbd class="kbd kbd-sm flex-none">esc</kbd>
+    </div>
+    <ul id="searchResult" class="max-h-80 overflow-auto p-2"></ul>
+    <div class="flex items-center gap-4 px-4 py-2 border-t border-base-300 text-xs opacity-50">
+      <span class="flex items-center gap-1"><kbd class="kbd kbd-sm">↑↓</kbd> 切换</span>
+      <span class="flex items-center gap-1"><kbd class="kbd kbd-sm">↵</kbd> 打开</span>
+      <span class="flex items-center gap-1"><kbd class="kbd kbd-sm">esc</kbd> 关闭</span>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 设置抽屉 ============ -->
+<div id="settingWrap" class="fixed inset-0 z-[80] hidden">
+  <div class="absolute inset-0 bg-black/40" data-close-setting></div>
+  <aside id="settingPanel" class="absolute right-0 top-0 h-full w-[300px] max-w-[85vw] bg-base-100 border-l border-base-300 shadow-2xl flex flex-col translate-x-full transition-transform duration-300">
+    <div class="h-12 flex items-center justify-between px-4 border-b border-base-300 flex-none">
+      <span class="font-medium" data-i18n="projectConfig">项目配置</span>
+      <button class="btn btn-ghost btn-sm btn-square" data-close-setting>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="flex-1 overflow-y-auto p-4 space-y-6 text-sm">
+
+      <section>
+        <h4 class="opacity-50 text-xs mb-3" data-i18n="themeMode">主题模式</h4>
+        <div class="grid grid-cols-2 gap-2">
+          <button class="btn btn-sm btn-outline theme-mode-btn" data-mode="light">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            <span data-i18n="light">浅色</span>
+          </button>
+          <button class="btn btn-sm btn-outline theme-mode-btn" data-mode="dark">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+            <span data-i18n="dark">深色</span>
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <h4 class="opacity-50 text-xs mb-3" data-i18n="themeColor">主题色</h4>
+        <div class="flex flex-wrap gap-2.5" id="colorPresets"></div>
+      </section>
+
+      <section>
+        <h4 class="opacity-50 text-xs mb-2" data-i18n="uiFunc">界面功能</h4>
+        <div class="space-y-1" id="settingToggles"></div>
+      </section>
+
+      <button class="btn btn-outline btn-error btn-sm w-full" id="resetSetting" data-i18n="resetConfig">重置配置</button>
+      <button class="btn btn-primary btn-sm w-full" id="copySetting" data-i18n="copyConfig">拷贝配置</button>
+    </div>
+  </aside>
+</div>
+
+<!-- ============ 个人信息弹出框 ============ -->
+<div id="profileWrap" class="fixed inset-0 z-[88] hidden">
+  <div class="absolute inset-0" data-close-profile></div>
+  <div id="profilePanel" class="absolute w-[330px] max-w-[92vw] bg-base-100 border border-base-300 rounded-2xl shadow-2xl fade-in">
+    <button class="btn btn-ghost btn-xs btn-square absolute top-3 left-3 z-10" data-close-profile>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div class="flex flex-col items-center pt-10 pb-5 px-5">
+      <div class="relative">
+        <img src="assets/avatar.png" alt="avatar" class="w-20 h-20 rounded-full object-cover ring-1 ring-base-300" />
+        <button id="avatarEdit" class="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-base-100 border border-base-300 flex items-center justify-center hover:text-primary cursor-pointer" data-tip="更换头像">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+        </button>
+      </div>
+      <div class="mt-3 text-lg font-semibold">Denish N</div>
+      <div class="text-sm opacity-50">denish@company.com</div>
+      <div class="flex items-center gap-2 mt-4">
+        <img src="https://api.dicebear.com/9.x/big-smile/svg?seed=Aneka" alt="" class="w-9 h-9 rounded-full ring-1 ring-base-300 bg-base-200" />
+        <img src="https://api.dicebear.com/9.x/big-smile/svg?seed=Felix" alt="" class="w-9 h-9 rounded-full ring-1 ring-base-300 bg-base-200" />
+        <img src="https://api.dicebear.com/9.x/big-smile/svg?seed=Sophia" alt="" class="w-9 h-9 rounded-full ring-1 ring-base-300 bg-base-200" />
+        <button id="teamAdd" class="w-9 h-9 rounded-full border border-dashed border-base-300 flex items-center justify-center opacity-60 hover:opacity-100 hover:border-primary hover:text-primary transition cursor-pointer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="border-t border-dashed border-base-300 mx-3"></div>
+    <div class="p-3">
+      <div class="px-2 pt-1 pb-1.5 text-xs font-medium opacity-45" data-i18n="account">账户</div>
+      <button class="p-item" data-act="profile">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+        <span data-i18n="viewProfile">查看资料</span>
+      </button>
+      <button class="p-item" data-act="team">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span data-i18n="team">团队</span>
+      </button>
+      <button class="p-item" data-act="invites">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/><path d="M19 12v6M16 15h6"/></svg>
+        <span data-i18n="invites">邀请</span>
+        <kbd class="kbd kbd-sm ml-auto">4</kbd>
+      </button>
+      <div class="px-2 pt-3 pb-1.5 text-xs font-medium opacity-45" data-i18n="platform">平台</div>
+      <button class="p-item" data-act="settings">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span data-i18n="settingsItem">设置</span>
+      </button>
+      <button class="p-item" data-act="billing">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+        <span data-i18n="billing">账单</span>
+      </button>
+      <button class="p-item" data-act="support">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+        <span data-i18n="support">支持</span>
+      </button>
+      <button class="p-item p-item-danger" data-act="signout">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        <span data-i18n="logout">退出登录</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 锁屏 ============ -->
+<div id="lockScreen" class="fixed inset-0 z-[100] hidden flex-col items-center justify-center gap-6 select-none">
+  <div class="text-center">
+    <div id="lockClock" class="text-6xl font-light tracking-widest">00:00</div>
+    <div id="lockDate" class="opacity-60 mt-2 text-sm"></div>
+  </div>
+  <div class="flex flex-col items-center gap-3 bg-base-100/70 border border-base-300 rounded-2xl p-6 shadow-2xl w-[300px]">
+    <div class="avatar">
+      <div class="w-16 rounded-full ring ring-primary/50 ring-offset-2 ring-offset-base-100">
+        <img src="assets/avatar.png" alt="avatar" />
+      </div>
+    </div>
+    <div class="font-medium">Denish N</div>
+    <input id="unlockInput" type="password" class="input input-bordered input-sm w-full bg-base-200" placeholder="输入密码解锁" />
+    <button class="btn btn-primary btn-sm w-full" id="unlockBtn" data-i18n="unlock">解锁</button>
+  </div>
+</div>
+
+<!-- ============ 标签右键菜单 ============ -->
+<div id="ctxMenu" class="fixed z-[90] hidden bg-base-100 border border-base-300 rounded-xl shadow-2xl p-1.5"></div>
+
+<!-- ============ 折叠菜单悬停浮层 ============ -->
+<div id="menuFlyout" class="fixed z-[85] hidden min-w-[150px] bg-base-100 border border-base-300 rounded-xl shadow-2xl p-1.5"></div>
+
+<!-- ============ Toast ============ -->
+<div id="toastBox" class="fixed bottom-6 right-6 z-[110] flex flex-col gap-2 items-end"></div>
+
+<!-- ============ 确认对话框 ============ -->
+<div id="confirmModal" class="fixed inset-0 z-[105] hidden">
+  <div class="absolute inset-0 bg-black/50"></div>
+  <div class="relative mx-auto mt-[30vh] w-[90%] max-w-sm bg-base-100 border border-base-300 rounded-2xl shadow-2xl p-5 fade-in">
+    <h3 class="font-medium" id="confirmTitle">提示</h3>
+    <p class="text-sm opacity-70 mt-2" id="confirmText"></p>
+    <div class="flex justify-end gap-2 mt-5">
+      <button class="btn btn-ghost btn-sm" id="confirmCancel" data-i18n="cancel">取消</button>
+      <button class="btn btn-primary btn-sm" id="confirmOk" data-i18n="ok">确定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= 图标库 ================= */
+const IC = {
+  chart:'<path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  flask:'<path d="M10 2v6L4.5 18.5A2 2 0 0 0 6.3 21h11.4a2 2 0 0 0 1.8-2.5L14 8V2"/><path d="M8.5 2h7"/><path d="M7 15h10"/>',
+  layers:'<path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  chevD:'<path d="m6 9 6 6 6-6"/>',
+  pin:'<path d="M12 17v5"/><path d="M9 3h6l1 7 3 3H5l3-3 1-7z"/>',
+  pinOff:'<path d="m2 2 20 20"/><path d="M12 17v5"/><path d="M9 3h6l1 7 1.5 1.5M5 13l3-3 1-7"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  refresh:'<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>',
+  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  max:'<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  min:'<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+};
+const icon = (n, s=17, sw=2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${IC[n]||IC.file}</svg>`;
+
+/* ================= 多语言 ================= */
+const T = {
+  zh: {
+    g_overview:'概览', analysis:'分析页', workbench:'工作台', g_demo:'演示', demo:'演示',
+    demo_perm:'权限演示', demo_comp:'组件示例', demo_feat:'功能示例',
+    project:'项目', project_web:'前端项目', project_app:'移动端', g_about:'关于', about:'关于',
+    search:'搜索', notice:'通知', clearNotice:'清空', profile:'个人中心', lockScreen:'锁定屏幕', logout:'退出登录',
+    projectConfig:'项目配置', themeMode:'主题模式', light:'浅色', dark:'深色', themeColor:'主题色', uiFunc:'界面功能',
+    resetConfig:'重置配置', copyConfig:'拷贝配置', unlock:'解锁', cancel:'取消', ok:'确定',
+    collapseMenu:'折叠菜单', breadcrumb:'面包屑', searchPH:'搜索菜单…', empty:'无匹配结果',
+    st_collapse:'折叠菜单', st_accordion:'手风琴模式', st_tabs:'显示多标签', st_crumb:'显示面包屑',
+    st_footer:'显示页脚', st_gray:'灰色模式', st_weak:'色弱模式',
+    ctx_refresh:'刷新当前', ctx_pin:'固定标签', ctx_unpin:'取消固定', ctx_close:'关闭当前',
+    ctx_left:'关闭左侧', ctx_right:'关闭右侧', ctx_other:'关闭其它', ctx_all:'关闭全部',
+    tip_full:'全屏', tip_exitFull:'退出全屏', tip_refresh:'刷新页面', tip_tabFull:'内容区全屏',
+    tip_lock:'锁定屏幕', tip_logout:'退出登录', tip_notice:'通知', tip_lang:'语言', tip_theme:'明暗切换', tip_setting:'项目配置',
+    placeholder:'该页面仅用于演示布局与控件，不包含具体页面内容。',
+    lastRefresh:'最近刷新', logoutConfirm:'确定要退出登录吗？', loggedOut:'已退出登录（演示）',
+    refreshed:'页面已刷新', copied:'配置已拷贝', resetDone:'配置已重置', unlockWarn:'请输入密码',
+    locked:'屏幕已锁定', welcome:'欢迎使用 Vben Admin', noNotice:'暂无通知', profileTip:'个人中心（演示）',
+    today:'今天', contentFull:'内容区已全屏，按 Esc 或点击按钮退出',
+    account:'账户', viewProfile:'查看资料', team:'团队', invites:'邀请', platform:'平台',
+    settingsItem:'设置', billing:'账单', support:'支持',
+    demoAvatar:'更换头像（演示）', demoAdd:'添加成员（演示）', demoProfile:'查看资料（演示）',
+    demoTeam:'团队（演示）', demoInvites:'邀请（演示）', demoBilling:'账单（演示）', demoSupport:'支持（演示）',
+  },
+  en: {
+    g_overview:'Overview', analysis:'Analysis', workbench:'Workbench', g_demo:'Demo', demo:'Demo',
+    demo_perm:'Permission', demo_comp:'Components', demo_feat:'Features',
+    project:'Project', project_web:'Frontend', project_app:'Mobile', g_about:'About', about:'About',
+    search:'Search', notice:'Notifications', clearNotice:'Clear', profile:'Profile', lockScreen:'Lock Screen', logout:'Sign Out',
+    projectConfig:'Preferences', themeMode:'Theme Mode', light:'Light', dark:'Dark', themeColor:'Theme Color', uiFunc:'Interface',
+    resetConfig:'Reset', copyConfig:'Copy Config', unlock:'Unlock', cancel:'Cancel', ok:'OK',
+    collapseMenu:'Collapse Menu', breadcrumb:'Breadcrumb', searchPH:'Search menus…', empty:'No results',
+    st_collapse:'Collapse sidebar', st_accordion:'Accordion menu', st_tabs:'Show tabs', st_crumb:'Show breadcrumb',
+    st_footer:'Show footer', st_gray:'Gray mode', st_weak:'Color weak mode',
+    ctx_refresh:'Refresh', ctx_pin:'Pin tab', ctx_unpin:'Unpin', ctx_close:'Close',
+    ctx_left:'Close left', ctx_right:'Close right', ctx_other:'Close others', ctx_all:'Close all',
+    tip_full:'Fullscreen', tip_exitFull:'Exit Fullscreen', tip_refresh:'Refresh', tip_tabFull:'Content fullscreen',
+    tip_lock:'Lock screen', tip_logout:'Sign out', tip_notice:'Notifications', tip_lang:'Language', tip_theme:'Toggle theme', tip_setting:'Preferences',
+    placeholder:'This page only demonstrates layout and controls. No actual page content.',
+    lastRefresh:'Last refresh', logoutConfirm:'Are you sure to sign out?', loggedOut:'Signed out (demo)',
+    refreshed:'Page refreshed', copied:'Config copied', resetDone:'Config reset', unlockWarn:'Please enter password',
+    locked:'Screen locked', welcome:'Welcome to Vben Admin', noNotice:'No notifications', profileTip:'Profile (demo)',
+    today:'Today', contentFull:'Content fullscreen. Press Esc or the button to exit',
+    account:'Account', viewProfile:'View Profile', team:'Team', invites:'Invites', platform:'Platform',
+    settingsItem:'Settings', billing:'Billing', support:'Support',
+    demoAvatar:'Change avatar (demo)', demoAdd:'Add member (demo)', demoProfile:'View profile (demo)',
+    demoTeam:'Team (demo)', demoInvites:'Invites (demo)', demoBilling:'Billing (demo)', demoSupport:'Support (demo)',
+  }
+};
+const t = k => (T[state.lang] && T[state.lang][k]) || T.zh[k] || k;
+
+/* ================= 菜单数据 ================= */
+const MENUS = [
+  { group:'g_overview' },
+  { id:'analysis', icon:'chart' },
+  { id:'workbench', icon:'grid' },
+  { group:'g_demo' },
+  { id:'demo', icon:'flask', children:[ {id:'demo_perm'}, {id:'demo_comp'}, {id:'demo_feat'} ] },
+  { id:'project', icon:'layers', badge:true, children:[ {id:'project_web'}, {id:'project_app'} ] },
+  { group:'g_about' },
+  { id:'about', icon:'info' },
+];
+
+const GROUP_OF = { analysis:'g_overview', workbench:'g_overview', demo:'g_demo', project:'g_demo', about:'g_about' };
+MENUS.forEach(m => (m.children||[]).forEach(c => GROUP_OF[c.id] = 'g_demo'));
+GROUP_OF.about = 'g_about';
+
+/* ================= 状态 ================= */
+const DEFAULTS = { theme:'dark', color:'#2d8cf0', collapsed:false, accordion:false,
+  showTabs:true, showCrumb:true, showFooter:true, gray:false, weak:false, lang:'zh' };
+const state = {
+  ...DEFAULTS,
+  expanded:{ demo:true, project:false },
+  tabs:[ { id:'analysis', pinned:true } ],
+  activeTab:'analysis',
+  locked:false, contentFull:false, mobileOpen:false,
+};
+function saveConfig(){
+  const c = {}; Object.keys(DEFAULTS).forEach(k => c[k]=state[k]);
+  localStorage.setItem('vben-clone-config', JSON.stringify(c));
+}
+function loadConfig(){
+  try { const c = JSON.parse(localStorage.getItem('vben-clone-config')||'{}');
+    Object.keys(DEFAULTS).forEach(k => { if (c[k] !== undefined) state[k]=c[k]; });
+  } catch(e){}
+}
+
+/* ================= 工具 ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+function toast(msg, type='info'){
+  const box = $('#toastBox');
+  const el = document.createElement('div');
+  el.className = `alert alert-${type} shadow-lg py-2 px-4 text-sm w-auto fade-in`;
+  el.innerHTML = `<span>${msg}</span>`;
+  box.appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(), 300); }, 2400);
+}
+let confirmResolver = null;
+function confirmDialog(text){
+  $('#confirmText').textContent = text;
+  $('#confirmModal').classList.remove('hidden');
+  return new Promise(r => confirmResolver = r);
+}
+$('#confirmOk').onclick = () => { $('#confirmModal').classList.add('hidden'); confirmResolver && confirmResolver(true); };
+$('#confirmCancel').onclick = () => { $('#confirmModal').classList.add('hidden'); confirmResolver && confirmResolver(false); };
+
+const menuTitle = id => t(id);
+function findMenu(id){
+  for (const m of MENUS){ if (m.id===id) return m; for (const c of (m.children||[])) if (c.id===id) return c; }
+  return null;
+}
+function flatLeaves(){
+  const out = [];
+  MENUS.forEach(m => {
+    if (m.group) return;
+    if (m.children) m.children.forEach(c => out.push({ ...c, parent:m.id, icon:m.icon }));
+    else out.push(m);
+  });
+  return out;
+}
+
+/* ================= 渲染：侧边菜单 ================= */
+function renderMenu(){
+  const box = $('#menuBox');
+  const collapsed = state.collapsed;
+  box.innerHTML = '';
+  MENUS.forEach(m => {
+    if (m.group){
+      const g = document.createElement('div');
+      g.className = 'group-title';
+      g.innerHTML = collapsed ? '<span class="w-4 border-t border-current opacity-40 inline-block"></span>' : `<span>${t(m.group)}</span>`;
+      box.appendChild(g); return;
+    }
+    if (m.children){
+      const host = document.createElement('div');
+      host.className = 'has-children flyout-host' + (state.expanded[m.id] ? ' open' : '');
+      const btn = document.createElement('button');
+      btn.className = 'menu-item';
+      btn.innerHTML = `<span class="mi-icon">${icon(m.icon)}</span><span class="mi-text flex-1 text-left">${t(m.id)}</span>` +
+        (m.badge ? '<span class="dot-badge status status-success status-xs"></span>' : '') +
+        `<span class="chev inline-flex">${icon('chevD',14)}</span>`;
+      btn.onclick = () => {
+        if (state.collapsed) return;
+        if (state.accordion) Object.keys(state.expanded).forEach(k => { if (k!==m.id) state.expanded[k]=false; });
+        state.expanded[m.id] = !state.expanded[m.id];
+        renderMenu();
+      };
+      btn.addEventListener('mouseenter', () => showFlyout(btn, m.children.map(c => ({ id:c.id })), t(m.id)));
+      btn.addEventListener('mouseleave', scheduleHideFlyout);
+      host.appendChild(btn);
+      const sub = document.createElement('div');
+      sub.className = 'submenu';
+      sub.style.maxHeight = state.expanded[m.id] ? (m.children.length*44+8)+'px' : '0px';
+      m.children.forEach(c => {
+        const cb = document.createElement('button');
+        cb.className = 'menu-item' + (state.activeTab===c.id ? ' active' : '');
+        cb.style.paddingLeft = '38px';
+        cb.innerHTML = `<span class="mi-text flex-1 text-left">${t(c.id)}</span>`;
+        cb.onclick = () => navigate(c.id);
+        sub.appendChild(cb);
+      });
+      host.appendChild(sub);
+      box.appendChild(host); return;
+    }
+    const b = document.createElement('button');
+    b.className = 'menu-item' + (state.activeTab===m.id ? ' active' : '');
+    b.innerHTML = `<span class="mi-icon">${icon(m.icon)}</span><span class="mi-text flex-1 text-left">${t(m.id)}</span>`;
+    b.onclick = () => navigate(m.id);
+    b.addEventListener('mouseenter', () => showFlyout(b, [{ id:m.id }]));
+    b.addEventListener('mouseleave', scheduleHideFlyout);
+    box.appendChild(b);
+  });
+}
+
+/* ================= 折叠态悬停浮层 ================= */
+let flyHideTimer = null;
+function showFlyout(anchorEl, items, title){
+  if (!state.collapsed || innerWidth < 1024) return;
+  clearTimeout(flyHideTimer);
+  const f = $('#menuFlyout');
+  f.innerHTML = (title ? `<div class="flyout-title">${title}</div>` : '') + items.map(it =>
+    `<button class="menu-item ${state.activeTab===it.id ? 'active' : ''}" data-id="${it.id}"><span class="mi-text flex-1 text-left">${t(it.id)}</span></button>`).join('');
+  f.classList.remove('hidden');
+  const r = anchorEl.getBoundingClientRect();
+  f.style.left = (r.right + 8) + 'px';
+  const fh = f.offsetHeight;
+  let top = r.top - 6;
+  if (top + fh > innerHeight - 8) top = Math.max(8, innerHeight - fh - 8);
+  f.style.top = top + 'px';
+  f.querySelectorAll('[data-id]').forEach(x => x.onclick = () => { hideFlyout(); navigate(x.dataset.id); });
+  f.onmouseenter = () => clearTimeout(flyHideTimer);
+  f.onmouseleave = scheduleHideFlyout;
+}
+function scheduleHideFlyout(){ clearTimeout(flyHideTimer); flyHideTimer = setTimeout(hideFlyout, 150); }
+function hideFlyout(){ $('#menuFlyout').classList.add('hidden'); }
+$('#menuBox').addEventListener('scroll', hideFlyout);
+
+/* ================= 渲染：面包屑 ================= */
+function pathOf(id){
+  for (const m of MENUS){
+    if (m.group) continue;
+    if (m.id === id){
+      const gi = MENUS.findIndex(x => x===m);
+      const g = [...MENUS.slice(0,gi)].reverse().find(x => x.group);
+      return g ? [t(g.group), t(id)] : [t(id)];
+    }
+    for (const c of (m.children||[])) if (c.id===id){
+      const gi = MENUS.findIndex(x => x===m);
+      const g = [...MENUS.slice(0,gi)].reverse().find(x => x.group);
+      return [ ...(g?[t(g.group)]:[]), t(m.id), t(c.id) ];
+    }
+  }
+  return [t(id)];
+}
+function renderBreadcrumb(){
+  $('#breadcrumb').innerHTML = pathOf(state.activeTab).map((p,i,arr) =>
+    `${i>0?'<span class="opacity-30">/</span>':''}<span class="${i===arr.length-1?'opacity-90':'opacity-50'}">${p}</span>`
+  ).join('');
+}
+
+/* ================= 渲染：标签页 ================= */
+function renderTabs(){
+  const box = $('#tabsScroll');
+  box.innerHTML = '';
+  state.tabs.forEach(tab => {
+    const chip = document.createElement('div');
+    chip.className = 'tab-chip' + (state.activeTab===tab.id ? ' active' : '');
+    chip.innerHTML = `<span class="tab-dot"></span><span>${t(tab.id)}</span>` +
+      (tab.pinned
+        ? `<span class="inline-flex opacity-70">${icon('pin',12)}</span>`
+        : `<span class="tab-close" data-close="${tab.id}">${icon('x',12)}</span>`);
+    chip.onclick = e => {
+      const c = e.target.closest('[data-close]');
+      if (c){ e.stopPropagation(); closeTab(c.dataset.close); return; }
+      navigate(tab.id);
+    };
+    chip.oncontextmenu = e => { e.preventDefault(); openCtxMenu(e.clientX, e.clientY, tab.id); };
+    chip.ondblclick = () => refreshPage();
+    box.appendChild(chip);
+  });
+  const act = box.querySelector('.tab-chip.active');
+  act && act.scrollIntoView({ inline:'nearest', block:'nearest' });
+  renderTabActions();
+}
+function closeTab(id){
+  const i = state.tabs.findIndex(x => x.id===id);
+  if (i<0 || state.tabs[i].pinned) return;
+  state.tabs.splice(i,1);
+  if (state.activeTab===id){
+    const next = state.tabs[Math.min(i, state.tabs.length-1)];
+    state.activeTab = next ? next.id : null;
+  }
+  if (!state.tabs.length){ state.tabs.push({id:'analysis', pinned:true}); state.activeTab='analysis'; }
+  refreshAll();
+}
+function closeTabs(dir, targetId){
+  const i = state.tabs.findIndex(x => x.id===targetId);
+  if (i<0) return;
+  const keep = tab => tab.pinned;
+  if (dir==='left')  state.tabs = state.tabs.filter((tb,idx)=> idx>=i || keep(tb));
+  if (dir==='right') state.tabs = state.tabs.filter((tb,idx)=> idx<=i || keep(tb));
+  if (dir==='other') state.tabs = state.tabs.filter((tb,idx)=> idx===i || keep(tb));
+  if (dir==='all')   state.tabs = state.tabs.filter(keep);
+  if (!state.tabs.length) state.tabs.push({id:'analysis', pinned:true});
+  if (!state.tabs.find(x=>x.id===state.activeTab)) state.activeTab = state.tabs[state.tabs.length-1].id;
+  refreshAll();
+}
+function togglePin(id){
+  const tb = state.tabs.find(x=>x.id===id);
+  if (tb){ tb.pinned = !tb.pinned; renderTabs(); }
+}
+
+/* 标签操作下拉 + 右键菜单（共用构建） */
+const CTX_OPS = ['refresh','pin','close','left','right','other','all'];
+function ctxItems(targetId){
+  const i = state.tabs.findIndex(x=>x.id===targetId);
+  const tb = state.tabs[i];
+  return [
+    { op:'refresh', label:t('ctx_refresh'), ic:'refresh' },
+    { op:'pin', label: tb&&tb.pinned ? t('ctx_unpin') : t('ctx_pin'), ic: tb&&tb.pinned?'pinOff':'pin' },
+    { op:'close', label:t('ctx_close'), ic:'x', disabled: tb&&tb.pinned },
+    { op:'left',  label:t('ctx_left'),  ic:'chevD', disabled: !state.tabs.slice(0,i).some(x=>!x.pinned) },
+    { op:'right', label:t('ctx_right'), ic:'chevD', disabled: !state.tabs.slice(i+1).some(x=>!x.pinned) },
+    { op:'other', label:t('ctx_other'), ic:'x', disabled: !state.tabs.some(x=>!x.pinned && x.id!==targetId) },
+    { op:'all',   label:t('ctx_all'),   ic:'x', disabled: !state.tabs.some(x=>!x.pinned) },
+  ];
+}
+function runCtxOp(op, targetId){
+  if (op==='refresh'){ navigate(targetId); refreshPage(); }
+  if (op==='pin') togglePin(targetId);
+  if (op==='close') closeTab(targetId);
+  if (['left','right','other','all'].includes(op)) closeTabs(op, targetId);
+}
+function openCtxMenu(x, y, targetId){
+  const m = $('#ctxMenu');
+  m.innerHTML = ctxItems(targetId).map((it,idx) =>
+    `<button class="ctx-item ${it.disabled?'disabled':''}" data-i="${idx}">${icon(it.ic,14)}<span>${it.label}</span></button>`).join('');
+  m.classList.remove('hidden');
+  const r = 8, mw = 170, mh = m.offsetHeight || 280;
+  m.style.left = Math.min(x, innerWidth - mw - r)+'px';
+  m.style.top  = Math.min(y, innerHeight - mh - r)+'px';
+  m.querySelectorAll('.ctx-item').forEach(b => b.onclick = () => {
+    m.classList.add('hidden');
+    runCtxOp(ctxItems(targetId)[+b.dataset.i].op, targetId);
+  });
+}
+function renderTabActions(){
+  $('#tabActionMenu').innerHTML = ctxItems(state.activeTab).map((it,idx) =>
+    `<li><a class="${it.disabled?'pointer-events-none opacity-35':''}" data-i="${idx}">${icon(it.ic,14)} ${it.label}</a></li>`).join('');
+  $$('#tabActionMenu a').forEach(a => a.onclick = () => {
+    runCtxOp(ctxItems(state.activeTab)[+a.dataset.i].op, state.activeTab);
+    document.activeElement && document.activeElement.blur();
+  });
+}
+
+/* ================= 渲染：内容区（占位） ================= */
+function renderContent(){
+  const id = state.activeTab;
+  const menu = findMenu(id) || {};
+  const path = pathOf(id).join(' / ');
+  $('#content').innerHTML = `
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+      ${[1,2,3,4].map(()=>`<div class="card bg-base-100 border border-base-300 h-[76px] animate-pulse"></div>`).join('')}
+    </div>
+    <div class="card bg-base-100 border border-base-300">
+      <div class="card-body items-center text-center py-16">
+        <span class="inline-flex p-4 rounded-2xl bg-primary/10 text-primary">${icon(menu.icon||'file',34,1.6)}</span>
+        <h2 class="card-title mt-3">${t(id)}</h2>
+        <p class="text-sm opacity-50">${path}</p>
+        <p class="text-sm opacity-60 mt-1">${t('placeholder')}</p>
+        <p class="text-xs opacity-40 mt-4">${t('lastRefresh')}：<span id="refreshStamp">${state.refreshStamp||'—'}</span></p>
+      </div>
+    </div>`;
+  $('#content').classList.remove('fade-in'); void $('#content').offsetWidth; $('#content').classList.add('fade-in');
+}
+
+/* ================= 导航 ================= */
+function navigate(id){
+  hideFlyout();
+  if (!state.tabs.find(x=>x.id===id)) state.tabs.push({id, pinned:false});
+  state.activeTab = id;
+  refreshAll();
+  if (innerWidth < 1024) closeMobileSidebar();
+}
+function refreshAll(){ renderMenu(); renderTabs(); renderBreadcrumb(); renderContent(); }
+
+/* ================= 刷新 ================= */
+function refreshPage(){
+  ['#refreshIcon','#tabRefreshIcon'].forEach(s => { const el=$(s); el.classList.remove('spin-once'); void el.offsetWidth; el.classList.add('spin-once'); });
+  setTimeout(()=>{
+    state.refreshStamp = new Date().toLocaleTimeString(state.lang==='zh'?'zh-CN':'en-US', {hour12:false});
+    renderContent();
+    toast(t('refreshed'), 'success');
+  }, 500);
+}
+
+/* ================= 侧边栏折叠 / 移动端 ================= */
+function applyCollapsed(){
+  hideFlyout();
+  const sb = $('#sidebar');
+  sb.classList.toggle('collapsed', state.collapsed && innerWidth>=1024);
+  sb.style.width = (state.collapsed && innerWidth>=1024) ? 'var(--sidebar-w-c)' : 'var(--sidebar-w)';
+  $('#logoText').style.display = (state.collapsed && innerWidth>=1024) ? 'none' : '';
+  $('#collapseBtn').setAttribute('data-tip', t('collapseMenu'));
+  renderMenu();
+}
+function openMobileSidebar(){ state.mobileOpen=true; $('#sidebar').classList.remove('-translate-x-full'); $('#sidebarMask').classList.remove('hidden'); }
+function closeMobileSidebar(){ state.mobileOpen=false; if(innerWidth<1024){ $('#sidebar').classList.add('-translate-x-full'); } $('#sidebarMask').classList.add('hidden'); }
+$('#collapseBtn').onclick = () => {
+  if (innerWidth < 1024){ state.mobileOpen ? closeMobileSidebar() : openMobileSidebar(); }
+  else { state.collapsed = !state.collapsed; saveConfig(); applyCollapsed(); }
+};
+$('#sidebarMask').onclick = closeMobileSidebar;
+addEventListener('resize', () => { if (innerWidth>=1024) $('#sidebar').classList.remove('-translate-x-full'); applyCollapsed(); });
+$('#logoBox').onclick = () => navigate('analysis');
+
+/* ================= 主题 / 主题色 ================= */
+const PRESETS = [
+  { name:'经典蓝', c:'#2d8cf0' }, { name:'天真绿', c:'#18a058' }, { name:'青碧', c:'#0d9488' },
+  { name:'葡萄紫', c:'#8b5cf6' }, { name:'活力橙', c:'#f97316' }, { name:'胭脂红', c:'#e11d48' },
+];
+function applyTheme(){
+  document.documentElement.setAttribute('data-theme', state.theme);
+  $('#themeBtn').innerHTML = icon(state.theme==='dark' ? 'sun' : 'moon');
+  $('#themeBtn').setAttribute('data-tip', t('tip_theme'));
+  $$('.theme-mode-btn').forEach(b => b.classList.toggle('btn-active', b.dataset.mode===state.theme));
+}
+$('#themeBtn').onclick = () => { state.theme = state.theme==='dark' ? 'light' : 'dark'; saveConfig(); applyTheme(); };
+$$('.theme-mode-btn').forEach(b => b.onclick = () => { state.theme = b.dataset.mode; saveConfig(); applyTheme(); });
+
+function applyColor(){
+  document.documentElement.style.setProperty('--color-primary', state.color);
+  document.documentElement.style.setProperty('--color-primary-content', '#ffffff');
+}
+function renderPresets(){
+  $('#colorPresets').innerHTML = PRESETS.map(p =>
+    `<button class="preset-dot w-7 h-7 rounded-full border border-black/20 cursor-pointer" title="${p.name}"
+       data-c="${p.c}" style="background:${p.c}; ${p.c===state.color?'outline:2px solid var(--color-base-content); outline-offset:2px;':''}"></button>`).join('');
+  $$('#colorPresets .preset-dot').forEach(d => d.onclick = () => { state.color = d.dataset.c; saveConfig(); applyColor(); renderPresets(); });
+}
+
+/* ================= 全屏 ================= */
+function applyFullIcon(){ $('#fullBtn').innerHTML = icon(document.fullscreenElement ? 'min' : 'max'); $('#fullBtn').setAttribute('data-tip', document.fullscreenElement ? t('tip_exitFull') : t('tip_full')); }
+$('#fullBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+document.addEventListener('fullscreenchange', applyFullIcon);
+
+/* 内容区全屏 */
+function toggleContentFull(){
+  state.contentFull = !state.contentFull;
+  const m = $('#main');
+  m.classList.toggle('fixed', state.contentFull);
+  m.classList.toggle('inset-0', state.contentFull);
+  m.classList.toggle('z-[60]', state.contentFull);
+  let btn = $('#exitContentFull');
+  if (state.contentFull){
+    btn = document.createElement('button');
+    btn.id = 'exitContentFull';
+    btn.className = 'btn btn-sm btn-circle btn-neutral fixed top-3 right-3 z-[61] shadow-lg';
+    btn.innerHTML = icon('x',15);
+    btn.onclick = toggleContentFull;
+    document.body.appendChild(btn);
+    toast(t('contentFull'));
+  } else if (btn) btn.remove();
+}
+$('#tabFullBtn').onclick = toggleContentFull;
+
+/* ================= 设置抽屉 ================= */
+const TOGGLES = [
+  { key:'collapsed', label:'st_collapse' }, { key:'accordion', label:'st_accordion' },
+  { key:'showTabs', label:'st_tabs' }, { key:'showCrumb', label:'st_crumb' },
+  { key:'showFooter', label:'st_footer' }, { key:'gray', label:'st_gray' }, { key:'weak', label:'st_weak' },
+];
+function renderToggles(){
+  $('#settingToggles').innerHTML = TOGGLES.map(g =>
+    `<label class="flex items-center justify-between py-1.5 cursor-pointer">
+       <span>${t(g.label)}</span>
+       <input type="checkbox" class="toggle toggle-primary toggle-sm" data-key="${g.key}" ${state[g.key]?'checked':''}/>
+     </label>`).join('');
+  $$('#settingToggles input').forEach(i => i.onchange = () => {
+    state[i.dataset.key] = i.checked; saveConfig(); applyUiSwitches();
+    if (i.dataset.key==='collapsed') applyCollapsed();
+  });
+}
+function applyUiSwitches(){
+  $('#tabsBar').style.display = state.showTabs ? '' : 'none';
+  $('#breadcrumb').style.visibility = state.showCrumb ? '' : 'hidden';
+  $('#footer').style.display = state.showFooter ? '' : 'none';
+  document.documentElement.classList.toggle('gray-mode', state.gray);
+  document.documentElement.classList.toggle('weak-mode', state.weak);
+  renderMenu();
+}
+function openSetting(){ $('#settingWrap').classList.remove('hidden'); requestAnimationFrame(()=> $('#settingPanel').classList.remove('translate-x-full')); }
+function closeSetting(){ $('#settingPanel').classList.add('translate-x-full'); setTimeout(()=> $('#settingWrap').classList.add('hidden'), 300); }
+$('#settingBtn').onclick = openSetting;
+$$('[data-close-setting]').forEach(el => el.onclick = closeSetting);
+$('#resetSetting').onclick = () => {
+  Object.assign(state, DEFAULTS, { tabs:state.tabs, activeTab:state.activeTab });
+  saveConfig(); applyTheme(); applyColor(); renderPresets(); renderToggles(); applyUiSwitches(); applyCollapsed(); applyLang(); refreshAll();
+  toast(t('resetDone'), 'success');
+};
+$('#copySetting').onclick = async () => {
+  const c = {}; Object.keys(DEFAULTS).forEach(k => c[k]=state[k]);
+  try { await navigator.clipboard.writeText(JSON.stringify(c, null, 2)); toast(t('copied'), 'success'); }
+  catch(e){ toast(JSON.stringify(c), 'info'); }
+};
+
+/* ================= 刷新按钮 ================= */
+$('#refreshBtn').onclick = refreshPage;
+$('#tabRefreshBtn').onclick = refreshPage;
+
+/* ================= 通知 ================= */
+const NOTICES = [
+  { title:'新版本发布', desc:'Vben Admin 5.0 已发布', time:'1 小时前' },
+  { title:'系统维护通知', desc:'本周六 02:00 - 04:00 停机维护', time:'3 小时前' },
+  { title:'安全提醒', desc:'检测到异地登录，请及时确认', time:'昨天' },
+];
+function renderNotices(){
+  $('#noticeList').innerHTML = NOTICES.length
+    ? NOTICES.map(n => `<li><a class="flex flex-col items-start gap-0.5 py-2">
+        <span class="font-medium">${n.title}</span><span class="opacity-60 text-xs">${n.desc}</span>
+        <span class="opacity-40 text-[11px]">${n.time}</span></a></li>`).join('')
+    : `<li class="px-4 py-8 text-center opacity-40 text-xs">${t('noNotice')}</li>`;
+  $('#noticeDot').style.display = NOTICES.length ? '' : 'none';
+}
+$('#clearNotice').onclick = () => { NOTICES.length = 0; renderNotices(); };
+
+/* ================= 锁屏 ================= */
+let lockTimer = null;
+function lockScreen(){
+  state.locked = true;
+  $('#lockScreen').classList.remove('hidden');
+  $('#lockScreen').classList.add('flex');
+  $('#unlockInput').value = '';
+  const tick = () => {
+    const d = new Date();
+    $('#lockClock').textContent = d.toLocaleTimeString(state.lang==='zh'?'zh-CN':'en-US', {hour:'2-digit', minute:'2-digit', hour12:false});
+    $('#lockDate').textContent = d.toLocaleDateString(state.lang==='zh'?'zh-CN':'en-US', {month:'long', day:'numeric', weekday:'long'});
+  };
+  tick(); lockTimer = setInterval(tick, 1000);
+  setTimeout(()=> $('#unlockInput').focus(), 50);
+  toast(t('locked'));
+}
+function unlock(){
+  if (!$('#unlockInput').value){ toast(t('unlockWarn'), 'warning'); return; }
+  state.locked = false;
+  clearInterval(lockTimer);
+  $('#lockScreen').classList.add('hidden');
+  $('#lockScreen').classList.remove('flex');
+}
+$('#lockBtn').onclick = lockScreen;
+$('#unlockBtn').onclick = unlock;
+$('#unlockInput').addEventListener('keydown', e => { if (e.key==='Enter') unlock(); });
+
+/* ================= 退出登录 ================= */
+async function doLogout(){ if (await confirmDialog(t('logoutConfirm'))) toast(t('loggedOut'), 'success'); }
+$('#logoutBtn').onclick = doLogout;
+
+/* ================= 个人信息弹出框 ================= */
+function openProfile(from){
+  const w = $('#profileWrap'), p = $('#profilePanel');
+  w.classList.remove('hidden');
+  const pw = Math.min(330, innerWidth * 0.92);
+  const ph = p.offsetHeight;
+  let left, top;
+  if (from === 'header'){
+    left = innerWidth - pw - 12;
+    top = 54;
+  } else {
+    const r = $('#sidebarUserBtn').getBoundingClientRect();
+    left = state.collapsed ? r.right + 8 : r.left;
+    top = Math.max(8, r.top - ph - 10);
+    if (left + pw > innerWidth - 8) left = innerWidth - pw - 8;
+  }
+  p.style.left = left + 'px';
+  p.style.top = top + 'px';
+}
+function closeProfile(){ $('#profileWrap').classList.add('hidden'); }
+$('#profileBtn').onclick = () => openProfile('header');
+$('#sidebarUserBtn').onclick = () => openProfile('sidebar');
+$$('[data-close-profile]').forEach(el => el.onclick = closeProfile);
+$('#avatarEdit').onclick = () => toast(t('demoAvatar'));
+$('#teamAdd').onclick = () => toast(t('demoAdd'));
+$$('#profilePanel [data-act]').forEach(b => b.onclick = () => {
+  const act = b.dataset.act;
+  closeProfile();
+  if (act === 'settings') openSetting();
+  else if (act === 'signout') doLogout();
+  else toast(t('demo' + act[0].toUpperCase() + act.slice(1)));
+});
+
+/* ================= 搜索弹窗 ================= */
+let searchIdx = 0;
+function searchResults(){
+  const q = $('#searchInput').value.trim().toLowerCase();
+  return flatLeaves().filter(m => !q || t(m.id).toLowerCase().includes(q) || m.id.toLowerCase().includes(q));
+}
+function renderSearch(){
+  const list = searchResults();
+  searchIdx = Math.min(searchIdx, Math.max(0, list.length-1));
+  $('#searchResult').innerHTML = list.length ? list.map((m,i) =>
+    `<li><button class="menu-item w-full ${i===searchIdx?'bg-base-200':''}" data-id="${m.id}">
+       <span class="mi-icon opacity-60">${icon(m.icon||'file',15)}</span>
+       <span class="flex-1 text-left">${t(m.id)}</span>
+       <span class="text-xs opacity-40">${pathOf(m.id).join(' / ')}</span>
+     </button></li>`).join('')
+    : `<li class="py-10 text-center opacity-40 text-sm">${t('empty')}</li>`;
+  $$('#searchResult [data-id]').forEach(b => b.onclick = () => { closeSearch(); navigate(b.dataset.id); });
+}
+function openSearch(){ $('#searchModal').classList.remove('hidden'); $('#searchInput').value=''; searchIdx=0; renderSearch(); setTimeout(()=>$('#searchInput').focus(),30); }
+function closeSearch(){ $('#searchModal').classList.add('hidden'); }
+$('#searchBtn').onclick = openSearch;
+$('#searchBtnSm').onclick = openSearch;
+$('#searchInput').addEventListener('input', () => { searchIdx=0; renderSearch(); });
+$('#searchInput').addEventListener('keydown', e => {
+  const list = searchResults();
+  if (e.key==='ArrowDown'){ e.preventDefault(); searchIdx = Math.min(searchIdx+1, list.length-1); renderSearch(); }
+  if (e.key==='ArrowUp'){ e.preventDefault(); searchIdx = Math.max(searchIdx-1, 0); renderSearch(); }
+  if (e.key==='Enter' && list[searchIdx]){ closeSearch(); navigate(list[searchIdx].id); }
+});
+$$('[data-close-search]').forEach(el => el.onclick = closeSearch);
+
+/* ================= 语言 ================= */
+const TIP_IDS = { themeBtn:'tip_theme', fullBtn:'tip_full', refreshBtn:'tip_refresh', notice:'', lockBtn:'tip_lock', logoutBtn:'tip_logout', settingBtn:'tip_setting', tabFullBtn:'tip_tabFull' };
+function applyLang(){
+  document.documentElement.lang = state.lang==='zh' ? 'zh-CN' : 'en';
+  $$('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  $('#searchInput').placeholder = t('searchPH');
+  $('#unlockInput').placeholder = state.lang==='zh' ? '输入密码解锁' : 'Enter password to unlock';
+  Object.entries(TIP_IDS).forEach(([id,key]) => { const el = document.getElementById(id); if (el && key) el.setAttribute('data-tip', t(key)); });
+  applyFullIcon(); applyTheme();
+  renderNotices();
+}
+$$('.lang-item').forEach(a => a.onclick = () => {
+  state.lang = a.dataset.lang; saveConfig(); applyLang(); refreshAll();
+});
+
+/* ================= 全局快捷键 / 点击 ================= */
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); openSearch(); }
+  if (e.key==='Escape'){
+    closeSearch();
+    closeProfile();
+    if (!$('#settingWrap').classList.contains('hidden')) closeSetting();
+    $('#ctxMenu').classList.add('hidden');
+    if (state.contentFull) toggleContentFull();
+  }
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('#ctxMenu')) $('#ctxMenu').classList.add('hidden');
+});
+
+/* ================= 初始化 ================= */
+loadConfig();
+renderPresets();
+applyColor();
+renderToggles();
+applyTheme();
+applyUiSwitches();
+applyCollapsed();
+applyLang();
+renderNotices();
+refreshAll();
+setTimeout(()=> toast(t('welcome'), 'success'), 400);
+</script>
+</body>
+</html>
