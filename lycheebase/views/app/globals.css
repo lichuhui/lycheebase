@@ -238,6 +238,49 @@ html[data-theme="dark"] {
   opacity: 1;
   background: color-mix(in oklab, var(--color-base-content) 12%, transparent);
 }
+.tab-pin {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.tab-pin svg {
+  width: 11px;
+  height: 11px;
+}
+.tab-pin:hover {
+  opacity: 1;
+  color: var(--color-primary);
+}
+
+/* 导航进度条（body 顶部脚本动态创建） */
+#navBar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 300;
+  display: none;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--color-primary), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: navSlide 0.9s linear infinite;
+}
+@keyframes navSlide {
+  from {
+    background-position: -50% 0;
+  }
+  to {
+    background-position: 150% 0;
+  }
+}
+
+/* 提前折叠（body 顶部脚本设置，SSR 展开→折叠无闪动） */
+html.lb-pre-collapsed #sidebar {
+  width: var(--sidebar-w-c);
+}
 
 @keyframes spinOnce {
   from {

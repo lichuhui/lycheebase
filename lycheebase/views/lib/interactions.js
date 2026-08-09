@@ -10,6 +10,20 @@
 // transpiled copy inlined by app/layout.tsx — keep both in sync.
 
 (() => {
+  // ============ 提前应用主题/折叠/主题色（body 顶部同步执行，消除导航闪动） ============
+  try {
+    const lbC = JSON.parse(localStorage.getItem("lb_vben_config") || "{}");
+    let th = lbC.theme || "dark";
+    if (th === "system") {
+      th = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    document.documentElement.setAttribute("data-theme", th);
+    if (lbC.color) {
+      document.documentElement.style.setProperty("--color-primary", lbC.color);
+      document.documentElement.style.setProperty("--p", lbC.color);
+    }
+    if (lbC.collapsed) document.documentElement.classList.add("lb-pre-collapsed");
+  } catch (_) {}
   function $all(s, root) {
     return Array.prototype.slice.call((root || document).querySelectorAll(s));
   }
@@ -400,15 +414,35 @@
     const items = [...sub.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     showFlyout(li, items, li.querySelector(".mi-text").textContent.trim());
   });
-  document.addEventListener("mouseout", (e) => {
-    if (e.target.closest?.("#menuBox")) scheduleHideFlyout();
-  });
   document.addEventListener("mouseover", (e) => {
     if (e.target.closest?.("#menuFlyout")) clearTimeout(flyHideTimer);
   });
   document.addEventListener("mouseout", (e) => {
-    if (e.target.closest?.("#menuFlyout")) hideFlyout();
+    if (e.target.closest?.("#menuFlyout")) {
+      if (!e.relatedTarget?.closest?.("#menuFlyout, #menuBox")) hideFlyout();
+      return;
+    }
+    if (e.relatedTarget?.closest?.("#menuFlyout")) return;
+    if (e.target.closest?.("#menuBox")) scheduleHideFlyout();
   });
+
+  // ============ 导航进度条（整页导航的顶部滑动条，缓解白屏闪动） ============
+  let navBarEl = null;
+  function navBar(show) {
+    if (!navBarEl) {
+      navBarEl = document.createElement("div");
+      navBarEl.id = "navBar";
+      document.body.appendChild(navBarEl);
+    }
+    navBarEl.style.display = show ? "block" : "none";
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest?.('a[href^="/"], a[href^="http"]');
+    if (!a || a.target === "_blank" || a.hasAttribute("data-no-bar")) return;
+    if (a.pathname === location.pathname) return;
+    navBar(true);
+  });
+  window.addEventListener("load", () => navBar(false));
 
   // ================= 面包屑 =================
   function renderBreadcrumb() {
@@ -458,7 +492,7 @@
       chip.innerHTML = `
         <span class="tab-dot"></span>
         <a href="${tab.href}" class="whitespace-nowrap no-underline" style="color:inherit">${tab.label}</a>
-        ${tab.pinned ? "" : `<span class="tab-close" data-close="${tab.href}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>`}
+        ${tab.pinned ? `<span class="tab-pin" data-unpin="${tab.href}" title="取消固定">${ctxSvg("pin")}</span>` : `<span class="tab-close" data-close="${tab.href}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>`}
       `;
       chip.onclick = (e) => {
         const c = e.target.closest("[data-close]");
@@ -466,6 +500,13 @@
           e.preventDefault();
           e.stopPropagation();
           closeTab(c.dataset.close);
+          return;
+        }
+        const p = e.target.closest("[data-unpin]");
+        if (p) {
+          e.preventDefault();
+          e.stopPropagation();
+          togglePin(p.dataset.unpin);
           return;
         }
       };
