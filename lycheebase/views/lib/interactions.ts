@@ -320,6 +320,7 @@ export const INTERACTIONS_JS = `
     const wide = collapsed && innerWidth >= 1024;
     sb.classList.toggle("collapsed", wide);
     sb.style.width = wide ? "var(--sidebar-w-c)" : "var(--sidebar-w)";
+    document.documentElement.classList.toggle("lb-pre-collapsed", wide);
     const lt = $("#logoText");
     if (lt) lt.style.display = wide ? "none" : "";
     saveConfig();

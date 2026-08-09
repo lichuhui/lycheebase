@@ -2,7 +2,7 @@
 # LycheeBase dev server — frontend hot-rebuild (Mountaineer watch).
 #
 #   TSX/TS/JS 改动 → 自动重编译(~0.6s) → 浏览器手动刷新(F5) 看效果
-#   CSS 改动    → 改完执行: touch lycheebase/views/app/layout.tsx
+#   CSS 改动    → 改完执行: rm -f lycheebase/views/_static/app_globals.css && touch lycheebase/views/app/layout.tsx
 #   Python 改动 → 自动重启
 #
 # 验证 OK 后仍需 production build + 容器 build:

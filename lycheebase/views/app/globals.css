@@ -209,21 +209,6 @@ html[data-theme="dark"] {
   transition: background .15s ease;
 }
 
-/* 标签 chip 进入动画（新增/重绘时平滑出现） */
-.tab-chip {
-  animation: tabIn .18s ease;
-}
-@keyframes tabIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /* 标签栏横向滚动：隐藏滚动条，用两侧按钮滚动 */
 #tabsScroll {
   scrollbar-width: none;
