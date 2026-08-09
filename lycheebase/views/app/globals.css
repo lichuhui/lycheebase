@@ -340,6 +340,7 @@ kbd.kbd-sm {
 /* ── header/tabsBar 工具栏按钮：背景与主题一致（btn-ghost 层覆盖失效兜底） ── */
 #header .btn,
 #tabsBar .btn {
+  color: var(--color-base-content);
   background-color: transparent;
   background-image: none;
   border-color: transparent;
