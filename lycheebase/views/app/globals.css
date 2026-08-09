@@ -6,8 +6,16 @@
  * existing page content renders correctly until pages are rewritten with
  * daisyUI classes directly.
  * --------------------------------------------------------------------------- */
-.btn {
-  @apply btn btn-neutral;
+.btn:not(.btn-primary):not(.btn-secondary):not(.btn-accent):not(.btn-neutral):not(.btn-info):not(.btn-success):not(.btn-warning):not(.btn-error) {
+  color: var(--color-base-content);
+  background-color: transparent;
+  background-image: none;
+  border-color: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+  box-shadow: none;
+}
+.btn:not(.btn-primary):not(.btn-secondary):not(.btn-accent):not(.btn-neutral):not(.btn-info):not(.btn-success):not(.btn-warning):not(.btn-error):hover {
+  background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
 }
 .card {
   @apply card bg-base-100 border border-base-300 p-5;
@@ -351,4 +359,17 @@ kbd.kbd-sm {
   background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
   border-color: transparent;
   box-shadow: none;
+}
+
+/* ── 页面内容区旧式裸按钮：主题化（浏览器默认白底在 dark 下突兀） ── */
+main button:not(.btn) {
+  color: var(--color-base-content);
+  background-color: transparent;
+  background-image: none;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 25%, transparent);
+  border-radius: 6px;
+  cursor: pointer;
+}
+main button:not(.btn):hover {
+  background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
 }
