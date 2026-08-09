@@ -518,6 +518,18 @@
     });
     // 关闭其它 / 全部（右键 + tabActionMenu 共用）
     renderTabActions();
+    updateScrollBtns();
+  }
+  // tabs 滚动按钮可用状态（无溢出/到边界时禁用）
+  function updateScrollBtns() {
+    const box = $("#tabsScroll");
+    const L = $("#tabScrollL");
+    const R = $("#tabScrollR");
+    if (!box || !L || !R) return;
+    const canL = box.scrollLeft > 0;
+    const canR = box.scrollLeft + box.clientWidth < box.scrollWidth - 1;
+    L.disabled = !canL;
+    R.disabled = !canR;
   }
   // tabs 横向滚动按钮（点击两侧箭头平滑滚动）
   document.addEventListener("click", (e) => {
@@ -944,6 +956,11 @@
     if (getTabs().length === 0) pushTab(location.pathname);
     else renderTabs();
     syncSubmenus();
+    const tsBox = $("#tabsScroll");
+    if (tsBox) {
+      tsBox.addEventListener("scroll", updateScrollBtns);
+      window.addEventListener("resize", updateScrollBtns);
+    }
     // 用户数据
     postJson("/api/v1/accounts/list").then((d) => {
       if (!d || !d.accounts || !d.accounts.length) return;
@@ -952,7 +969,6 @@
         "[data-user-name], [data-user-name2], [data-profile-name], [data-lock-name]",
       );
       els.forEach((el) => (el.textContent = current.name));
-      $("#logoText").textContent = current.name;
     });
     postJson("/api/v1/auth/me").then((d) => {
       if (!d || !d.email) return;

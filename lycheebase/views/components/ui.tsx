@@ -337,15 +337,11 @@ export function Sidebar({ active }: { active: string }) {
           className="w-full flex items-center gap-2.5 p-2 rounded-xl border border-base-300 bg-base-200/40 hover:bg-base-200/70 transition"
         >
           <span className="w-9 h-9 rounded-lg flex-none flex items-center justify-center bg-primary text-primary-content font-semibold">
-            <span data-user-avatar>L</span>
+            <span data-user-avatar />
           </span>
           <span className="mi-text flex-1 text-left leading-[1.2] overflow-hidden">
-            <span className="block text-sm font-medium truncate" data-user-name>
-              {t("appName")}
-            </span>
-            <span className="block text-xs opacity-50 truncate" data-user-email>
-              {t("signOut")}
-            </span>
+            <span className="block text-sm font-medium truncate" data-user-name />
+            <span className="block text-xs opacity-50 truncate" data-user-email />
           </span>
           <ChevronRight size={14} className="mi-text flex-none opacity-50" />
         </button>
@@ -541,15 +537,11 @@ export function ConsoleShell({
             data-profile-open="header"
           >
             <span className="w-8 h-8 rounded-lg ring-1 ring-base-300 flex-none flex items-center justify-center bg-primary text-primary-content text-sm font-semibold">
-              <span data-user-avatar2>L</span>
+              <span data-user-avatar2 />
             </span>
             <span className="hidden md:flex flex-col items-start leading-[1.15]">
-              <span className="text-sm font-medium" data-user-name2>
-                {t("appName")}
-              </span>
-              <span className="text-[11px] opacity-50" data-user-email2>
-                {t("signOut")}
-              </span>
+              <span className="text-sm font-medium w-24 truncate text-left" data-user-name2 />
+              <span className="text-[11px] opacity-50 w-24 truncate text-left" data-user-email2 />
             </span>
           </button>
         </header>
@@ -771,15 +763,11 @@ export function ConsoleShell({
           <div className="flex flex-col items-center pt-10 pb-5 px-5">
             <div className="relative">
               <span className="w-20 h-20 rounded-full ring-1 ring-base-300 flex items-center justify-center bg-primary text-primary-content text-2xl font-semibold">
-                <span data-user-avatar3>L</span>
+                <span data-user-avatar3 />
               </span>
             </div>
-            <div className="mt-3 text-lg font-semibold" data-profile-name>
-              {t("appName")}
-            </div>
-            <div className="text-sm opacity-50" data-profile-email>
-              {t("signOut")}
-            </div>
+            <div className="mt-3 text-lg font-semibold" data-profile-name />
+            <div className="text-sm opacity-50" data-profile-email />
             <div className="flex items-center gap-2 mt-4" />
           </div>
           <div className="border-t border-dashed border-base-300 mx-3" />
@@ -822,11 +810,9 @@ export function ConsoleShell({
         </div>
         <div className="flex flex-col items-center gap-3 bg-base-100/70 border border-base-300 rounded-2xl p-6 shadow-lg">
           <span className="w-16 h-16 rounded-full ring ring-primary/50 ring-offset-2 ring-offset-base-100 flex items-center justify-center bg-primary text-primary-content text-xl font-semibold">
-            <span data-lock-avatar>L</span>
+            <span data-lock-avatar />
           </span>
-          <div className="font-medium" data-lock-name>
-            {t("appName")}
-          </div>
+          <div className="font-medium" data-lock-name />
           <input
             id="unlockInput"
             type="password"
