@@ -333,6 +333,7 @@ export function Sidebar({ active }: { active: string }) {
         <button
           id="sidebarUserBtn"
           type="button"
+          data-profile-open="sidebar"
           className="w-full flex items-center gap-2.5 p-2 rounded-xl border border-base-300 bg-base-200/40 hover:bg-base-200/70 transition"
         >
           <span className="w-9 h-9 rounded-lg flex-none flex items-center justify-center bg-primary text-primary-content font-semibold">

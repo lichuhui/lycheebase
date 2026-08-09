@@ -368,6 +368,7 @@ export const INTERACTIONS_JS = `
   let flyHideTimer = null;
   function showFlyout(anchorEl, items, title) {
     if (!state.collapsed || innerWidth < 1024) return;
+    clearTimeout(flyHideTimer);
     const f = $("#menuFlyout");
     f.innerHTML =
       (title ? \`<div class="flyout-title">\${title}</div>\` : "") +
@@ -568,8 +569,8 @@ export const INTERACTIONS_JS = `
   }
   document.addEventListener("click", (e) => {
     if (!e.target.closest("#ctxMenu")) $("#ctxMenu").classList.add("hidden");
-    // 点击 sidebar 菜单项 → 先记录标签页，再由浏览器默认导航
-    const link = e.target.closest?.("#menuBox a[href^='/']");
+    // 点击 sidebar / flyout 菜单项 → 先记录标签页，再由浏览器默认导航
+    const link = e.target.closest?.("#menuBox a[href^='/'], #menuFlyout a[href^='/']");
     if (link) pushTab(link.getAttribute("href"));
   });
   document.addEventListener("keydown", (e) => {
