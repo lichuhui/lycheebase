@@ -556,11 +556,11 @@ export function ConsoleShell({
         {/* ── tabs bar ── */}
         <div
           id="tabsBar"
-          className="h-[42px] flex-none bg-base-100 border-b border-base-300 flex items-center gap-1 px-2"
+          className="h-12 flex-none bg-base-100 border-b border-base-300 flex items-center gap-1 px-2"
         >
           <div
             id="tabsScroll"
-            className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto h-full py-1.5"
+            className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto h-full"
             data-tabs
           />
           <div className="flex-none flex items-center gap-0.5 pl-1 border-l border-base-300">
