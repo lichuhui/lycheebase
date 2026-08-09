@@ -1166,7 +1166,12 @@ const TRANSLATE = {
     "No entries (audit requires the admin role).": "\u6682\u65e0\u8bb0\u5f55\uff08\u5ba1\u8ba1\u9700\u8981\u7ba1\u7406\u5458\u89d2\u8272\uff09\u3002",
     "Checksum": "\u6821\u9a8c\u548c",
     "+ Add field": "+ \u6dfb\u52a0\u5b57\u6bb5",
-    "Table": "\u8868",
+      "authentication required": "\u9700\u8981\u8eab\u4efd\u9a8c\u8bc1",
+  "Unauthorized": "\u672a\u6388\u6743",
+  "Forbidden": "\u7981\u6b62\u8bbf\u95ee",
+  "Not found": "\u672a\u627e\u5230",
+  "Bad request": "\u8bf7\u6c42\u65e0\u6548",
+"Table": "\u8868",
     "Active": "\u6d3b\u8dc3",
   "Online": "\u5728\u7ebf",
   "System Overview": "\u7cfb\u7edf\u6982\u89c8",
@@ -1267,6 +1272,11 @@ const TRANSLATE = {
   "workflow name": "\u5de5\u4f5c\u6d41\u540d\u79f0",
   "cron": "Cron",
   "expression": "\u8868\u8fbe\u5f0f",
+  "authentication required": "\u9700\u8981\u8eab\u4efd\u9a8c\u8bc1",
+  "Unauthorized": "\u672a\u6388\u6743",
+  "Forbidden": "\u7981\u6b62\u8bbf\u95ee",
+  "Not found": "\u672a\u627e\u5230",
+  "Bad request": "\u8bf7\u6c42\u65e0\u6548",
 };
 
   // ================= 内容区 i18n（zh 模式 DOM 级翻译） =================
@@ -1287,6 +1297,9 @@ const TRANSLATE = {
     if (TRANSLATE[v] && n.nodeValue !== TRANSLATE[v]) {
       nodes.push([n, TRANSLATE[v]]);
     } else {
+      // "+ New collection" → strip leading "+ "
+      const plus = v.match(/^\\+\\s*(.+)$/);
+      if (plus && TRANSLATE[plus[1]]) nodes.push([n, TRANSLATE[plus[1]]]);
       const pm = v.match(/^(.*?)\\s*\\((\\d+)\\)$/);
       if (pm && TRANSLATE[pm[1]]) nodes.push([n, TRANSLATE[pm[1]] + " (" + pm[2] + ")"]);
       // "2 collection(s)" → "2 个集合"
