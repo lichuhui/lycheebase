@@ -450,18 +450,16 @@ export const INTERACTIONS_JS = `
 
   // ================= 面包屑 =================
   function renderBreadcrumb() {
-    const path = pathOf(location.pathname).map(t);
-    $("#breadcrumb").innerHTML = path
-      .map((p, i, arr) => {
-        const home = \`<a href="/dashboard" class="opacity-50 hover:opacity-100 transition-colors">\${t("/dashboard")}</a>\`;
-        const sep = \`<span class="opacity-30">/</span>\`;
-        if (i === 0) return home + (arr.length > 1 ? sep : "");
-        const isLast = i === arr.length - 1;
-        return isLast
-          ? \`<span class="font-medium">\${p}</span>\`
-          : \`<span class="opacity-50">\${p}</span>\${sep}\`;
-      })
-      .join("");
+    const ids = pathOf(location.pathname).filter((id) => id.startsWith("/") && id !== "/dashboard");
+    const home = \`<a href="/dashboard" class="opacity-50 hover:opacity-100 transition-colors">\${t("/dashboard")}</a>\`;
+    const sep = \`<span class="opacity-30">/</span>\`;
+    const parts = ids.map((id, i) => {
+      const label = t(id);
+      return i === ids.length - 1
+        ? \`<span class="font-medium">\${label}</span>\`
+        : \`<a href="\${id}" class="opacity-50 hover:opacity-100 transition-colors">\${label}</a>\${sep}\`;
+    });
+    $("#breadcrumb").innerHTML = home + (parts.length ? sep : "") + parts.join("");
   }
 
   // ================= 多标签页 =================
