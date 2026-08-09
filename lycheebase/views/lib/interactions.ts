@@ -159,7 +159,7 @@ export const INTERACTIONS_JS = `
     weak: false,
     lang: "zh",
   };
-  const state = { ...DEFAULTS, expanded: {}, locked: false, contentFull: false, mobileOpen: false };
+  const state = { ...DEFAULTS, lang: (localStorage.getItem("lb_locale") || "zh"), expanded: {}, locked: false, contentFull: false, mobileOpen: false };
   const CFG_KEY = "lb_vben_config";
   function saveConfig() {
     const c = {};
