@@ -29,6 +29,9 @@ importers:
       react-dom:
         specifier: ^19.2.8
         version: 19.2.8(react@19.2.8)
+      scheduler:
+        specifier: ^0.27.0
+        version: 0.27.0
       tailwind-merge:
         specifier: ^3.6.0
         version: 3.6.0
