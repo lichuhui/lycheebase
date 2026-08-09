@@ -1011,6 +1011,9 @@ export const INTERACTIONS_JS = `
     if (fillTimer) return;
     fillTimer = setTimeout(() => {
       fillTimer = null;
+      // 折叠状态与子菜单 maxHeight 同样被 hydration 覆盖——一并恢复
+      if (state.collapsed) applyCollapsed(true);
+      syncSubmenus();
       renderBreadcrumb();
       renderTabs();
       renderNotices();
