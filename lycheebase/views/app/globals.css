@@ -6,21 +6,6 @@
  * existing page content renders correctly until pages are rewritten with
  * daisyUI classes directly.
  * --------------------------------------------------------------------------- */
-.btn:not(.btn-primary):not(.btn-secondary):not(.btn-accent):not(.btn-neutral):not(.btn-info):not(
-    .btn-success
-  ):not(.btn-warning):not(.btn-error) {
-  color: var(--color-base-content);
-  background-color: transparent;
-  background-image: none;
-  border-color: color-mix(in oklab, var(--color-base-content) 20%, transparent);
-  box-shadow: none;
-}
-.btn:not(.btn-primary):not(.btn-secondary):not(.btn-accent):not(.btn-neutral):not(.btn-info):not(
-    .btn-success
-  ):not(.btn-warning):not(.btn-error):hover {
-  background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
-  border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
-}
 .card {
   @apply card bg-base-100 border border-base-300 p-5;
 }
@@ -28,9 +13,50 @@
   @apply mb-3 flex flex-wrap items-center gap-2;
 }
 .form-row input,
-.form-row select,
 .form-row textarea {
   @apply input input-sm;
+}
+.form-row select {
+  @apply select select-sm;
+}
+
+/* ---- 页面级 daisyUI 兜底：裸元素 → daisyUI 组件（#content 内页面区域）---- */
+#content h1 {
+  @apply mb-4 text-xl font-semibold;
+}
+#content h2 {
+  @apply mb-3 text-lg font-semibold;
+}
+#content h3 {
+  @apply mb-2 text-base font-semibold;
+}
+#content button.secondary {
+  @apply btn btn-sm btn-outline;
+  /* daisyUI5 btn 背景走 --btn-bg 变量层，@apply 展开不携带 → 显式补 */
+  background-color: var(--btn-bg);
+}
+#content button.danger {
+  @apply btn btn-sm btn-error;
+  background-color: var(--btn-bg);
+}
+#content button:not([class]) {
+  @apply btn btn-sm;
+  background-color: var(--btn-bg);
+}
+#content select {
+  @apply select select-sm;
+  background-color: var(--color-base-100);
+}
+#content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  @apply input input-sm;
+  background-color: var(--color-base-100);
+}
+#content textarea {
+  @apply textarea textarea-sm;
+  background-color: var(--color-base-100);
+}
+#content input[type="checkbox"] {
+  @apply checkbox checkbox-sm;
 }
 .muted {
   @apply text-sm opacity-60;
