@@ -933,8 +933,9 @@ class RecordService:
                 raise QueryError(f"unsupported aggregate {op!r}")
             if field != "*" and field not in field_types:
                 raise QueryError(f"unknown aggregate field {field!r}")
+            col_expr = "*" if field == "*" else f'"{field}"'
             selections.append(
-                f'{op.upper()}({"*" if field == "*" else f"\"{field}\""}) AS "{alias}"'
+                f"{op.upper()}({col_expr}) AS \"{alias}\""
             )
         computed = await self.computed_fields(collection.id)
         if computed:

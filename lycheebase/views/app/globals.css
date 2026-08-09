@@ -467,3 +467,4 @@ main button:not(.btn) {
 main button:not(.btn):hover {
   background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
 }
+/* css-hot-test */
