@@ -1803,7 +1803,17 @@ async def api_list_webhooks(
         "WHERE account_id = $1 ORDER BY created_at",
         account_id,
     )
-    return {"webhooks": [dict(row) for row in rows]}
+    import json as _json
+    hooks = []
+    for row in rows:
+        item = dict(row)
+        if isinstance(item.get("events"), str):
+            try:
+                item["events"] = _json.loads(item["events"])
+            except ValueError:
+                item["events"] = []
+        hooks.append(item)
+    return {"webhooks": hooks}
 
 
 @router.post("/webhooks/delete")
