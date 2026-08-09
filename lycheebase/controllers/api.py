@@ -731,7 +731,8 @@ async def api_create_macro(
     try:
         await db.conn.execute(
             "INSERT INTO sql_macro (id, account_id, name, body, description, "
-            "created_by) VALUES ($1, $2, $3, $4, $5, $6)",
+            "is_active, created_by, created_at, updated_at) "
+            "VALUES ($1, $2, $3, $4, $5, TRUE, $6, now(), now())",
             str(ULID()),
             account_id,
             name,
@@ -1498,9 +1499,10 @@ async def api_create_group(
     account_id = await _require_admin(db, user)
     from ulid import ULID
 
-    from lycheebase.services.schema_engine import validate_identifier
-
-    name = validate_identifier(request.name, "group name")
+    import re as _re
+    if not _re.fullmatch(r"[a-z][a-z0-9_-]{0,62}", request.name):
+        raise HTTPException(status_code=422, detail="invalid group name")
+    name = request.name
     group_id = str(ULID())
     await db.conn.execute(
         "INSERT INTO user_group (id, account_id, name, description, "
@@ -1709,11 +1711,12 @@ async def api_create_endpoint(
     from ulid import ULID
 
     from lycheebase.services.automation import WORKFLOW_NAMES
-    from lycheebase.services.schema_engine import validate_identifier
-
+    import re as _re
     if request.workflow not in WORKFLOW_NAMES:
         raise HTTPException(status_code=422, detail=f"unknown workflow {request.workflow!r}")
-    slug = validate_identifier(request.slug, "endpoint slug")
+    if not _re.fullmatch(r"[a-z][a-z0-9_-]{0,62}", request.slug):
+        raise HTTPException(status_code=422, detail="invalid endpoint slug")
+    slug = request.slug
     try:
         await db.conn.execute(
             "INSERT INTO custom_endpoint (id, account_id, slug, workflow, "

@@ -10,6 +10,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export UV_DEFAULT_INDEX=https://pypi.org/simple UV_PIP_DEFAULT_INDEX_URL=https://pypi.org/simple
+# 连容器 postgres（宿主映射 5433），与生产同一数据源
+export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5433 POSTGRES_USER=lycheebase POSTGRES_PASSWORD=lycheebase POSTGRES_DB=lycheebase
 exec uv run python -c "
 from mountaineer.cli import handle_runserver
 handle_runserver(

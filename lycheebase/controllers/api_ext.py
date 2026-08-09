@@ -1969,8 +1969,9 @@ async def api_ext_list_schedules_detailed(
     """Raw schedule rows from the Waymark table (no bridge round-trip)."""
     await _require_admin(db, user)
     rows = await db.conn.fetch(
-        "SELECT id, workflow_name, schedule_name, cron_expression, is_enabled, "
-        "created_at FROM workflow_schedules ORDER BY workflow_name, schedule_name"
+        "SELECT id, workflow_name, schedule_name, cron_expression, "
+        "(status = 'active') AS is_enabled, created_at FROM workflow_schedules "
+        "ORDER BY workflow_name, schedule_name"
     )
     return {"schedules": [dict(r) for r in rows]}
 
@@ -1998,7 +1999,7 @@ async def api_ext_workflow_schedule_info(
 ) -> dict[str, Any]:
     await _require_admin(db, user)
     rows = await db.conn.fetch(
-        "SELECT schedule_name, cron_expression, is_enabled "
+        "SELECT schedule_name, cron_expression, (status = 'active') AS is_enabled "
         "FROM workflow_schedules WHERE workflow_name = $1",
         name,
     )

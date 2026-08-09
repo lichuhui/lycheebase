@@ -58,6 +58,24 @@
 #content input[type="checkbox"] {
   @apply checkbox checkbox-sm;
 }
+
+/* ---- auth 页面（登录/注册/忘记密码，不在 #content 内）---- */
+button:not([class]) {
+  @apply btn btn-sm;
+  background-color: var(--btn-bg);
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([class]) {
+  @apply input input-sm;
+  background-color: var(--color-base-100);
+}
+select:not([class]) {
+  @apply select select-sm;
+  background-color: var(--color-base-100);
+}
+textarea:not([class]) {
+  @apply textarea textarea-sm;
+  background-color: var(--color-base-100);
+}
 .muted {
   @apply text-sm opacity-60;
 }
