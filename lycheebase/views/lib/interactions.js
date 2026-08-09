@@ -999,6 +999,22 @@
   } else {
     initShell();
   }
+  // React hydration (deferred module, concurrent) 用空 vdom 覆盖 JS 填充的
+  // breadcrumb/tabs（mismatch → 清空），且 hydration 在 load 之后异步完成。
+  // MutationObserver 在 React 替换 DOM 后重新填充（防抖 120ms，天然防循环——
+  // 填充改 innerHTML 不触发 childList）；load 兜底。
+  let fillTimer = null;
+  const refill = () => {
+    if (fillTimer) return;
+    fillTimer = setTimeout(() => {
+      fillTimer = null;
+      renderBreadcrumb();
+      renderTabs();
+      renderNotices();
+    }, 120);
+  };
+  new MutationObserver(refill).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("load", refill);
   function postJson(path) {
     return fetch(path, {
       method: "POST",

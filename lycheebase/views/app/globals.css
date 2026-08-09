@@ -21,6 +21,11 @@
 }
 
 /* ---- 页面级 daisyUI 兜底：裸元素 → daisyUI 组件（#content 内页面区域）---- */
+/* 页面标题由 header 面包屑提供——隐藏内容区顶部 h1 + app_name 品牌行 */
+#content > h1:first-child,
+#content > h1:first-child + p.muted {
+  display: none;
+}
 #content h1 {
   @apply mb-4 text-xl font-semibold;
 }
