@@ -26,5 +26,8 @@ async def test_console_pages_render():
     ) as client:
         for path in ("/", "/dashboard", "/collections", "/records", "/audit", "/groups", "/users", "/roles", "/macros", "/migrations", "/accounts", "/api_keys", "/analytics", "/workflows", "/email_templates", "/configuration", "/workers", "/automation"):
             response = await client.get(path)
-            assert response.status_code == 200, path
-            assert "text/html" in response.headers.get("content-type", "")
+            # "/" is a 307 to /dashboard since the M0 landing was removed
+            expected = 307 if path == "/" else 200
+            assert response.status_code == expected, path
+            if response.status_code == 200:
+                assert "text/html" in response.headers.get("content-type", "")

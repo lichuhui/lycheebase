@@ -56,7 +56,7 @@ from lycheebase.controllers.console import (
 )  # type: ignore[import]
 
 
-from lycheebase.controllers.auth import SignupController as TenantSignupController  # type: ignore[import]
+from lycheebase.controllers.auth import LogoutController, SignupController as TenantSignupController  # type: ignore[import]
 from lycheebase.controllers.health import register_health_routes  # type: ignore[import]
 from lycheebase.controllers.home import HomeController  # type: ignore[import]
 from lycheebase.services.middleware import (  # type: ignore[import]
@@ -178,10 +178,17 @@ def create_app() -> AppController:
     from mountaineer_auth.controllers.login_controller import (
         LoginController as PluginLoginController,
     )
+    from mountaineer_auth.controllers.logout_controller import (
+        LogoutController as PluginLogoutController,
+    )
 
     auth_controllers = [
         TenantSignupController if c is PluginSignupController else c
         for c in AUTH_PLUGIN_CONTROLLERS
+    ]
+    auth_controllers = [
+        LogoutController if c is PluginLogoutController else c
+        for c in auth_controllers
     ]
     # The plugin's login is replaced by the SSO login page, registered as a
     # normal controller below (plugin controllers require precompiled views).

@@ -1,25 +1,25 @@
-"""Home page controller.
-
-Simple landing page for the LycheeBase admin console. Replaces the SnackBase
-admin dashboard during the M0/M1 scaffold.
+"""Root controller. The M0 scaffold landing page is gone — "/" now redirects
+to the console dashboard (auth-protected, so guests bounce to the login page).
 """
 
-from mountaineer import ControllerBase, RenderBase
+from fastapi import status
+from starlette.responses import RedirectResponse
 
-from lycheebase.config import AppConfig, get_config
-
-
-class HomeRender(RenderBase):
-    app_name: str
-    version: str
+from mountaineer import ControllerBase, Metadata, RenderBase
 
 
 class HomeController(ControllerBase):
-    """Root landing controller."""
+    """Root controller: 307 to the dashboard."""
 
     url = "/"
     view_path = "/app/home/page.tsx"
 
-    def render(self) -> HomeRender:
-        config = get_config()
-        return HomeRender(app_name=config.APP_NAME, version=config.APP_VERSION)
+    def render(self) -> RenderBase:
+        return RenderBase(
+            metadata=Metadata(
+                title="LycheeBase",
+                explicit_response=RedirectResponse(
+                    "/dashboard", status_code=status.HTTP_307_TEMPORARY_REDIRECT
+                ),
+            )
+        )
