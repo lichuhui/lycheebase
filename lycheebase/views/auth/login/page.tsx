@@ -1,6 +1,8 @@
 // @ts-nocheck
 // Login page with OAuth/SAML single sign-on buttons (PRD M1/M9).
+// Component-level i18n: wrapped in I18nProvider, language switcher top-right.
 import { useState } from "react";
+import { I18nProvider, useI18n } from "../../lib/i18n";
 import { LoginInvalid, RequestValidationError } from "./_server/actions";
 import { useServer } from "./_server/useServer";
 
@@ -14,6 +16,7 @@ const loginStyles: Record<string, React.CSSProperties> = {
     justifyContent: "center",
     background: "#0f1115",
     fontFamily: "ui-sans-serif, system-ui, sans-serif",
+    position: "relative",
   },
   card: {
     width: 380,
@@ -22,6 +25,33 @@ const loginStyles: Record<string, React.CSSProperties> = {
     background: "#161a22",
     border: "1px solid #262c38",
     color: "#e6e8ee",
+    position: "relative",
+  },
+  lang: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    display: "flex",
+    gap: 4,
+  },
+  langBtn: {
+    padding: "3px 9px",
+    borderRadius: 6,
+    border: "1px solid #303848",
+    background: "transparent",
+    color: "#8b93a3",
+    fontSize: 12,
+    cursor: "pointer",
+  },
+  langBtnActive: {
+    padding: "3px 9px",
+    borderRadius: 6,
+    border: "1px solid #3b82f6",
+    background: "rgba(59,130,246,.15)",
+    color: "#e6e8ee",
+    fontSize: 12,
+    cursor: "pointer",
+    fontWeight: 600,
   },
   title: { margin: "0 0 4px", fontSize: 22, fontWeight: 600 },
   subtitle: { margin: "0 0 20px", fontSize: 13, color: "#8b93a3" },
@@ -74,13 +104,13 @@ const loginStyles: Record<string, React.CSSProperties> = {
   },
 };
 
-export default function LoginPage() {
+function LoginForm() {
   const serverState = useServer();
+  const { t, locale, setLocale } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
-
   const providers: Provider[] = serverState.providers ?? [];
 
   const submit = async (e: React.FormEvent) => {
@@ -92,83 +122,102 @@ export default function LoginPage() {
       window.location.href = serverState.post_login_redirect || "/dashboard";
     } catch (err) {
       if (err instanceof LoginInvalid) {
-        setLoginError(err.body.invalid_reason);
+        setLoginError(t(err.body.invalid_reason));
       } else if (err instanceof RequestValidationError) {
         setLoginError(err.body.errors[0].message);
       } else {
-        setLoginError("Unknown server error occurred. Please try again.");
+        setLoginError(t("Unknown server error occurred. Please try again."));
       }
     } finally {
       setLoading(false);
     }
   };
 
+  const langBtn = (code: "zh" | "en", label: string) => (
+    <button
+      type="button"
+      style={locale === code ? loginStyles.langBtnActive : loginStyles.langBtn}
+      onClick={() => setLocale(code)}
+    >
+      {label}
+    </button>
+  );
+
   return (
     <div style={loginStyles.wrap}>
       <div style={loginStyles.card}>
-        <h1 style={loginStyles.title}>Sign in to LycheeBase</h1>
+        <div style={loginStyles.lang}>
+          {langBtn("zh", "中文")}
+          {langBtn("en", "EN")}
+        </div>
+        <h1 style={loginStyles.title}>{t("Sign in to LycheeBase")}</h1>
         <p style={loginStyles.subtitle}>
           {serverState.include_signup_link ? (
             <>
-              Don&apos;t have an account?{" "}
+              {t("Don't have an account?")}{" "}
               <a style={{ color: "#8b93a3" }} href={serverState.linkGenerator.signupController({})}>
-                Create one
+                {t("Create one")}
               </a>
             </>
           ) : null}
         </p>
-
         <form onSubmit={submit}>
           <label style={loginStyles.label} htmlFor="email">
-            Email
+            {t("Email")}
           </label>
           <input
             id="email"
             type="email"
             autoComplete="email"
-            placeholder="you@example.com"
+            placeholder={t("you@example.com")}
             style={loginStyles.input}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
           <label style={loginStyles.label} htmlFor="password">
-            Password
+            {t("Password")}
           </label>
           <input
             id="password"
             type="password"
             autoComplete="current-password"
-            placeholder="Enter your password"
+            placeholder={t("Enter your password")}
             style={loginStyles.input}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
           <button style={loginStyles.button} type="submit" disabled={loading}>
-            {loading ? "Signing in…" : "Sign in"}
+            {loading ? t("Signing in…") : t("Sign in")}
           </button>
           {loginError ? <p style={loginStyles.error}>{loginError}</p> : null}
         </form>
-
         {providers.length > 0 ? (
           <>
             <div style={loginStyles.divider} />
-            <p style={{ ...loginStyles.subtitle, margin: "10px 0 0" }}>or continue with</p>
+            <p style={{ ...loginStyles.subtitle, margin: "10px 0 0" }}>{t("or continue with")}</p>
             {providers.map((p) => (
               <a
                 key={`${p.kind}-${p.name}`}
                 style={loginStyles.sso}
                 href={`/auth/${p.kind}/${p.name}/login`}
               >
-                {p.kind === "oauth" ? "Continue with" : "Sign in via"} {p.name}
+                {p.kind === "oauth" ? t("Continue with") : t("Sign in via")} {p.name}
               </a>
             ))}
           </>
         ) : null}
-
         <a style={loginStyles.link} href={serverState.linkGenerator.forgotPasswordController({})}>
-          Forgot your password?
+          {t("Forgot your password?")}
         </a>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <I18nProvider>
+      <LoginForm />
+    </I18nProvider>
   );
 }

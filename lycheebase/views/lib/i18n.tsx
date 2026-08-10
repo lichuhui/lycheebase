@@ -435,6 +435,21 @@ const DICT_ZH: Record<string, string> = {
   "{n} collection(s)": "{n} 个集合",
   "Records ({n})": "记录 ({n})",
   "Create record in {name}": "在 {name} 中创建记录",
+  "Password": "密码",
+  "Sign in": "登录",
+  "Sign in to LycheeBase": "登录 LycheeBase",
+  "Signing in…": "登录中…",
+  "Sign in via": "通过",
+  "Continue with": "使用",
+  "or continue with": "或使用以下方式继续",
+  "Forgot your password?": "忘记密码？",
+  "Don't have an account?": "还没有账户？",
+  "Create one": "创建账户",
+  "you@example.com": "you@example.com",
+  "Enter your password": "请输入密码",
+  "Invalid credentials": "凭据无效",
+  "User not found": "用户不存在",
+  "Unknown server error occurred. Please try again.": "发生未知服务器错误，请重试。",
 };
 
 type Locale = "en" | "zh";
