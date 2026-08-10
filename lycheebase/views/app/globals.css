@@ -197,6 +197,29 @@ html[data-theme="dark"] {
   overflow: hidden;
   transition: max-height .28s ease;
 }
+.submenu .menu-item {
+  padding-left: 32px;
+}
+.submenu .menu-item .mi-text {
+  position: relative;
+  padding-left: 14px;
+}
+.submenu .menu-item .mi-text::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.55;
+}
+.submenu .menu-item.active .mi-text::before {
+  opacity: 1;
+  background: var(--color-primary);
+}
 .group-title {
   padding: 10px 12px 6px;
   font-size: 12px;
