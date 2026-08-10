@@ -470,6 +470,14 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     return saved === "zh" ? "zh" : "en";
   });
   useEffect(() => {
+    const onLocale = (e: Event) => {
+      const l = (e as CustomEvent<string>).detail;
+      if (l === "zh" || l === "en") setLocaleState(l);
+    };
+    window.addEventListener("lb-locale", onLocale);
+    return () => window.removeEventListener("lb-locale", onLocale);
+  }, []);
+  useEffect(() => {
     if (typeof window === "undefined") return;
     window.localStorage.setItem("lb_locale", locale);
     document.documentElement.lang = locale;

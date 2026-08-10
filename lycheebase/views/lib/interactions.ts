@@ -721,7 +721,7 @@ export const INTERACTIONS_JS = `
       state.lang = lang;
       localStorage.setItem("lb_locale", lang);
       saveConfig();
-      window.location.reload();
+      window.dispatchEvent(new CustomEvent("lb-locale", { detail: lang }));
     }
   });
   document.addEventListener("change", (e) => {
