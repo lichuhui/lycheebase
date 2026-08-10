@@ -450,6 +450,7 @@ const DICT_ZH: Record<string, string> = {
   "Invalid credentials": "凭据无效",
   "User not found": "用户不存在",
   "Unknown server error occurred. Please try again.": "发生未知服务器错误，请重试。",
+  "system": "自适应",
 };
 
 type Locale = "en" | "zh";

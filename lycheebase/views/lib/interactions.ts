@@ -535,6 +535,8 @@ export const INTERACTIONS_JS = `
   let settingTimer = null;
   function openSetting() {
     clearTimeout(settingTimer);
+    renderPresets(); // React hydration wipes #colorPresets — refill on open
+    applyTheme(); // and .btn-primary active state
     $("#settingWrap").classList.remove("hidden");
     requestAnimationFrame(() => $("#settingPanel").classList.remove("translate-x-full"));
   }

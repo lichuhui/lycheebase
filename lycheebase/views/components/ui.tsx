@@ -842,6 +842,13 @@ export function ConsoleShell({
                 >
                   <Moon size={15} /> {t("dark")}
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline theme-mode-btn"
+                  data-theme-set="system"
+                >
+                  <Monitor size={15} /> {t("system")}
+                </button>
               </div>
             </section>
             <section>
