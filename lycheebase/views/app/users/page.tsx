@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type User = { id: string; email: string; role: string };
 
 const ROLES = ["admin", "user", "member"];
 
 export default function UsersPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState("");
@@ -36,7 +38,7 @@ export default function UsersPage() {
 
   return (
     <ConsoleShell active="/users">
-      <h1>Users</h1>
+      <h1>{t("Users")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
@@ -44,9 +46,9 @@ export default function UsersPage() {
         <table>
           <thead>
             <tr>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Actions</th>
+              <th>{t("Email")}</th>
+              <th>{t("Role")}</th>
+              <th>{t("Actions")}</th>
             </tr>
           </thead>
           <tbody>

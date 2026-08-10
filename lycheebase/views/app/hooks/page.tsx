@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Hook = {
   id: string;
@@ -14,6 +15,7 @@ type Hook = {
 };
 
 export default function HooksPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [hooks, setHooks] = useState<Hook[]>([]);
   const [error, setError] = useState("");
@@ -37,7 +39,7 @@ export default function HooksPage() {
 
   return (
     <ConsoleShell active="/hooks">
-      <h1>Hooks</h1>
+      <h1>{t("Hooks")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
@@ -45,9 +47,9 @@ export default function HooksPage() {
         <table>
           <thead>
             <tr>
-              <th>Event</th>
-              <th>Workflow</th>
-              <th>Status</th>
+              <th>{t("Event")}</th>
+              <th>{t("Workflow")}</th>
+              <th>{t("Status")}</th>
               <th />
             </tr>
           </thead>
@@ -62,9 +64,9 @@ export default function HooksPage() {
                 </td>
                 <td>
                   {h.is_active ? (
-                    <Badge kind="ok">active</Badge>
+                    <Badge kind="ok">{t("active")}</Badge>
                   ) : (
-                    <Badge kind="warn">paused</Badge>
+                    <Badge kind="warn">{t("paused")}</Badge>
                   )}
                 </td>
                 <td>

@@ -1,9 +1,17 @@
+// Component-level i18n: zh/en dictionaries + React context.
+// t() uses the English source text as the key — en mode returns the source
+// verbatim (zero dictionary cost), zh mode looks up DICT_ZH. Adding a third
+// locale = add one dict + SSR cookie value; no other changes.
+//
+// Locale sources, in priority order:
+//   1. SSR: SERVER_DATA injected by Mountaineer (locale came from the
+//      lb_locale cookie in the Python controller)
+//   2. Client: localStorage (mirrored to the cookie for the next SSR)
 // @ts-nocheck
-// Lightweight i18n: zh/en dictionaries + React context + localStorage.
 import { createContext, useContext, useEffect, useState } from "react";
 
 const DICT = {
-  en: {
+en: {
     appName: "LycheeBase",
     dashboard: "Dashboard",
     collections: "Collections",
@@ -101,10 +109,271 @@ const DICT = {
   },
 };
 
+const DICT_ZH: Record<string, string> = {
+  "Name": "名称",
+  "Status": "状态",
+  "active": "启用",
+  "Delete": "删除",
+  "Create": "创建",
+  "Workflow": "工作流",
+  "Collection": "集合",
+  "Actions": "操作",
+  "Loading…": "加载中…",
+  "inactive": "停用",
+  "paused": "已暂停",
+  "Event": "事件",
+  "Subject": "主题",
+  "Collections": "集合",
+  "Action": "操作",
+  "Description": "描述",
+  "Created": "创建时间",
+  "Fields": "字段",
+  "Email": "邮箱",
+  "Role": "角色",
+  "Record": "记录",
+  "URL": "URL",
+  "Events": "事件",
+  "all": "全部",
+  "Body": "内容",
+  "Slug": "标识",
+  "No collections yet.": "暂无集合。",
+  "Time": "时间",
+  "Visibility": "可见性",
+  "public": "公开",
+  "private": "私有",
+  "API Keys": "API 密钥",
+  "Only the SHA-256 hash is stored. Prefix: lb_sk_": "仅存储 SHA-256 哈希。前缀：lb_sk_",
+  "Issue": "签发",
+  "Scopes": "权限范围",
+  "revoked": "已吊销",
+  "Revoke": "吊销",
+  "No API keys yet.": "暂无 API 密钥。",
+  "Collection Builder": "集合构建器",
+  "+ Field": "+ 字段",
+  "Create collection": "创建集合",
+  "Workers & Queue": "工作节点与队列",
+  "Queue depth": "队列深度",
+  "Workers": "工作节点",
+  "Instances": "实例",
+  "Schedules": "计划",
+  "No workers connected (start \\`lycheebase workflow-worker\\`).": "无工作节点连接（运行 \\`lycheebase workflow-worker\\` 启动）。",
+  "Worker": "工作节点",
+  "Throughput/min": "吞吐量/分钟",
+  "Completed": "已完成",
+  "Dequeue ms": "出队耗时(ms)",
+  "Handling ms": "处理耗时(ms)",
+  "No workflow instances yet.": "暂无工作流实例。",
+  "Count": "数量",
+  "Scheduled Tasks": "定时任务",
+  "Schedule": "计划",
+  "Cron": "Cron",
+  "enabled": "已启用",
+  "No schedules yet.": "暂无计划任务。",
+  "Profile": "个人资料",
+  "User ID": "用户 ID",
+  "Account": "账户",
+  "Update password": "更新密码",
+  "Accounts": "账户",
+  "Code": "编码",
+  "Mode": "模式",
+  "Default": "默认",
+  "default": "默认",
+  "Make default": "设为默认",
+  "No memberships.": "暂无成员关系。",
+  "Roles & Permissions": "角色与权限",
+  "Permission": "权限",
+  "Granted": "已授予",
+  "No roles yet.": "暂无角色。",
+  "Notifications": "通知",
+  "live": "实时",
+  "connecting": "连接中",
+  "Webhooks": "Webhooks",
+  "No webhooks yet.": "暂无 Webhooks。",
+  "Email Templates": "邮件模板",
+  "Edit": "编辑",
+  "No templates yet.": "暂无模板。",
+  "Save": "保存",
+  "Cancel": "取消",
+  "Custom Endpoints": "自定义端点",
+  "off": "关闭",
+  "No endpoints yet.": "暂无端点。",
+  "App Name": "应用名称",
+  "Version": "版本",
+  "View All": "查看全部",
+  "Recent Activity": "最近活动",
+  "User": "用户",
+  "No activity yet.": "暂无活动。",
+  "Groups": "用户组",
+  "Add member": "添加成员",
+  "— select user —": "— 选择用户 —",
+  "Add": "添加",
+  "No groups yet.": "暂无用户组。",
+  "Automation": "自动化",
+  "Schedule name": "计划名称",
+  "Expression": "表达式",
+  "Migrations": "迁移",
+  "Revision": "修订号",
+  "File": "文件",
+  "applied": "已应用",
+  "pending": "待处理",
+  "No migrations found.": "未找到迁移。",
+  "Records Browser": "记录浏览器",
+  "This collection has no user-defined fields.": "该集合没有自定义字段。",
+  "No records.": "暂无记录。",
+  "Next page →": "下一页 →",
+  "Analytics": "分析",
+  "Aggregate": "聚合",
+  "Group by": "分组依据",
+  "— none —": "— 无 —",
+  "Run": "运行",
+  "No rows.": "无结果行。",
+  "API Reference": "API 参考",
+  "collections": "集合",
+  "users": "用户",
+  "api version": "API 版本",
+  "Method": "方法",
+  "Path": "路径",
+  "Purpose": "用途",
+  "Workflows": "工作流",
+  "Run once": "运行一次",
+  "No workflows registered.": "未注册工作流。",
+  "all statuses": "全部状态",
+  "Refresh": "刷新",
+  "Export JSON": "导出 JSON",
+  "Error": "错误",
+  "error": "错误",
+  "Detail": "详情",
+  "Requeue": "重新排队",
+  "No invocations yet.": "暂无调用记录。",
+  "Load more": "加载更多",
+  "Hooks": "钩子",
+  "No hooks yet.": "暂无钩子。",
+  "Welcome to the LycheeBase admin console (M0 scaffold).": "欢迎使用 LycheeBase 管理控制台。",
+  "SQL Macros": "SQL 宏",
+  "SQL fragment": "SQL 片段",
+  "No macros yet.": "暂无宏。",
+  "Users": "用户",
+  "No members.": "暂无成员。",
+  "Data Export": "数据导出",
+  "No collections.": "暂无集合。",
+  "Security": "安全",
+  "disabled": "已禁用",
+  "No macros defined.": "未定义宏。",
+  "Permissions": "权限",
+  "Roles granting": "授予角色",
+  "Configuration": "配置",
+  "Audit Logs": "审计日志",
+  "create": "创建",
+  "update": "更新",
+  "delete": "删除",
+  "No entries (audit requires the admin role).": "暂无记录（审计需要管理员角色）。",
+  "Checksum": "校验和",
+  "+ Add field": "+ 添加字段",
+  "authentication required": "需要身份验证",
+  "Unauthorized": "未授权",
+  "Forbidden": "禁止访问",
+  "Not found": "未找到",
+  "Bad request": "请求无效",
+  "Table": "表",
+  "Active": "活跃",
+  "Online": "在线",
+  "System Overview": "系统概览",
+  "Configured": "已配置",
+  "Audit Events": "审计事件",
+  "Recent Users": "最近用户",
+  "Available": "可用",
+  "Download": "下载",
+  "More": "更多",
+  "New Collection": "新建集合",
+  "Configure": "配置",
+  "Overview": "概览",
+  "API Docs": "API 文档",
+  "trend": "趋势",
+  "up": "上升",
+  "down": "下降",
+  "Recent": "最近",
+  "Storage": "存储",
+  "Quick Actions": "快捷操作",
+  "View Details": "查看详情",
+  "View": "查看",
+  "Details": "详情",
+  "Records": "记录",
+  "Members": "成员",
+  "Templates": "模板",
+  "Endpoints": "端点",
+  "Macros": "宏",
+  "Entries": "记录",
+  "New collection": "新建集合",
+  "New endpoint": "新建端点",
+  "Aggregation query": "聚合查询",
+  "Issue new key": "签发新密钥",
+  "Create group": "创建用户组",
+  "Create macro": "创建宏",
+  "Create template": "创建模板",
+  "Create role": "创建角色",
+  "Fragments are inlined into rule WHERE clauses; DML/\\`;\\` rejected.": "片段内联到规则 WHERE 子句；拒绝 DML/\\`;\\`。",
+  "Invocations": "调用记录",
+  "Cron schedules": "Cron 计划",
+  "Resume": "恢复",
+  "Pause": "暂停",
+  "Audit trail": "审计轨迹",
+  "No permissions registered in the registry.": "注册表中未注册权限。",
+  "SQL macros": "SQL 宏",
+  "Identity": "身份",
+  "Change password": "修改密码",
+  "Hooks — fire workflows on record events": "钩子 — 在记录事件时触发工作流",
+  "Record hooks": "记录钩子",
+  "realtime record events": "实时记录事件",
+  "Recent events": "最近事件",
+  "Waiting for record mutations…": "等待记录变更…",
+  "Instances by status": "按状态统计实例",
+  "Common endpoints": "通用端点",
+  "Application": "应用",
+  "App name": "应用名称",
+  "Tenancy": "租户模式",
+  "Package": "包",
+  "Database host": "数据库主机",
+  "Database port": "数据库端口",
+  "Database name": "数据库名称",
+  "account member": "账户成员",
+  "permission matrix": "权限矩阵",
+  "collection": "集合",
+  "key": "密钥",
+  "group": "用户组",
+  "member": "成员",
+  "macro": "宏",
+  "template": "模板",
+  "endpoint": "端点",
+  "role": "角色",
+  "workflow": "工作流",
+  "hook": "钩子",
+  "schedule": "计划",
+  "entry": "记录",
+  "permission": "权限",
+  "invocation": "调用",
+  "worker": "工作节点",
+  "instance": "实例",
+  "user": "用户",
+  "record": "记录",
+  "field": "字段",
+  "Create endpoint": "创建端点",
+  "Create schedule": "创建计划",
+  "Select": "选择",
+  "None": "无",
+  "active revision": "当前修订号",
+  "revision": "修订号",
+  "entries": "记录",
+  "schedule name": "计划名称",
+  "visibility": "可见性",
+  "workflow name": "工作流名称",
+  "cron": "Cron",
+  "expression": "表达式",
+};
+
 type Locale = "en" | "zh";
 const I18nContext = createContext<{
   locale: Locale;
-  t: (k: string) => string;
+  t: (k: string, vars?: Record<string, string | number>) => string;
   setLocale: (l: Locale) => void;
 }>({
   locale: "en",
@@ -112,9 +381,24 @@ const I18nContext = createContext<{
   setLocale: () => {},
 });
 
+function ssrLocale(): Locale {
+  // Mountaineer injects var SERVER_DATA = {...} before the SSR bundle runs.
+  // Every console controller carries a locale field → read the first one.
+  try {
+    const sd = (globalThis as any).SERVER_DATA;
+    if (sd) {
+      for (const key of Object.keys(sd)) {
+        const l = sd[key]?.locale;
+        if (l === "zh" || l === "en") return l;
+      }
+    }
+  } catch (_) {}
+  return "en";
+}
+
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() => {
-    if (typeof window === "undefined") return "en"; // SSR
+    if (typeof window === "undefined") return ssrLocale();
     const saved = window.localStorage.getItem("lb_locale");
     return saved === "zh" ? "zh" : "en";
   });
@@ -122,8 +406,14 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     if (typeof window === "undefined") return;
     window.localStorage.setItem("lb_locale", locale);
     document.documentElement.lang = locale;
+    // Mirror to cookie so the next SSR paints the right language
+    document.cookie = `lb_locale=${locale}; path=/; max-age=31536000`;
   }, [locale]);
-  const t = (k: string) => DICT[locale][k] ?? k;
+  const t = (k: string, vars?: Record<string, string | number>) => {
+    let s = DICT[locale][k] ?? (locale === "zh" ? (DICT_ZH[k] ?? k) : k);
+    if (vars) for (const [kk, vv] of Object.entries(vars)) s = s.replaceAll(`{${kk}}`, String(vv));
+    return s;
+  };
   return (
     <I18nContext.Provider value={{ locale, t, setLocale: setLocaleState }}>
       {children}

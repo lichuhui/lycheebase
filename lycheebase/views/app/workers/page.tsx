@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Worker = {
   worker_id: number;
@@ -24,6 +25,7 @@ type Observability = {
 };
 
 export default function WorkersPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [data, setData] = useState<Observability | null>(null);
   const [error, setError] = useState("");
@@ -42,42 +44,42 @@ export default function WorkersPage() {
 
   return (
     <ConsoleShell active="/workers">
-      <h1>Workers & Queue</h1>
+      <h1>{t("Workers & Queue")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
       <div className="stat-grid">
         <div className="stat">
           <div className="value">{data?.queue_depth ?? "…"}</div>
-          <div className="label">Queue depth</div>
+          <div className="label">{t("Queue depth")}</div>
         </div>
         <div className="stat">
           <div className="value">{data?.workers?.length ?? "…"}</div>
-          <div className="label">Workers</div>
+          <div className="label">{t("Workers")}</div>
         </div>
         <div className="stat">
           <div className="value">{data?.instances_total ?? "…"}</div>
-          <div className="label">Instances</div>
+          <div className="label">{t("Instances")}</div>
         </div>
         <div className="stat">
           <div className="value">{data?.schedules ?? "…"}</div>
-          <div className="label">Schedules</div>
+          <div className="label">{t("Schedules")}</div>
         </div>
       </div>
 
-      <Card title="Workers">
+      <Card title={t("Workers")}>
         {data && data.workers.length === 0 ? (
-          <p className="muted">No workers connected (start `lycheebase workflow-worker`).</p>
+          <p className="muted">{t("No workers connected (start `lycheebase workflow-worker`).")}</p>
         ) : null}
         {data && data.workers.length > 0 ? (
           <table>
             <thead>
               <tr>
-                <th>Worker</th>
-                <th>Throughput/min</th>
-                <th>Completed</th>
-                <th>Dequeue ms</th>
-                <th>Handling ms</th>
+                <th>{t("Worker")}</th>
+                <th>{t("Throughput/min")}</th>
+                <th>{t("Completed")}</th>
+                <th>{t("Dequeue ms")}</th>
+                <th>{t("Handling ms")}</th>
               </tr>
             </thead>
             <tbody>
@@ -95,16 +97,16 @@ export default function WorkersPage() {
         ) : null}
       </Card>
 
-      <Card title="Instances by status">
+      <Card title={t("Instances by status")}>
         {data && Object.keys(data.instances_by_status).length === 0 ? (
-          <p className="muted">No workflow instances yet.</p>
+          <p className="muted">{t("No workflow instances yet.")}</p>
         ) : null}
         {data && Object.keys(data.instances_by_status).length > 0 ? (
           <table>
             <thead>
               <tr>
-                <th>Status</th>
-                <th>Count</th>
+                <th>{t("Status")}</th>
+                <th>{t("Count")}</th>
               </tr>
             </thead>
             <tbody>

@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Template = { id: string; name: string; subject: string; body: string };
 
 export default function EmailTemplatesPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [error, setError] = useState("");
@@ -68,26 +70,26 @@ export default function EmailTemplatesPage() {
 
   return (
     <ConsoleShell active="/email_templates">
-      <h1>Email Templates</h1>
+      <h1>{t("Email Templates")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
-      <Card title="Create template">
+      <Card title={t("Create template")}>
         <div className="form-row">
-          <label htmlFor="et-name">Name</label>
+          <label htmlFor="et-name">{t("Name")}</label>
           <input
             id="et-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="welcome"
+            placeholder={t("welcome")}
           />
         </div>
         <div className="form-row">
-          <label htmlFor="et-subject">Subject</label>
+          <label htmlFor="et-subject">{t("Subject")}</label>
           <input id="et-subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
         </div>
         <div className="form-row">
-          <label htmlFor="et-body">Body</label>
+          <label htmlFor="et-body">{t("Body")}</label>
           <textarea
             id="et-body"
             value={body}
@@ -105,9 +107,9 @@ export default function EmailTemplatesPage() {
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Subject</th>
-              <th>Actions</th>
+              <th>{t("Name")}</th>
+              <th>{t("Subject")}</th>
+              <th>{t("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -149,7 +151,7 @@ export default function EmailTemplatesPage() {
       {editing ? (
         <Card title={`Edit ${editing.name}`}>
           <div className="form-row">
-            <label htmlFor="et-edit-subject">Subject</label>
+            <label htmlFor="et-edit-subject">{t("Subject")}</label>
             <input
               id="et-edit-subject"
               value={editSubject}
@@ -157,7 +159,7 @@ export default function EmailTemplatesPage() {
             />
           </div>
           <div className="form-row">
-            <label htmlFor="et-edit-body">Body</label>
+            <label htmlFor="et-edit-body">{t("Body")}</label>
             <textarea
               id="et-edit-body"
               value={editBody}

@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Permission = { id: string; name: string; description: string | null };
 type Role = { id: string; name: string; permissions: string[] };
 
 export default function PermissionsPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [perms, setPerms] = useState<Permission[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
@@ -30,7 +32,7 @@ export default function PermissionsPage() {
 
   return (
     <ConsoleShell active="/permissions">
-      <h1>Permissions</h1>
+      <h1>{t("Permissions")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
@@ -38,9 +40,9 @@ export default function PermissionsPage() {
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Description</th>
-              <th>Roles granting</th>
+              <th>{t("Name")}</th>
+              <th>{t("Description")}</th>
+              <th>{t("Roles granting")}</th>
             </tr>
           </thead>
           <tbody>

@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Macro = { name: string; description: string | null; is_active: boolean };
 type AuditStats = { by_action: Record<string, number> };
 
 export default function SecurityPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [macros, setMacros] = useState<Macro[]>([]);
   const [stats, setStats] = useState<AuditStats | null>(null);
@@ -25,7 +27,7 @@ export default function SecurityPage() {
 
   return (
     <ConsoleShell active="/security">
-      <h1>Security</h1>
+      <h1>{t("Security")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
@@ -44,9 +46,9 @@ export default function SecurityPage() {
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Description</th>
-              <th>Status</th>
+              <th>{t("Name")}</th>
+              <th>{t("Description")}</th>
+              <th>{t("Status")}</th>
             </tr>
           </thead>
           <tbody>
@@ -58,9 +60,9 @@ export default function SecurityPage() {
                 <td className="muted">{m.description ?? "—"}</td>
                 <td>
                   {m.is_active ? (
-                    <Badge kind="ok">active</Badge>
+                    <Badge kind="ok">{t("active")}</Badge>
                   ) : (
-                    <Badge kind="warn">disabled</Badge>
+                    <Badge kind="warn">{t("disabled")}</Badge>
                   )}
                 </td>
               </tr>

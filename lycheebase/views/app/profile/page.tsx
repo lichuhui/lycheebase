@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Me = { id: string; email: string; account_id: string | null };
 
 export default function ProfilePage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [me, setMe] = useState<Me | null>(null);
   const [oldPw, setOldPw] = useState("");
@@ -37,29 +39,29 @@ export default function ProfilePage() {
 
   return (
     <ConsoleShell active="/profile">
-      <h1>Profile</h1>
+      <h1>{t("Profile")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
       {message ? <p className="muted">{message}</p> : null}
 
-      <Card title="Identity">
+      <Card title={t("Identity")}>
         {me ? (
           <table>
             <tbody>
               <tr>
-                <td style={{ width: 160 }}>Email</td>
+                <td style={{ width: 160 }}>{t("Email")}</td>
                 <td>
                   <code>{me.email}</code>
                 </td>
               </tr>
               <tr>
-                <td>User ID</td>
+                <td>{t("User ID")}</td>
                 <td>
                   <code>{me.id}</code>
                 </td>
               </tr>
               <tr>
-                <td>Account</td>
+                <td>{t("Account")}</td>
                 <td>
                   <code>{me.account_id ?? "—"}</code>
                 </td>
@@ -67,15 +69,15 @@ export default function ProfilePage() {
             </tbody>
           </table>
         ) : (
-          <p className="muted">Loading…</p>
+          <p className="muted">{t("Loading\u2026")}</p>
         )}
       </Card>
 
-      <Card title="Change password">
+      <Card title={t("Change password")}>
         <div className="form-row">
           <input
             type="password"
-            placeholder="Current password"
+            placeholder={t("Current password")}
             value={oldPw}
             onChange={(e) => setOldPw(e.target.value)}
           />
@@ -83,7 +85,7 @@ export default function ProfilePage() {
         <div className="form-row">
           <input
             type="password"
-            placeholder="New password"
+            placeholder={t("New password")}
             value={newPw}
             onChange={(e) => setNewPw(e.target.value)}
           />

@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Collection = { id: string; name: string; fields: Array<{ name: string; type: string }> };
 
 const AGGREGATES = ["count", "sum", "avg", "min", "max"];
 
 export default function AnalyticsPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [collections, setCollections] = useState<Collection[]>([]);
   const [collectionId, setCollectionId] = useState("");
@@ -53,13 +55,13 @@ export default function AnalyticsPage() {
 
   return (
     <ConsoleShell active="/analytics">
-      <h1>Analytics</h1>
+      <h1>{t("Analytics")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
-      <Card title="Aggregation query">
+      <Card title={t("Aggregation query")}>
         <div className="form-row">
-          <label htmlFor="an-col">Collection</label>
+          <label htmlFor="an-col">{t("Collection")}</label>
           <select
             id="an-col"
             value={collectionId}
@@ -77,7 +79,7 @@ export default function AnalyticsPage() {
           </select>
         </div>
         <div className="form-row">
-          <label htmlFor="an-op">Aggregate</label>
+          <label htmlFor="an-op">{t("Aggregate")}</label>
           <select id="an-op" value={op} onChange={(e) => setOp(e.target.value)}>
             {AGGREGATES.map((a) => (
               <option key={a} value={a}>
@@ -97,9 +99,9 @@ export default function AnalyticsPage() {
           ) : null}
         </div>
         <div className="form-row">
-          <label htmlFor="an-group">Group by</label>
+          <label htmlFor="an-group">{t("Group by")}</label>
           <select id="an-group" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}>
-            <option value="">— none —</option>
+            <option value="">{t("\u2014 none \u2014")}</option>
             {(selected?.fields ?? []).map((f) => (
               <option key={f.name} value={f.name}>
                 {f.name}
@@ -114,7 +116,7 @@ export default function AnalyticsPage() {
 
       {ran ? (
         <Card title={`Result (${rows.length} row(s))`}>
-          {rows.length === 0 ? <p className="muted">No rows.</p> : null}
+          {rows.length === 0 ? <p className="muted">{t("No rows.")}</p> : null}
           {rows.length > 0 ? (
             <table>
               <thead>

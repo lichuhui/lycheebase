@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type FieldDef = { name: string; type: string; required: boolean };
 type Collection = { id: string; name: string; fields_count: number };
@@ -21,6 +22,7 @@ const FIELD_TYPES = [
 ];
 
 export default function BuilderPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [collections, setCollections] = useState<Collection[]>([]);
   const [name, setName] = useState("");
@@ -55,14 +57,14 @@ export default function BuilderPage() {
 
   return (
     <ConsoleShell active="/builder">
-      <h1>Collection Builder</h1>
+      <h1>{t("Collection Builder")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
-      <Card title="New collection">
+      <Card title={t("New collection")}>
         <div className="form-row">
           <input
-            placeholder="collection name (e.g. orders)"
+            placeholder={t("collection name (e.g. orders)")}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -70,7 +72,7 @@ export default function BuilderPage() {
         {fields.map((f, i) => (
           <div className="form-row" key={i}>
             <input
-              placeholder="field name"
+              placeholder={t("field name")}
               value={f.name}
               onChange={(e) => setField(i, { name: e.target.value })}
             />
@@ -105,8 +107,8 @@ export default function BuilderPage() {
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Fields</th>
+              <th>{t("Name")}</th>
+              <th>{t("Fields")}</th>
             </tr>
           </thead>
           <tbody>

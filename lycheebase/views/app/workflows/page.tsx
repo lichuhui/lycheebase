@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Instance = {
   instance_id: string;
@@ -19,6 +20,7 @@ const STATUS_KIND = (s: string): "ok" | "warn" | "info" =>
   s === "completed" || s === "success" ? "ok" : s === "failed" ? "warn" : "info";
 
 export default function WorkflowsPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [workflows, setWorkflows] = useState<string[]>([]);
   const [instances, setInstances] = useState<Instance[]>([]);
@@ -108,7 +110,7 @@ export default function WorkflowsPage() {
 
   return (
     <ConsoleShell active="/workflows">
-      <h1>Workflows</h1>
+      <h1>{t("Workflows")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
       {result ? <p className="muted">{result}</p> : null}
@@ -122,7 +124,7 @@ export default function WorkflowsPage() {
             </button>
           </div>
         ))}
-        {workflows.length === 0 ? <p className="muted">No workflows registered.</p> : null}
+        {workflows.length === 0 ? <p className="muted">{t("No workflows registered.")}</p> : null}
       </Card>
 
       <Card title={`Invocations (${instances.length})`}>
@@ -134,7 +136,7 @@ export default function WorkflowsPage() {
               loadInstances();
             }}
           >
-            <option value="">all statuses</option>
+            <option value="">{t("all statuses")}</option>
             {["queued", "running", "completed", "failed", "pending"].map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -151,10 +153,10 @@ export default function WorkflowsPage() {
         <table>
           <thead>
             <tr>
-              <th>Workflow</th>
-              <th>Status</th>
-              <th>Created</th>
-              <th>Error</th>
+              <th>{t("Workflow")}</th>
+              <th>{t("Status")}</th>
+              <th>{t("Created")}</th>
+              <th>{t("Error")}</th>
               <th />
             </tr>
           </thead>
@@ -168,7 +170,7 @@ export default function WorkflowsPage() {
                   <Badge kind={STATUS_KIND(inst.current_status)}>{inst.current_status}</Badge>
                 </td>
                 <td className="muted">{inst.created_at}</td>
-                <td>{inst.has_error ? <Badge kind="warn">error</Badge> : "—"}</td>
+                <td>{inst.has_error ? <Badge kind="warn">{t("error")}</Badge> : "—"}</td>
                 <td>
                   <button className="btn" onClick={() => showDetail(inst)}>
                     Detail

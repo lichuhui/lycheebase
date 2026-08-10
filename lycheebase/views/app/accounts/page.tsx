@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Account = {
   id: string;
@@ -15,6 +16,7 @@ type Account = {
 };
 
 export default function AccountsPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [error, setError] = useState("");
@@ -41,7 +43,7 @@ export default function AccountsPage() {
 
   return (
     <ConsoleShell active="/accounts">
-      <h1>Accounts</h1>
+      <h1>{t("Accounts")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
@@ -49,11 +51,11 @@ export default function AccountsPage() {
         <table>
           <thead>
             <tr>
-              <th>Code</th>
-              <th>Name</th>
-              <th>Role</th>
-              <th>Mode</th>
-              <th>Default</th>
+              <th>{t("Code")}</th>
+              <th>{t("Name")}</th>
+              <th>{t("Role")}</th>
+              <th>{t("Mode")}</th>
+              <th>{t("Default")}</th>
             </tr>
           </thead>
           <tbody>
@@ -69,7 +71,7 @@ export default function AccountsPage() {
                 <td className="muted">{a.is_single_tenant ? "single-tenant" : "multi"}</td>
                 <td>
                   {a.is_default ? (
-                    <Badge kind="ok">default</Badge>
+                    <Badge kind="ok">{t("default")}</Badge>
                   ) : (
                     <button type="button" className="secondary" onClick={() => switchAccount(a.id)}>
                       Make default

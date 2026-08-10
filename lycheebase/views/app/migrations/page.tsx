@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Migration = { file: string; revision: string; applied: boolean };
 
 export default function MigrationsPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [migrations, setMigrations] = useState<Migration[]>([]);
   const [activeRevision, setActiveRevision] = useState<string | null>(null);
@@ -27,7 +29,7 @@ export default function MigrationsPage() {
 
   return (
     <ConsoleShell active="/migrations">
-      <h1>Migrations</h1>
+      <h1>{t("Migrations")}</h1>
       <p className="muted">
         {serverState.app_name} · active revision: {activeRevision ?? "none"}
       </p>
@@ -37,9 +39,9 @@ export default function MigrationsPage() {
         <table>
           <thead>
             <tr>
-              <th>Revision</th>
-              <th>File</th>
-              <th>Status</th>
+              <th>{t("Revision")}</th>
+              <th>{t("File")}</th>
+              <th>{t("Status")}</th>
             </tr>
           </thead>
           <tbody>
@@ -51,9 +53,9 @@ export default function MigrationsPage() {
                 <td className="muted">{m.file}</td>
                 <td>
                   {m.applied ? (
-                    <Badge kind="ok">applied</Badge>
+                    <Badge kind="ok">{t("applied")}</Badge>
                   ) : (
-                    <Badge kind="warn">pending</Badge>
+                    <Badge kind="warn">{t("pending")}</Badge>
                   )}
                 </td>
               </tr>

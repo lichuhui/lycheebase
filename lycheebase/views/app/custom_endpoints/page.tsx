@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Endpoint = {
   slug: string;
@@ -13,6 +14,7 @@ type Endpoint = {
 };
 
 export default function CustomEndpointsPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [slug, setSlug] = useState("");
@@ -52,19 +54,19 @@ export default function CustomEndpointsPage() {
 
   return (
     <ConsoleShell active="/custom_endpoints">
-      <h1>Custom Endpoints</h1>
+      <h1>{t("Custom Endpoints")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
-      <Card title="New endpoint">
+      <Card title={t("New endpoint")}>
         <div className="form-row">
           <input
-            placeholder="slug (e.g. checkout)"
+            placeholder={t("slug (e.g. checkout)")}
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
           />
           <input
-            placeholder="workflow"
+            placeholder={t("workflow")}
             value={workflow}
             onChange={(e) => setWorkflow(e.target.value)}
           />
@@ -78,9 +80,9 @@ export default function CustomEndpointsPage() {
         <table>
           <thead>
             <tr>
-              <th>Slug</th>
-              <th>Workflow</th>
-              <th>Status</th>
+              <th>{t("Slug")}</th>
+              <th>{t("Workflow")}</th>
+              <th>{t("Status")}</th>
               <th />
             </tr>
           </thead>
@@ -92,7 +94,7 @@ export default function CustomEndpointsPage() {
                 </td>
                 <td>{e.workflow}</td>
                 <td>
-                  {e.is_active ? <Badge kind="ok">active</Badge> : <Badge kind="warn">off</Badge>}
+                  {e.is_active ? <Badge kind="ok">{t("active")}</Badge> : <Badge kind="warn">{t("off")}</Badge>}
                 </td>
                 <td>
                   <button className="btn" onClick={() => remove(e.slug)}>

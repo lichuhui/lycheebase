@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Collection = { id: string; name: string; is_public: boolean };
 
 export default function DataExportPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [collections, setCollections] = useState<Collection[]>([]);
   const [exporting, setExporting] = useState("");
@@ -43,7 +45,7 @@ export default function DataExportPage() {
 
   return (
     <ConsoleShell active="/data_export">
-      <h1>Data Export</h1>
+      <h1>{t("Data Export")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
@@ -51,8 +53,8 @@ export default function DataExportPage() {
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Visibility</th>
+              <th>{t("Name")}</th>
+              <th>{t("Visibility")}</th>
               <th />
             </tr>
           </thead>
@@ -64,9 +66,9 @@ export default function DataExportPage() {
                 </td>
                 <td>
                   {c.is_public ? (
-                    <Badge kind="info">public</Badge>
+                    <Badge kind="info">{t("public")}</Badge>
                   ) : (
-                    <Badge kind="ok">private</Badge>
+                    <Badge kind="ok">{t("private")}</Badge>
                   )}
                 </td>
                 <td>

@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Tab = "hooks" | "webhooks" | "endpoints" | "schedules";
 
 export default function AutomationPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [tab, setTab] = useState<Tab>("hooks");
   const [error, setError] = useState("");
@@ -44,7 +46,7 @@ export default function AutomationPage() {
 
   return (
     <ConsoleShell active="/automation">
-      <h1>Automation</h1>
+      <h1>{t("Automation")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
@@ -57,14 +59,14 @@ export default function AutomationPage() {
       </div>
 
       {tab === "hooks" ? (
-        <Card title="Hooks — fire workflows on record events">
+        <Card title={t("Hooks \u2014 fire workflows on record events")}>
           <table>
             <thead>
               <tr>
-                <th>Collection</th>
-                <th>Event</th>
-                <th>Workflow</th>
-                <th>Status</th>
+                <th>{t("Collection")}</th>
+                <th>{t("Event")}</th>
+                <th>{t("Workflow")}</th>
+                <th>{t("Status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -75,9 +77,9 @@ export default function AutomationPage() {
                   <td className="muted">{h.workflow}</td>
                   <td>
                     {h.is_active ? (
-                      <Badge kind="ok">active</Badge>
+                      <Badge kind="ok">{t("active")}</Badge>
                     ) : (
-                      <Badge kind="warn">inactive</Badge>
+                      <Badge kind="warn">{t("inactive")}</Badge>
                     )}
                   </td>
                 </tr>
@@ -95,13 +97,13 @@ export default function AutomationPage() {
       ) : null}
 
       {tab === "webhooks" ? (
-        <Card title="Webhooks — outbound deliveries on record events">
+        <Card title={t("Webhooks \u2014 outbound deliveries on record events")}>
           <table>
             <thead>
               <tr>
-                <th>URL</th>
-                <th>Events</th>
-                <th>Status</th>
+                <th>{t("URL")}</th>
+                <th>{t("Events")}</th>
+                <th>{t("Status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -113,9 +115,9 @@ export default function AutomationPage() {
                   </td>
                   <td>
                     {w.is_active ? (
-                      <Badge kind="ok">active</Badge>
+                      <Badge kind="ok">{t("active")}</Badge>
                     ) : (
-                      <Badge kind="warn">inactive</Badge>
+                      <Badge kind="warn">{t("inactive")}</Badge>
                     )}
                   </td>
                 </tr>
@@ -133,13 +135,13 @@ export default function AutomationPage() {
       ) : null}
 
       {tab === "endpoints" ? (
-        <Card title="Custom endpoints — public slugs that run workflows">
+        <Card title={t("Custom endpoints \u2014 public slugs that run workflows")}>
           <table>
             <thead>
               <tr>
-                <th>Slug</th>
-                <th>Workflow</th>
-                <th>Status</th>
+                <th>{t("Slug")}</th>
+                <th>{t("Workflow")}</th>
+                <th>{t("Status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -151,9 +153,9 @@ export default function AutomationPage() {
                   <td className="muted">{e.workflow}</td>
                   <td>
                     {e.is_active ? (
-                      <Badge kind="ok">active</Badge>
+                      <Badge kind="ok">{t("active")}</Badge>
                     ) : (
-                      <Badge kind="warn">inactive</Badge>
+                      <Badge kind="warn">{t("inactive")}</Badge>
                     )}
                   </td>
                 </tr>
@@ -171,14 +173,14 @@ export default function AutomationPage() {
       ) : null}
 
       {tab === "schedules" ? (
-        <Card title="Schedules — Waymark cron / interval workflows">
+        <Card title={t("Schedules \u2014 Waymark cron / interval workflows")}>
           <table>
             <thead>
               <tr>
-                <th>Workflow</th>
-                <th>Schedule name</th>
-                <th>Expression</th>
-                <th>Status</th>
+                <th>{t("Workflow")}</th>
+                <th>{t("Schedule name")}</th>
+                <th>{t("Expression")}</th>
+                <th>{t("Status")}</th>
               </tr>
             </thead>
             <tbody>

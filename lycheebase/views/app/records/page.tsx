@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Collection = {
   id: string;
@@ -15,6 +16,7 @@ type Collection = {
 type RecordRow = Record<string, unknown> & { id: string };
 
 export default function RecordsPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [collections, setCollections] = useState<Collection[]>([]);
   const [collectionId, setCollectionId] = useState("");
@@ -93,13 +95,13 @@ export default function RecordsPage() {
 
   return (
     <ConsoleShell active="/records">
-      <h1>Records Browser</h1>
+      <h1>{t("Records Browser")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
-      <Card title="Collection">
+      <Card title={t("Collection")}>
         <div className="form-row">
-          <label htmlFor="collection-select">Collection</label>
+          <label htmlFor="collection-select">{t("Collection")}</label>
           <select
             id="collection-select"
             value={collectionId}
@@ -117,7 +119,7 @@ export default function RecordsPage() {
       {selected ? (
         <Card title={`Create record in ${selected.name}`}>
           {selected.fields.length === 0 ? (
-            <p className="muted">This collection has no user-defined fields.</p>
+            <p className="muted">{t("This collection has no user-defined fields.")}</p>
           ) : null}
           {selected.fields.map((field) => (
             <div className="form-row" key={field.name}>
@@ -140,7 +142,7 @@ export default function RecordsPage() {
       ) : null}
 
       <Card title={`Records (${records.length})`}>
-        {records.length === 0 ? <p className="muted">No records.</p> : null}
+        {records.length === 0 ? <p className="muted">{t("No records.")}</p> : null}
         {records.length > 0 ? (
           <table>
             <thead>
@@ -148,7 +150,7 @@ export default function RecordsPage() {
                 {Object.keys(records[0]).map((key) => (
                   <th key={key}>{key}</th>
                 ))}
-                <th>Actions</th>
+                <th>{t("Actions")}</th>
               </tr>
             </thead>
             <tbody>

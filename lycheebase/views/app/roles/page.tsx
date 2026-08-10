@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Role = { id: string; name: string; description: string | null; permissions: string[] };
 type Permission = { key: string; name: string; description: string | null };
 
 export default function RolesPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
@@ -69,18 +71,18 @@ export default function RolesPage() {
 
   return (
     <ConsoleShell active="/roles">
-      <h1>Roles & Permissions</h1>
+      <h1>{t("Roles & Permissions")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
-      <Card title="Create role">
+      <Card title={t("Create role")}>
         <div className="form-row">
-          <label htmlFor="role-name">Name</label>
+          <label htmlFor="role-name">{t("Name")}</label>
           <input
             id="role-name"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="e.g. editor"
+            placeholder={t("e.g. editor")}
           />
           <button type="button" onClick={createRole}>
             Create
@@ -99,8 +101,8 @@ export default function RolesPage() {
           <table>
             <thead>
               <tr>
-                <th>Permission</th>
-                <th>Granted</th>
+                <th>{t("Permission")}</th>
+                <th>{t("Granted")}</th>
               </tr>
             </thead>
             <tbody>
@@ -129,7 +131,7 @@ export default function RolesPage() {
           </table>
         </Card>
       ))}
-      {roles.length === 0 ? <p className="muted">No roles yet.</p> : null}
+      {roles.length === 0 ? <p className="muted">{t("No roles yet.")}</p> : null}
     </ConsoleShell>
   );
 }

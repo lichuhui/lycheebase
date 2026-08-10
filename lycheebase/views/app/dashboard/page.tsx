@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type CollectionsResponse = { collections: Array<Record<string, unknown>> };
 type AuditResponse = {
@@ -42,6 +43,7 @@ type StatsResponse = {
 const TABS = ["Overview", "Collections", "Records", "API"] as const;
 
 export default function DashboardPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [collections, setCollections] = useState<CollectionsResponse | null>(null);
   const [audit, setAudit] = useState<AuditResponse | null>(null);
@@ -162,7 +164,7 @@ export default function DashboardPage() {
       </div>
 
       {/* ── Chart / Overview Card (full width, tabbed) ── */}
-      <Card title="System Overview" className="mb-6">
+      <Card title={t("System Overview")} className="mb-6">
         <div className="flex items-center gap-1">
           {TABS.map((tab) => (
             <button
@@ -178,15 +180,15 @@ export default function DashboardPage() {
 
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-box border border-base-300 bg-base-200 p-4 text-center">
-            <p className="text-sm text-base-content/60">App Name</p>
+            <p className="text-sm text-base-content/60">{t("App Name")}</p>
             <p className="text-lg font-semibold">{serverState.app_name}</p>
           </div>
           <div className="rounded-box border border-base-300 bg-base-200 p-4 text-center">
-            <p className="text-sm text-base-content/60">Version</p>
+            <p className="text-sm text-base-content/60">{t("Version")}</p>
             <p className="text-lg font-semibold">v{serverState.version}</p>
           </div>
           <div className="rounded-box border border-base-300 bg-base-200 p-4 text-center">
-            <p className="text-sm text-base-content/60">Collections</p>
+            <p className="text-sm text-base-content/60">{t("Collections")}</p>
             <p className="text-lg font-semibold">{collections?.collections?.length ?? "…"}</p>
           </div>
         </div>
@@ -198,7 +200,7 @@ export default function DashboardPage() {
         <Card
           title={
             <div className="flex w-full items-center justify-between">
-              <span>Collections</span>
+              <span>{t("Collections")}</span>
               <a href="/collections" className="btn btn-ghost btn-xs text-primary">
                 View All
               </a>
@@ -226,13 +228,13 @@ export default function DashboardPage() {
               </div>
             ))}
             {collections && collections.collections.length === 0 && (
-              <p className="py-4 text-center text-sm text-base-content/50">No collections yet.</p>
+              <p className="py-4 text-center text-sm text-base-content/50">{t("No collections yet.")}</p>
             )}
           </div>
         </Card>
 
         {/* Quick Actions */}
-        <Card title="Quick Actions">
+        <Card title={t("Quick Actions")}>
           <div className="grid grid-cols-2 gap-3">
             {actionItems.map((item) => {
               const Icon = item.icon;
@@ -255,15 +257,15 @@ export default function DashboardPage() {
       <Card
         title={
           <div className="flex w-full items-center justify-between">
-            <span>Recent Activity</span>
+            <span>{t("Recent Activity")}</span>
             <div className="flex items-center gap-1">
-              <button type="button" className="btn btn-ghost btn-xs btn-square" title="Download">
+              <button type="button" className="btn btn-ghost btn-xs btn-square" title={t("Download")}>
                 <Download size={14} />
               </button>
-              <button type="button" className="btn btn-ghost btn-xs btn-square" title="Share">
+              <button type="button" className="btn btn-ghost btn-xs btn-square" title={t("Share")}>
                 <Share2 size={14} />
               </button>
-              <button type="button" className="btn btn-ghost btn-xs btn-square" title="More">
+              <button type="button" className="btn btn-ghost btn-xs btn-square" title={t("More")}>
                 <MoreHorizontal size={14} />
               </button>
             </div>
@@ -274,10 +276,10 @@ export default function DashboardPage() {
           <table className="table table-zebra table-sm">
             <thead>
               <tr>
-                <th>Action</th>
-                <th>Collection</th>
-                <th>User</th>
-                <th className="text-right">Time</th>
+                <th>{t("Action")}</th>
+                <th>{t("Collection")}</th>
+                <th>{t("User")}</th>
+                <th className="text-right">{t("Time")}</th>
               </tr>
             </thead>
             <tbody>

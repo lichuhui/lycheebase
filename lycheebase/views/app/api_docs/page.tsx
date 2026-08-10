@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Status = {
   api_version: string;
@@ -34,6 +35,7 @@ const ENDPOINTS: Array<[string, string, string]> = [
 ];
 
 export default function ApiDocsPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState("");
@@ -46,7 +48,7 @@ export default function ApiDocsPage() {
 
   return (
     <ConsoleShell active="/api_docs">
-      <h1>API Reference</h1>
+      <h1>{t("API Reference")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
@@ -54,15 +56,15 @@ export default function ApiDocsPage() {
         <div className="stat-grid">
           <div className="stat">
             <strong>{status.active_collections}</strong>
-            <span className="muted">collections</span>
+            <span className="muted">{t("collections")}</span>
           </div>
           <div className="stat">
             <strong>{status.users}</strong>
-            <span className="muted">users</span>
+            <span className="muted">{t("users")}</span>
           </div>
           <div className="stat">
             <strong>v{status.api_version}</strong>
-            <span className="muted">api version</span>
+            <span className="muted">{t("api version")}</span>
           </div>
         </div>
       ) : null}
@@ -71,9 +73,9 @@ export default function ApiDocsPage() {
         <table>
           <thead>
             <tr>
-              <th>Method</th>
-              <th>Path</th>
-              <th>Purpose</th>
+              <th>{t("Method")}</th>
+              <th>{t("Path")}</th>
+              <th>{t("Purpose")}</th>
             </tr>
           </thead>
           <tbody>

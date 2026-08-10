@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Event = { event: string; collection: string; record_id: string; data: unknown };
 
 export default function NotificationsPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [events, setEvents] = useState<Event[]>([]);
   const [connected, setConnected] = useState(false);
@@ -33,11 +35,11 @@ export default function NotificationsPage() {
 
   return (
     <ConsoleShell active="/notifications">
-      <h1>Notifications</h1>
+      <h1>{t("Notifications")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
       <p className="muted">
-        {connected ? <Badge kind="ok">live</Badge> : <Badge kind="warn">connecting</Badge>} realtime
+        {connected ? <Badge kind="ok">{t("live")}</Badge> : <Badge kind="warn">{t("connecting")}</Badge>} realtime
         record events
       </p>
 
@@ -45,9 +47,9 @@ export default function NotificationsPage() {
         <table>
           <thead>
             <tr>
-              <th>Event</th>
-              <th>Collection</th>
-              <th>Record</th>
+              <th>{t("Event")}</th>
+              <th>{t("Collection")}</th>
+              <th>{t("Record")}</th>
             </tr>
           </thead>
           <tbody>

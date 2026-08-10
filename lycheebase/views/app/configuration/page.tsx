@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Config = {
   app_name: string;
@@ -16,6 +17,7 @@ type Config = {
 };
 
 export default function ConfigurationPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [config, setConfig] = useState<Config | null>(null);
   const [error, setError] = useState("");
@@ -40,11 +42,11 @@ export default function ConfigurationPage() {
 
   return (
     <ConsoleShell active="/configuration">
-      <h1>Configuration</h1>
+      <h1>{t("Configuration")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
-      <Card title="Application">
+      <Card title={t("Application")}>
         <table>
           <tbody>
             {rows.map(([key, value]) => (
@@ -57,7 +59,7 @@ export default function ConfigurationPage() {
             ))}
             {rows.length === 0 ? (
               <tr>
-                <td className="muted">Loading…</td>
+                <td className="muted">{t("Loading\u2026")}</td>
               </tr>
             ) : null}
           </tbody>

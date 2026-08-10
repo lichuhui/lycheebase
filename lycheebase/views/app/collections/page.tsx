@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Collection = {
   id: string;
@@ -34,6 +35,7 @@ const FIELD_TYPES = [
 ];
 
 export default function CollectionsPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [collections, setCollections] = useState<Collection[]>([]);
   const [error, setError] = useState("");
@@ -89,7 +91,7 @@ export default function CollectionsPage() {
 
   return (
     <ConsoleShell active="/collections">
-      <h1>Collections</h1>
+      <h1>{t("Collections")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
@@ -98,13 +100,13 @@ export default function CollectionsPage() {
       </button>
 
       {showCreate ? (
-        <Card title="Create collection">
+        <Card title={t("Create collection")}>
           <div className="form-row">
-            <label>Name</label>
+            <label>{t("Name")}</label>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. customers"
+              placeholder={t("e.g. customers")}
             />
             <label>
               <input
@@ -115,13 +117,13 @@ export default function CollectionsPage() {
               public
             </label>
           </div>
-          <h3 className="muted">Fields</h3>
+          <h3 className="muted">{t("Fields")}</h3>
           {fields.map((field, i) => (
             <div className="form-row" key={i}>
               <label>Field {i + 1}</label>
               <input
                 value={field.name}
-                placeholder="field_name"
+                placeholder={t("field_name")}
                 onChange={(e) => updateField(i, { name: e.target.value })}
               />
               <select value={field.type} onChange={(e) => updateField(i, { type: e.target.value })}>
@@ -137,7 +139,7 @@ export default function CollectionsPage() {
             + Add field
           </button>
           <div style={{ height: 10 }} />
-          <button onClick={createCollection}>Create</button>
+          <button onClick={createCollection}>{t("Create")}</button>
         </Card>
       ) : null}
 
@@ -145,10 +147,10 @@ export default function CollectionsPage() {
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Table</th>
-              <th>Visibility</th>
-              <th>Actions</th>
+              <th>{t("Name")}</th>
+              <th>{t("Table")}</th>
+              <th>{t("Visibility")}</th>
+              <th>{t("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -158,9 +160,9 @@ export default function CollectionsPage() {
                 <td className="muted">{c.physical_table}</td>
                 <td>
                   {c.is_public ? (
-                    <Badge kind="info">public</Badge>
+                    <Badge kind="info">{t("public")}</Badge>
                   ) : (
-                    <Badge kind="ok">private</Badge>
+                    <Badge kind="ok">{t("private")}</Badge>
                   )}
                 </td>
                 <td>

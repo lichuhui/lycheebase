@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Group = { id: string; name: string; description: string | null; member_count: number };
 type User = { id: string; email: string; role: string };
 
 export default function GroupsPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [groups, setGroups] = useState<Group[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -60,18 +62,18 @@ export default function GroupsPage() {
 
   return (
     <ConsoleShell active="/groups">
-      <h1>Groups</h1>
+      <h1>{t("Groups")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
-      <Card title="Create group">
+      <Card title={t("Create group")}>
         <div className="form-row">
-          <label htmlFor="group-name">Name</label>
+          <label htmlFor="group-name">{t("Name")}</label>
           <input
             id="group-name"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="e.g. pii_access"
+            placeholder={t("e.g. pii_access")}
           />
           <button type="button" onClick={createGroup}>
             Create
@@ -90,13 +92,13 @@ export default function GroupsPage() {
               Delete
             </button>
             <div className="form-row">
-              <label htmlFor={`gm-${group.id}`}>Add member</label>
+              <label htmlFor={`gm-${group.id}`}>{t("Add member")}</label>
               <select
                 id={`gm-${group.id}`}
                 value={memberAdds[group.id] ?? ""}
                 onChange={(e) => setMemberAdds({ ...memberAdds, [group.id]: e.target.value })}
               >
-                <option value="">— select user —</option>
+                <option value="">{t("\u2014 select user \u2014")}</option>
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.email} ({u.role})
@@ -116,7 +118,7 @@ export default function GroupsPage() {
             </div>
           </div>
         ))}
-        {groups.length === 0 ? <p className="muted">No groups yet.</p> : null}
+        {groups.length === 0 ? <p className="muted">{t("No groups yet.")}</p> : null}
       </Card>
     </ConsoleShell>
   );

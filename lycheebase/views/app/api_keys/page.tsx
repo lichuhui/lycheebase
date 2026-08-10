@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type ApiKey = {
   id: string;
@@ -14,6 +15,7 @@ type ApiKey = {
 };
 
 export default function ApiKeysPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [error, setError] = useState("");
@@ -56,25 +58,25 @@ export default function ApiKeysPage() {
 
   return (
     <ConsoleShell active="/api_keys">
-      <h1>API Keys</h1>
+      <h1>{t("API Keys")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
       {issued ? (
-        <Card title="Key issued — copy it now (not shown again)">
+        <Card title={t("Key issued \u2014 copy it now (not shown again)")}>
           <code style={{ fontSize: 14 }}>{issued}</code>
-          <p className="muted">Only the SHA-256 hash is stored. Prefix: lb_sk_</p>
+          <p className="muted">{t("Only the SHA-256 hash is stored. Prefix: lb_sk_")}</p>
         </Card>
       ) : null}
 
-      <Card title="Issue new key">
+      <Card title={t("Issue new key")}>
         <div className="form-row">
-          <label htmlFor="key-name">Name</label>
+          <label htmlFor="key-name">{t("Name")}</label>
           <input
             id="key-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. ci-deploy"
+            placeholder={t("e.g. ci-deploy")}
           />
           <button type="button" onClick={create}>
             Issue
@@ -86,11 +88,11 @@ export default function ApiKeysPage() {
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Scopes</th>
-              <th>Created</th>
-              <th>Status</th>
-              <th>Actions</th>
+              <th>{t("Name")}</th>
+              <th>{t("Scopes")}</th>
+              <th>{t("Created")}</th>
+              <th>{t("Status")}</th>
+              <th>{t("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -101,9 +103,9 @@ export default function ApiKeysPage() {
                 <td className="muted">{String(k.created_at).slice(0, 10)}</td>
                 <td>
                   {k.is_revoked ? (
-                    <Badge kind="warn">revoked</Badge>
+                    <Badge kind="warn">{t("revoked")}</Badge>
                   ) : (
-                    <Badge kind="ok">active</Badge>
+                    <Badge kind="ok">{t("active")}</Badge>
                   )}
                 </td>
                 <td>

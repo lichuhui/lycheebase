@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type Schedule = {
   id: string;
@@ -14,6 +15,7 @@ type Schedule = {
 };
 
 export default function ScheduledTasksPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [error, setError] = useState("");
@@ -64,7 +66,7 @@ export default function ScheduledTasksPage() {
 
   return (
     <ConsoleShell active="/scheduled_tasks">
-      <h1>Scheduled Tasks</h1>
+      <h1>{t("Scheduled Tasks")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
@@ -72,10 +74,10 @@ export default function ScheduledTasksPage() {
         <table>
           <thead>
             <tr>
-              <th>Workflow</th>
-              <th>Schedule</th>
-              <th>Cron</th>
-              <th>Status</th>
+              <th>{t("Workflow")}</th>
+              <th>{t("Schedule")}</th>
+              <th>{t("Cron")}</th>
+              <th>{t("Status")}</th>
               <th />
             </tr>
           </thead>
@@ -91,9 +93,9 @@ export default function ScheduledTasksPage() {
                 </td>
                 <td>
                   {s.is_enabled ? (
-                    <Badge kind="ok">enabled</Badge>
+                    <Badge kind="ok">{t("enabled")}</Badge>
                   ) : (
-                    <Badge kind="warn">paused</Badge>
+                    <Badge kind="warn">{t("paused")}</Badge>
                   )}
                 </td>
                 <td>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
+import { useI18n } from "../../lib/i18n";
 
 type AuditEntry = {
   id: string;
@@ -16,6 +17,7 @@ type AuditEntry = {
 };
 
 export default function AuditPage() {
+  const { t } = useI18n();
   const serverState = useServer();
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [actionFilter, setActionFilter] = useState("");
@@ -35,36 +37,36 @@ export default function AuditPage() {
 
   return (
     <ConsoleShell active="/audit">
-      <h1>Audit Logs</h1>
+      <h1>{t("Audit Logs")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
 
       <Card title={`Audit trail (${entries.length} entries)`}>
         <div className="form-row">
-          <label htmlFor="action-filter">Action</label>
+          <label htmlFor="action-filter">{t("Action")}</label>
           <select
             id="action-filter"
             value={actionFilter}
             onChange={(e) => setActionFilter(e.target.value)}
           >
-            <option value="">all</option>
-            <option value="create">create</option>
-            <option value="update">update</option>
-            <option value="delete">delete</option>
+            <option value="">{t("all")}</option>
+            <option value="create">{t("create")}</option>
+            <option value="update">{t("update")}</option>
+            <option value="delete">{t("delete")}</option>
           </select>
           {!loading && entries.length === 0 ? (
-            <span className="muted">No entries (audit requires the admin role).</span>
+            <span className="muted">{t("No entries (audit requires the admin role).")}</span>
           ) : null}
         </div>
         {entries.length > 0 ? (
           <table>
             <thead>
               <tr>
-                <th>Action</th>
-                <th>Collection</th>
-                <th>Record</th>
-                <th>Time</th>
-                <th>Checksum</th>
+                <th>{t("Action")}</th>
+                <th>{t("Collection")}</th>
+                <th>{t("Record")}</th>
+                <th>{t("Time")}</th>
+                <th>{t("Checksum")}</th>
               </tr>
             </thead>
             <tbody>
