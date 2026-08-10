@@ -60,6 +60,7 @@ from lycheebase.controllers.auth import LogoutController, SignupController as Te
 from lycheebase.controllers.health import register_health_routes  # type: ignore[import]
 from lycheebase.controllers.home import HomeController  # type: ignore[import]
 from lycheebase.services.middleware import (  # type: ignore[import]
+    AuthRedirectMiddleware,
     CorrelationIdMiddleware,
     RateLimitMiddleware,
     SecurityHeadersMiddleware,
@@ -142,6 +143,8 @@ def create_app() -> AppController:
     controller.app.include_router(oauth_router)
     controller.app.include_router(saml_router)
     controller.app.add_middleware(RateLimitMiddleware)
+    # Console pages require a session — guests bounce to /auth/login
+    controller.app.add_middleware(AuthRedirectMiddleware)
     controller.app.add_middleware(SecurityHeadersMiddleware)
 
     # Start Postgres LISTEN/NOTIFY event fan-out on first request (PRD M6).

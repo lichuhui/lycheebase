@@ -10,6 +10,7 @@ from collections import defaultdict, deque
 from typing import Any
 
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import RedirectResponse
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
@@ -97,3 +98,43 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         return response
+
+
+class AuthRedirectMiddleware(BaseHTTPMiddleware):
+    """Console pages require a session — bounce guests to /auth/login.
+
+    Only GET requests that expect HTML and target console routes are
+    guarded; BaaS (/api/v1), internal actions (/internal), auth flows
+    (/auth) and static assets pass through (they do their own auth).
+    The access_key cookie is JWT-verified (same key/alg as mountaineer_auth),
+    so expired/forged tokens also land on the login page.
+    """
+
+    _PUBLIC_PREFIXES = ("/auth/", "/api/v1/", "/internal/", "/static/", "/_static/")
+
+    async def dispatch(self, request: Request, call_next: Any):
+        path = request.url.path
+        if (
+            path == "/health"
+            or path.startswith(self._PUBLIC_PREFIXES)
+            or not (request.method == "GET" and "text/html" in request.headers.get("accept", ""))
+        ):
+            return await call_next(request)
+        token = request.cookies.get("access_key")
+        if not token or not _valid_jwt(token):
+            return RedirectResponse("/auth/login", status_code=307)
+        return await call_next(request)
+
+
+def _valid_jwt(token: str) -> bool:
+    """Same secret/alg as mountaineer_auth (python-jose, HS256)."""
+    from jose import jwt
+    from lycheebase.config import get_config
+    try:
+        token = token.strip('"')
+        if token.startswith("Bearer "):
+            token = token[7:]
+        jwt.decode(token, get_config().API_SECRET_KEY, algorithms=["HS256"])
+        return True
+    except Exception:
+        return False
