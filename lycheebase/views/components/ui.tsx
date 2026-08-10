@@ -213,6 +213,81 @@ const NAV_GROUPS: Array<{ group: string; labelKey: string; items: NavItem[] }> =
 ];
 
 // ---------------------------------------------------------------------------
+// TabsBar — component-level multi-tabs (state + localStorage, t() labels)
+// ---------------------------------------------------------------------------
+type TabItem = { href: string; pinned: boolean };
+const TABS_KEY = "lb_tabs";
+
+const pinSvg = (
+  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+    <path d="M12 17v5" />
+    <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z" />
+  </svg>
+);
+const closeSvg = (
+  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+    <path d="M18 6 6 18M6 6l12 12" />
+  </svg>
+);
+
+export function TabsBar({ active }: { active: string }) {
+  const { t } = useI18n();
+  const current = active;
+  const [tabs, setTabs] = useState<TabItem[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(TABS_KEY) || "[]");
+    } catch {
+      return [];
+    }
+  });
+  // 首次挂载：当前页作为标签（等价旧 pushTab）
+  useEffect(() => {
+    setTabs((prev) => (prev.some((x) => x.href === current) ? prev : [...prev, { href: current, pinned: false }]));
+  }, []);
+  useEffect(() => {
+    localStorage.setItem(TABS_KEY, JSON.stringify(tabs));
+  }, [tabs]);
+  const closeTab = (href: string) => {
+    setTabs((prev) => {
+      const next = prev.filter((x) => x.href !== href);
+      if (href === current && next.length) location.href = next[next.length - 1].href;
+      return next;
+    });
+  };
+  const togglePin = (href: string) =>
+    setTabs((prev) => prev.map((x) => (x.href === href ? { ...x, pinned: !x.pinned } : x)));
+  return (
+    <div id="tabsScroll" className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto h-full" data-tabs>
+      {tabs.map((tab) => (
+        <div key={tab.href} className={`tab-chip${tab.href === current ? " active" : ""}`}>
+          <span className="tab-dot" />
+          <a href={tab.href} className="whitespace-nowrap no-underline" style={{ color: "inherit" }}>
+            {t(tab.href)}
+          </a>
+          {tab.pinned ? (
+            <span className="tab-pin" title={t("unpin")} onClick={() => togglePin(tab.href)}>
+              {pinSvg}
+            </span>
+          ) : (
+            <span
+              className="tab-close"
+              title={t("close")}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                closeTab(tab.href);
+              }}
+            >
+              {closeSvg}
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Sidebar (Vben Admin style: daisyUI surfaces, submenus, collapse, flyout)
 // ---------------------------------------------------------------------------
 export function Sidebar({ active }: { active: string }) {
@@ -357,6 +432,54 @@ export function Sidebar({ active }: { active: string }) {
 }
 
 // ---------------------------------------------------------------------------
+// Breadcrumb — component-level i18n (t() on route ids)
+// ---------------------------------------------------------------------------
+function pathOf2(id: string): string[] {
+  for (const g of NAV_GROUPS) {
+    for (const it of g.items) {
+      if (it.href === id) return [id];
+      if (it.children?.some((c) => c.href === id)) return [it.href, id];
+    }
+  }
+  return [id];
+}
+
+export function Breadcrumb({ active }: { active: string }) {
+  const { t } = useI18n();
+  const ids = pathOf2(active).filter((id) => id !== "/dashboard");
+  const home = (
+    <a href="/dashboard" className="opacity-50 hover:opacity-100 transition-colors">
+      {t("/dashboard")}
+    </a>
+  );
+  const sep = <span className="opacity-30">/</span>;
+  return (
+    <nav
+      id="breadcrumb"
+      className="hidden sm:flex items-center gap-1.5 text-sm ml-1 whitespace-nowrap"
+      data-breadcrumbs
+    >
+      {home}
+      {ids.length ? sep : null}
+      {ids.map((id, i) =>
+        i === ids.length - 1 ? (
+          <span key={id} className="font-medium">
+            {t(id)}
+          </span>
+        ) : (
+          <span key={id} className="flex items-center gap-1.5">
+            <a href={id} className="opacity-50 hover:opacity-100 transition-colors">
+              {t(id)}
+            </a>
+            {sep}
+          </span>
+        ),
+      )}
+    </nav>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // ConsoleShell — full Vben Admin clone skeleton
 // ---------------------------------------------------------------------------
 const PRESET_COLORS = ["#2d8cf0", "#5b8ff9", "#13c2c2", "#52c41a", "#fa8c16", "#f5222d", "#722ed1"];
@@ -388,11 +511,7 @@ export function ConsoleShell({
           >
             <PanelLeftClose size={17} />
           </button>
-          <nav
-            id="breadcrumb"
-            className="hidden sm:flex items-center gap-1.5 text-sm ml-1 whitespace-nowrap"
-            data-breadcrumbs
-          />
+          <Breadcrumb active={active} />
           <div className="flex-1" />
 
           <button
@@ -582,11 +701,7 @@ export function ConsoleShell({
               <path d="m15 18-6-6 6-6" />
             </svg>
           </button>
-          <div
-            id="tabsScroll"
-            className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto h-full"
-            data-tabs
-          />
+          <TabsBar active={active} />
           <button
             id="tabScrollR"
             type="button"

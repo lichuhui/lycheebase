@@ -448,80 +448,6 @@ export const INTERACTIONS_JS = `
   });
   window.addEventListener("load", () => navBar(false));
 
-  // ================= 面包屑 =================
-  function renderBreadcrumb() {
-    const ids = pathOf(location.pathname).filter((id) => id.startsWith("/") && id !== "/dashboard");
-    const home = \`<a href="/dashboard" class="opacity-50 hover:opacity-100 transition-colors">\${t("/dashboard")}</a>\`;
-    const sep = \`<span class="opacity-30">/</span>\`;
-    const parts = ids.map((id, i) => {
-      const label = t(id);
-      return i === ids.length - 1
-        ? \`<span class="font-medium">\${label}</span>\`
-        : \`<a href="\${id}" class="opacity-50 hover:opacity-100 transition-colors">\${label}</a>\${sep}\`;
-    });
-    $("#breadcrumb").innerHTML = home + (parts.length ? sep : "") + parts.join("");
-  }
-
-  // ================= 多标签页 =================
-  const TABS_KEY = "lb_tabs";
-  function getTabs() {
-    try {
-      return JSON.parse(localStorage.getItem(TABS_KEY) || "[]");
-    } catch (_) {
-      return [];
-    }
-  }
-  function saveTabs(tabs) {
-    localStorage.setItem(TABS_KEY, JSON.stringify(tabs));
-  }
-  function pushTab(href) {
-    const tabs = getTabs();
-    if (!tabs.some((x) => x.href === href)) {
-      tabs.push({ href, label: t(href), pinned: false });
-      saveTabs(tabs);
-      renderTabs();
-    }
-  }
-  function renderTabs() {
-    const box = $("#tabsScroll");
-    if (!box) return;
-    const tabs = getTabs();
-    const current = location.pathname;
-    box.innerHTML = "";
-    tabs.forEach((tab) => {
-      const chip = document.createElement("div");
-      chip.className = \`tab-chip\${tab.href === current ? " active" : ""}\`;
-      chip.innerHTML = \`
-        <span class="tab-dot"></span>
-        <a href="\${tab.href}" class="whitespace-nowrap no-underline" style="color:inherit">\${(T[state.lang] && T[state.lang][tab.href]) || tab.label}</a>
-        \${tab.pinned ? \`<span class="tab-pin" data-unpin="\${tab.href}" title="取消固定">\${ctxSvg("pin")}</span>\` : \`<span class="tab-close" data-close="\${tab.href}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>\`}
-      \`;
-      chip.onclick = (e) => {
-        const c = e.target.closest("[data-close]");
-        if (c) {
-          e.preventDefault();
-          e.stopPropagation();
-          closeTab(c.dataset.close);
-          return;
-        }
-        const p = e.target.closest("[data-unpin]");
-        if (p) {
-          e.preventDefault();
-          e.stopPropagation();
-          togglePin(p.dataset.unpin);
-          return;
-        }
-      };
-      chip.oncontextmenu = (e) => {
-        e.preventDefault();
-        openCtxMenu(e.clientX, e.clientY, tab.href);
-      };
-      box.appendChild(chip);
-    });
-    // 关闭其它 / 全部（右键 + tabActionMenu 共用）
-    renderTabActions();
-    updateScrollBtns();
-  }
   // tabs 滚动按钮可用状态（无溢出/到边界时禁用）
   function updateScrollBtns() {
     const box = $("#tabsScroll");
@@ -541,146 +467,6 @@ export const INTERACTIONS_JS = `
       left: Number.parseInt(b.dataset.tabScroll, 10) * 240,
       behavior: "smooth",
     });
-  });
-  function closeTab(id) {
-    const tabs = getTabs();
-    const i = tabs.findIndex((x) => x.href === id);
-    if (i < 0 || tabs[i].pinned) return;
-    const wasActive = location.pathname === id;
-    tabs.splice(i, 1);
-    saveTabs(tabs);
-    if (wasActive) {
-      const next = tabs[Math.min(i, tabs.length - 1)] || { href: "/dashboard" };
-      window.location.href = next.href;
-    } else {
-      renderTabs();
-    }
-  }
-  function closeTabs(dir, targetId) {
-    const tabs = getTabs();
-    const i = tabs.findIndex((x) => x.href === targetId);
-    if (i < 0) return;
-    const keep = (tb) => tb.pinned;
-    let kept;
-    if (dir === "left") kept = tabs.filter((tb, idx) => idx >= i || keep(tb));
-    if (dir === "right") kept = tabs.filter((tb, idx) => idx <= i || keep(tb));
-    if (dir === "other") kept = tabs.filter((tb, idx) => idx === i || keep(tb));
-    if (dir === "all") kept = tabs.filter(keep);
-    if (!kept.length) kept = [{ href: "/dashboard", label: t("/dashboard"), pinned: true }];
-    saveTabs(kept);
-    renderTabs();
-  }
-  function togglePin(id) {
-    const tabs = getTabs();
-    const tb = tabs.find((x) => x.href === id);
-    if (tb) {
-      tb.pinned = !tb.pinned;
-      saveTabs(tabs);
-      renderTabs();
-    }
-  }
-  const CTX_ICONS = {
-    refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
-    pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
-    pinOff:
-      '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/><path d="m2 2 20 20"/>',
-    x: '<path d="M18 6 6 18M6 6l12 12"/>',
-    chevL: '<path d="m15 18-6-6 6-6"/>',
-    chevR: '<path d="m9 18 6-6-6-6"/>',
-  };
-  function ctxSvg(ic, size = 13) {
-    return \`<svg width="\${size}" height="\${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flex-none">\${CTX_ICONS[ic]}</svg>\`;
-  }
-  function ctxItems(targetId) {
-    const tabs = getTabs();
-    const i = tabs.findIndex((x) => x.href === targetId);
-    const tb = tabs[i];
-    return [
-      { op: "refresh", label: "刷新当前", ic: "refresh", disabled: false },
-      {
-        op: "pin",
-        label: tb?.pinned ? "取消固定" : "固定标签",
-        ic: tb?.pinned ? "pinOff" : "pin",
-        disabled: false,
-      },
-      { op: "close", label: "关闭当前", ic: "x", disabled: !!tb?.pinned },
-      {
-        op: "left",
-        label: "关闭左侧",
-        ic: "chevL",
-        disabled: !tabs.slice(0, i).some((x) => !x.pinned),
-      },
-      {
-        op: "right",
-        label: "关闭右侧",
-        ic: "chevR",
-        disabled: !tabs.slice(i + 1).some((x) => !x.pinned),
-      },
-      {
-        op: "other",
-        label: "关闭其它",
-        ic: "x",
-        disabled: !tabs.some((x) => !x.pinned && x.href !== targetId),
-      },
-      { op: "all", label: "关闭全部", ic: "x", disabled: !tabs.some((x) => !x.pinned) },
-    ];
-  }
-  function runCtxOp(op, targetId) {
-    if (op === "refresh") window.location.reload();
-    if (op === "pin") togglePin(targetId);
-    if (op === "close") closeTab(targetId);
-    if (["left", "right", "other", "all"].includes(op)) closeTabs(op, targetId);
-  }
-  function openCtxMenu(x, y, targetId) {
-    const m = $("#ctxMenu");
-    m.innerHTML = ctxItems(targetId)
-      .map(
-        (it, idx) =>
-          \`<button type="button" class="ctx-item \${it.disabled ? "disabled" : ""}" data-i="\${idx}">\${ctxSvg(it.ic)}<span>\${it.label}</span></button>\`,
-      )
-      .join("");
-    m.classList.remove("hidden");
-    const mw = 170;
-    const mh = m.offsetHeight || 280;
-    let left = x;
-    let top = y;
-    if (left + mw > innerWidth - 8) left = innerWidth - mw - 8;
-    if (top + mh > innerHeight - 8) top = innerHeight - mh - 8;
-    m.style.left = \`\${left}px\`;
-    m.style.top = \`\${top}px\`;
-    m.querySelectorAll(".ctx-item").forEach((b) => {
-      const item = ctxItems(targetId)[+b.dataset.i];
-      if (!item) return;
-      b.onclick = () => {
-        m.classList.add("hidden");
-        if (!item.disabled) runCtxOp(item.op, targetId);
-      };
-    });
-  }
-  function renderTabActions() {
-    const current = location.pathname;
-    $("#tabActionMenu").innerHTML = ctxItems(current)
-      .map(
-        (it, idx) =>
-          \`<li><a class="flex items-center gap-2 \${it.disabled ? "pointer-events-none opacity-35" : ""}" data-i="\${idx}">\${ctxSvg(it.ic)}<span>\${it.label}</span></a></li>\`,
-      )
-      .join("");
-    $$("#tabActionMenu a[data-i]").forEach((a) => {
-      const item = ctxItems(current)[+a.dataset.i];
-      if (item) a.onclick = () => runCtxOp(item.op, current);
-    });
-  }
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest("#ctxMenu")) $("#ctxMenu").classList.add("hidden");
-    // 点击 sidebar / flyout 菜单项 → 先记录标签页，再由浏览器默认导航
-    const link = e.target.closest?.("#menuBox a[href^='/'], #menuFlyout a[href^='/']");
-    if (link) pushTab(link.getAttribute("href"));
-  });
-  document.addEventListener("keydown", (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "w") {
-      e.preventDefault();
-      closeTab(location.pathname);
-    }
   });
 
   // ================= 搜索（⌘K） =================
@@ -741,7 +527,6 @@ export const INTERACTIONS_JS = `
     }
     if (e.key === "Enter" && list[searchIdx]) {
       closeSearch();
-      pushTab(list[searchIdx]);
       window.location.href = list[searchIdx];
     }
   });
@@ -957,12 +742,8 @@ export const INTERACTIONS_JS = `
     renderPresets();
     renderToggles();
     applyUiSwitches();
-    renderBreadcrumb();
-    renderTabs();
     renderNotices();
     // 首次进入：当前页作为第一个标签
-    if (getTabs().length === 0) pushTab(location.pathname);
-    else renderTabs();
     syncSubmenus();
     const tsBox = $("#tabsScroll");
     if (tsBox) {
@@ -1325,8 +1106,6 @@ const TRANSLATE = {
       // 折叠状态与子菜单 maxHeight 同样被 hydration 覆盖——一并恢复
       if (state.collapsed) applyCollapsed(true);
       syncSubmenus();
-      renderBreadcrumb();
-      renderTabs();
       renderNotices();
       translateContent();
     }, 120);

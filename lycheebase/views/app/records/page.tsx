@@ -117,7 +117,7 @@ export default function RecordsPage() {
       </Card>
 
       {selected ? (
-        <Card title={`Create record in ${selected.name}`}>
+        <Card title={t("Create record in {name}", { name: selected.name })}>
           {selected.fields.length === 0 ? (
             <p className="muted">{t("This collection has no user-defined fields.")}</p>
           ) : null}
@@ -141,7 +141,7 @@ export default function RecordsPage() {
         </Card>
       ) : null}
 
-      <Card title={`Records (${records.length})`}>
+      <Card title={t("Records ({n})", { n: records.length })}>
         {records.length === 0 ? <p className="muted">{t("No records.")}</p> : null}
         {records.length > 0 ? (
           <table>
