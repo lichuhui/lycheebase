@@ -453,6 +453,13 @@ const DICT_ZH: Record<string, string> = {
 };
 
 type Locale = "en" | "zh";
+
+// Language list shared by the login page and the console shell switcher.
+// Add a third language = one entry here + a DICT_<lang> block.
+export const LOCALES: { code: Locale; label: string }[] = [
+  { code: "zh", label: "简体中文" },
+  { code: "en", label: "English" },
+];
 const I18nContext = createContext<{
   locale: Locale;
   t: (k: string, vars?: Record<string, string | number>) => string;

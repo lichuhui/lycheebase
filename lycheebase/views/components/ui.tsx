@@ -49,7 +49,7 @@ import {
 import { useEffect, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { DEFAULT_AVATAR } from "../lib/avatar";
-import { useI18n } from "../lib/i18n";
+import { LOCALES, useI18n } from "../lib/i18n";
 
 export function cn(...inputs: (string | false | null | undefined)[]) {
   return twMerge(clsx(inputs));
@@ -564,16 +564,16 @@ export function ConsoleShell({
               <Languages size={17} />
             </button>
             <ul className="dropdown-content menu bg-base-100 border border-base-300 rounded-box z-50 w-36 p-1.5 shadow-xl">
-              <li>
-                <a className={clsx("lang-item", locale === "zh" && "active")} data-lang="zh">
-                  简体中文
-                </a>
-              </li>
-              <li>
-                <a className={clsx("lang-item", locale === "en" && "active")} data-lang="en">
-                  English
-                </a>
-              </li>
+              {LOCALES.map((l) => (
+                <li key={l.code}>
+                  <a
+                    className={clsx("lang-item", locale === l.code && "active")}
+                    data-lang={l.code}
+                  >
+                    {l.label}
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
 

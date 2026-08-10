@@ -1,8 +1,9 @@
 // @ts-nocheck
 // Login page with OAuth/SAML single sign-on buttons (PRD M1/M9).
-// Component-level i18n: wrapped in I18nProvider, language switcher top-right.
+// Component-level i18n: wrapped in I18nProvider, language switcher is a
+// <select> fed from LOCALES (scales to N languages).
 import { useState } from "react";
-import { I18nProvider, useI18n } from "../../lib/i18n";
+import { I18nProvider, LOCALES, useI18n } from "../../lib/i18n";
 import { LoginInvalid, RequestValidationError } from "./_server/actions";
 import { useServer } from "./_server/useServer";
 
@@ -31,27 +32,16 @@ const loginStyles: Record<string, React.CSSProperties> = {
     position: "absolute",
     top: 12,
     right: 12,
-    display: "flex",
-    gap: 4,
   },
-  langBtn: {
-    padding: "3px 9px",
+  langSelect: {
+    padding: "4px 10px",
     borderRadius: 6,
     border: "1px solid #303848",
-    background: "transparent",
-    color: "#8b93a3",
+    background: "#10141b",
+    color: "#c3c9d4",
     fontSize: 12,
     cursor: "pointer",
-  },
-  langBtnActive: {
-    padding: "3px 9px",
-    borderRadius: 6,
-    border: "1px solid #3b82f6",
-    background: "rgba(59,130,246,.15)",
-    color: "#e6e8ee",
-    fontSize: 12,
-    cursor: "pointer",
-    fontWeight: 600,
+    outline: "none",
   },
   title: { margin: "0 0 4px", fontSize: 22, fontWeight: 600 },
   subtitle: { margin: "0 0 20px", fontSize: 13, color: "#8b93a3" },
@@ -133,22 +123,27 @@ function LoginForm() {
     }
   };
 
-  const langBtn = (code: "zh" | "en", label: string) => (
-    <button
-      type="button"
-      style={locale === code ? loginStyles.langBtnActive : loginStyles.langBtn}
-      onClick={() => setLocale(code)}
-    >
-      {label}
-    </button>
-  );
+  const switchLocale = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const v = e.target.value;
+    if (v === "zh" || v === "en") setLocale(v);
+  };
 
   return (
     <div style={loginStyles.wrap}>
       <div style={loginStyles.card}>
         <div style={loginStyles.lang}>
-          {langBtn("zh", "中文")}
-          {langBtn("en", "EN")}
+          <select
+            aria-label="Language"
+            value={locale}
+            onChange={switchLocale}
+            style={loginStyles.langSelect}
+          >
+            {LOCALES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
         </div>
         <h1 style={loginStyles.title}>{t("Sign in to LycheeBase")}</h1>
         <p style={loginStyles.subtitle}>
