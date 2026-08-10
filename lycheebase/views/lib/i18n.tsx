@@ -368,6 +368,7 @@ const DICT_ZH: Record<string, string> = {
   "workflow name": "工作流名称",
   "cron": "Cron",
   "expression": "表达式",
+  "{n} collection(s)": "{n} 个集合",
 };
 
 type Locale = "en" | "zh";

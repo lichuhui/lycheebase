@@ -96,7 +96,7 @@ export default function CollectionsPage() {
       <ErrorNote message={error} />
 
       <button onClick={() => setShowCreate(!showCreate)}>
-        {showCreate ? "Cancel" : "+ New collection"}
+        {showCreate ? t("Cancel") : "+ " + t("New collection")}
       </button>
 
       {showCreate ? (
@@ -143,7 +143,7 @@ export default function CollectionsPage() {
         </Card>
       ) : null}
 
-      <Card title={`${collections.length} collection(s)`}>
+      <Card title={t("{n} collection(s)", { n: collections.length })}>
         <table>
           <thead>
             <tr>
@@ -175,7 +175,7 @@ export default function CollectionsPage() {
             {collections.length === 0 ? (
               <tr>
                 <td colSpan={4} className="muted">
-                  No collections yet.
+                  {t("No collections yet.")}
                 </td>
               </tr>
             ) : null}
