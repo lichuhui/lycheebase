@@ -176,8 +176,9 @@ def create_app() -> AppController:
     controller.app.add_middleware(_EventListenerMiddleware)
 
     # Auth plugin (login / signup / logout / verify / reset)
-    # Replace the plugin's SignupController with the tenant-provisioning
-    # subclass; everything else (login/verify/reset + JWT sessions) stays.
+    # Signup + logout get LOCAL subclasses (i18n view / login redirect);
+    # signup is registered as a plain controller below so Mountaineer
+    # builds its SSR from OUR view instead of the plugin's precompiled one.
     from mountaineer_auth.controllers.login_controller import (
         LoginController as PluginLoginController,
     )
@@ -186,12 +187,11 @@ def create_app() -> AppController:
     )
 
     auth_controllers = [
-        TenantSignupController if c is PluginSignupController else c
+        LogoutController if c is PluginLogoutController else c
         for c in AUTH_PLUGIN_CONTROLLERS
     ]
     auth_controllers = [
-        LogoutController if c is PluginLogoutController else c
-        for c in auth_controllers
+        c for c in auth_controllers if c is not PluginSignupController
     ]
     # The plugin's login is replaced by the SSO login page, registered as a
     # normal controller below (plugin controllers require precompiled views).
@@ -205,6 +205,9 @@ def create_app() -> AppController:
         build_config=BuildConfig(custom_builders=[PostCSSBundler()]),
     )
     controller.register(SsoLoginController(post_login_redirect="/dashboard"))
+    # Signup as a plain controller → Mountaineer builds SSR from our
+    # i18n-ized view (see auth.py view_path)
+    controller.register(TenantSignupController())
     controller.register(auth_plugin)
 
     return controller

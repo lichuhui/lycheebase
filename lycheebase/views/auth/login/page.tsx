@@ -4,6 +4,7 @@
 // <select> fed from LOCALES (scales to N languages).
 import { useState } from "react";
 import { I18nProvider, LOCALES, useI18n } from "../../lib/i18n";
+import { ThemeSwitcher } from "../../lib/themeSwitcher";
 import { LoginInvalid, RequestValidationError } from "./_server/actions";
 import { useServer } from "./_server/useServer";
 
@@ -32,6 +33,8 @@ const loginStyles: Record<string, React.CSSProperties> = {
     position: "absolute",
     top: 12,
     right: 12,
+    display: "flex",
+    gap: 6,
   },
   langSelect: {
     padding: "4px 10px",
@@ -144,6 +147,7 @@ function LoginForm() {
               </option>
             ))}
           </select>
+          <ThemeSwitcher style={loginStyles.langSelect} />
         </div>
         <h1 style={loginStyles.title}>{t("Sign in to LycheeBase")}</h1>
         <p style={loginStyles.subtitle}>

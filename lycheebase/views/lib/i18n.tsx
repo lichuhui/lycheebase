@@ -451,6 +451,14 @@ const DICT_ZH: Record<string, string> = {
   "User not found": "用户不存在",
   "Unknown server error occurred. Please try again.": "发生未知服务器错误，请重试。",
   "system": "自适应",
+  "Create your account": "创建您的账户",
+  "Already have an account?": "已经有账户了？",
+  "Create a password": "设置密码",
+  "Confirm password": "确认密码",
+  "Confirm your password": "确认您的密码",
+  "Create account": "创建账户",
+  "Creating account…": "创建中…",
+  "Passwords do not match.": "两次输入的密码不一致。",
 };
 
 type Locale = "en" | "zh";
