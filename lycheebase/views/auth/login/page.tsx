@@ -16,7 +16,7 @@ const loginStyles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    background: "#0f1115",
+    background: "var(--auth-bg, #0f1115)",
     fontFamily: "ui-sans-serif, system-ui, sans-serif",
     position: "relative",
   },
@@ -24,9 +24,9 @@ const loginStyles: Record<string, React.CSSProperties> = {
     width: 380,
     padding: 32,
     borderRadius: 12,
-    background: "#161a22",
-    border: "1px solid #262c38",
-    color: "#e6e8ee",
+    background: "var(--auth-card, #161a22)",
+    border: "1px solid var(--auth-border, #262c38)",
+    color: "var(--auth-text, #e6e8ee)",
     position: "relative",
   },
   lang: {
@@ -39,24 +39,24 @@ const loginStyles: Record<string, React.CSSProperties> = {
   langSelect: {
     padding: "4px 10px",
     borderRadius: 6,
-    border: "1px solid #303848",
-    background: "#10141b",
-    color: "#c3c9d4",
+    border: "1px solid var(--auth-input-border, #303848)",
+    background: "var(--auth-input, #10141b)",
+    color: "var(--auth-sub, #8b93a3)",
     fontSize: 12,
     cursor: "pointer",
     outline: "none",
   },
   title: { margin: "0 0 4px", fontSize: 22, fontWeight: 600 },
-  subtitle: { margin: "0 0 20px", fontSize: 13, color: "#8b93a3" },
-  label: { display: "block", fontSize: 13, margin: "12px 0 4px", color: "#c3c9d4" },
+  subtitle: { margin: "0 0 20px", fontSize: 13, color: "var(--auth-sub, #8b93a3)" },
+  label: { display: "block", fontSize: 13, margin: "12px 0 4px", color: "var(--auth-sub, #8b93a3)" },
   input: {
     width: "100%",
     boxSizing: "border-box",
     padding: "9px 11px",
     borderRadius: 8,
-    border: "1px solid #303848",
-    background: "#10141b",
-    color: "#e6e8ee",
+    border: "1px solid var(--auth-input-border, #303848)",
+    background: "var(--auth-input, #10141b)",
+    color: "var(--auth-text, #e6e8ee)",
     fontSize: 14,
   },
   button: {
@@ -76,9 +76,9 @@ const loginStyles: Record<string, React.CSSProperties> = {
     marginTop: 8,
     padding: "9px 0",
     borderRadius: 8,
-    border: "1px solid #303848",
+    border: "1px solid var(--auth-input-border, #303848)",
     background: "transparent",
-    color: "#c3c9d4",
+    color: "var(--auth-sub, #8b93a3)",
     fontSize: 13,
     textAlign: "center",
     textDecoration: "none",
@@ -88,7 +88,7 @@ const loginStyles: Record<string, React.CSSProperties> = {
   error: { color: "#f87171", fontSize: 13, marginTop: 12 },
   divider: { margin: "20px 0 4px", borderTop: "1px solid #262c38" },
   link: {
-    color: "#8b93a3",
+    color: "var(--auth-sub, #8b93a3)",
     fontSize: 13,
     display: "block",
     marginTop: 14,
@@ -154,7 +154,7 @@ function LoginForm() {
           {serverState.include_signup_link ? (
             <>
               {t("Don't have an account?")}{" "}
-              <a style={{ color: "#8b93a3" }} href={serverState.linkGenerator.signupController({})}>
+              <a style={{ color: "var(--auth-sub, #8b93a3)" }} href={serverState.linkGenerator.signupController({})}>
                 {t("Create one")}
               </a>
             </>
