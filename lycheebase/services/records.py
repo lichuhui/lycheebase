@@ -83,6 +83,7 @@ class RecordService:
             "created_by": "text",
             "created_at": "datetime",
             "updated_at": "datetime",
+            "updated_by": "text",
             **(await self.field_types(collection_id)),
         }
 
@@ -325,6 +326,7 @@ class RecordService:
             "id": record_id,
             "account_id": account_id,
             "created_by": created_by,
+            "updated_by": created_by,
             **normalized,
         }
         columns: list[str] = []
@@ -385,7 +387,7 @@ class RecordService:
                 await self._validate_record_data(field_types, data)
             )
 
-        columns = ["id", "account_id", "created_by"]
+        columns = ["id", "account_id", "created_by", "updated_by"]
         for normalized in normalized_all:
             for name in normalized:
                 if name not in columns:
@@ -397,6 +399,7 @@ class RecordService:
                 "id": str(ULID()),
                 "account_id": account_id,
                 "created_by": created_by,
+                "updated_by": created_by,
                 **normalized,
             }
             row_values: list[str] = []
@@ -464,6 +467,8 @@ class RecordService:
             params.append(value)
             definition = get_field_type(field_types[name])
             sets.append(f'"{name}" = ${len(params)}{definition.cast}')
+        params.append((viewer.user_id if viewer else "") or "")
+        sets.append(f'"updated_by" = ${len(params)}')
         params.append(record_id)
         params.append(account_id)
         sets.append("updated_at = now()")
@@ -856,6 +861,8 @@ class RecordService:
             params.append(value)
             definition = get_field_type(field_types[name])
             sets.append(f'"{name}" = ${len(params)}{definition.cast}')
+        params.append((viewer.user_id if viewer else "") or "")
+        sets.append(f'"updated_by" = ${len(params)}')
         sets.append("updated_at = now()")
         params.append(account_id)
         where: list[str] = ['"account_id" = $' + str(len(params))]

@@ -18,7 +18,7 @@ from lycheebase.models import Collection, CollectionField
 from lycheebase.services.types import get_field_type
 IDENTIFIER_RE = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 
-SYSTEM_COLUMNS = ("id", "account_id", "created_by", "created_at", "updated_at")
+SYSTEM_COLUMNS = ("id", "account_id", "created_by", "created_at", "updated_at", "updated_by")
 
 
 def validate_identifier(name: str, kind: str = "name") -> str:
@@ -197,6 +197,7 @@ class SchemaEngine:
             'account_id text NOT NULL, '
             'created_by text NOT NULL, '
             'created_at timestamptz NOT NULL DEFAULT now(), '
+            "updated_by text NOT NULL DEFAULT '', "
             'updated_at timestamptz NOT NULL DEFAULT now()'
             f'{", " + column_sql if column_sql else ""})'
         )
