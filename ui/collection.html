@@ -14,6 +14,10 @@
   @keyframes spinOnce { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   .field-card .chevron { transition: transform .2s ease; }
   .field-card.open .chevron { transform: rotate(180deg); }
+  .field-card.dragging { opacity: .4; }
+  .field-card.drop-before { box-shadow: 0 -3px 0 0 #3b82f6; }
+  .field-card.drop-after  { box-shadow: 0  3px 0 0 #3b82f6; }
+  .drag-handle { touch-action: none; }
   ::placeholder { color: #9ca3af; }
 </style>
 </head>
@@ -547,9 +551,13 @@ function fieldCardHtml(f, i) {
   }
 
   return `
-  <div class="field-card ${open ? 'open' : ''} border border-base-300 rounded-2xl bg-white" data-id="${f._id}">
+  <div class="field-card ${open ? 'open' : ''} border border-base-300 rounded-2xl bg-white transition-shadow" data-id="${f._id}"
+      ondragover="onDragOverCard(event,'${f._id}')" ondragleave="onDragLeaveCard(event)" ondrop="onDropCard(event,'${f._id}')">
     <div class="flex items-center gap-2 px-3 py-3">
-      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/30 cursor-grab shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M8 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 22a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg>
+      <span class="drag-handle shrink-0 p-1 -m-1 cursor-grab active:cursor-grabbing" draggable="true"
+        title="Drag to reorder" ondragstart="onDragStart(event,'${f._id}')" ondragend="onDragEnd(event)">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/30" fill="currentColor" viewBox="0 0 24 24"><path d="M8 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 22a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg>
+      </span>
       <div class="flex flex-col -space-y-1 w-7 shrink-0">
         <button class="btn btn-ghost btn-xs btn-square ${i === 0 ? 'invisible' : ''}" title="Move up" onclick="moveField('${f._id}',-1)">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19.5v-15m0 0-6.75 6.75M12 4.5l6.75 6.75"/></svg>
@@ -592,6 +600,56 @@ function fieldCardHtml(f, i) {
       ${optionsHtml}
     </div>
   </div>`;
+}
+
+/* ================= DRAG & DROP REORDER ================= */
+let dragId = null;
+
+function onDragStart(e, id) {
+  dragId = id;
+  e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', id); } catch (_) {}
+  const card = e.target.closest('.field-card');
+  if (card) requestAnimationFrame(() => card.classList.add('dragging'));
+}
+
+function onDragOverCard(e, id) {
+  if (!dragId || dragId === id) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const card = e.currentTarget;
+  const rect = card.getBoundingClientRect();
+  const before = (e.clientY - rect.top) < rect.height / 2;
+  card.classList.toggle('drop-before', before);
+  card.classList.toggle('drop-after', !before);
+}
+
+function onDragLeaveCard(e) {
+  e.currentTarget.classList.remove('drop-before', 'drop-after');
+}
+
+function onDropCard(e, id) {
+  e.preventDefault();
+  const card = e.currentTarget;
+  const before = card.classList.contains('drop-before');
+  card.classList.remove('drop-before', 'drop-after');
+  if (!dragId || dragId === id) { dragId = null; return; }
+  const from = modalFields.findIndex(f => f._id === dragId);
+  const to = modalFields.findIndex(f => f._id === id);
+  if (from < 0 || to < 0) { dragId = null; return; }
+  const [moved] = modalFields.splice(from, 1);
+  let insertAt = before ? to : to + 1;
+  if (from < insertAt) insertAt--;
+  insertAt = Math.max(0, Math.min(insertAt, modalFields.length));
+  modalFields.splice(insertAt, 0, moved);
+  dragId = null;
+  renderFieldRows();
+}
+
+function onDragEnd(e) {
+  dragId = null;
+  document.querySelectorAll('.field-card').forEach(c =>
+    c.classList.remove('dragging', 'drop-before', 'drop-after'));
 }
 
 function toggleFieldCard(id) {

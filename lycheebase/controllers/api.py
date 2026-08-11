@@ -60,6 +60,23 @@ class AddFieldsRequest(BaseModel):
     fields: list[FieldDef]
 
 
+
+class UpdateCollectionRequest(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    is_public: bool | None = None
+
+
+class RemoveFieldRequest(BaseModel):
+    field_name: str
+
+
+class UpdateFieldRequest(BaseModel):
+    field_name: str
+    required: bool | None = None
+    unique: bool | None = None
+
+
 class DeleteCollectionRequest(BaseModel):
     collection_id: str
 
@@ -322,6 +339,73 @@ async def api_add_fields(
     except (ValueError, QueryError) as exc:
         raise _as_http_error(exc) from exc
     return {"fields": [f.model_dump(mode="json") for f in created]}
+
+
+@router.post("/collections/{collection_id}/update")
+async def api_update_collection(
+    collection_id: str,
+    request: UpdateCollectionRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = _require_account(await _default_account_id(db, user.id))
+    engine = SchemaEngine(db)
+    collection = await engine.get_collection(account_id, collection_id)
+    if collection is None:
+        raise HTTPException(status_code=404, detail="collection not found")
+    try:
+        updated = await engine.update_collection(
+            collection,
+            name=request.name,
+            description=request.description,
+            is_public=request.is_public,
+        )
+    except (ValueError, QueryError) as exc:
+        raise _as_http_error(exc) from exc
+    return updated.model_dump(mode="json")
+
+
+@router.post("/collections/{collection_id}/fields/remove")
+async def api_remove_field(
+    collection_id: str,
+    request: RemoveFieldRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = _require_account(await _default_account_id(db, user.id))
+    engine = SchemaEngine(db)
+    collection = await engine.get_collection(account_id, collection_id)
+    if collection is None:
+        raise HTTPException(status_code=404, detail="collection not found")
+    try:
+        await engine.remove_field(collection, request.field_name)
+    except (ValueError, QueryError) as exc:
+        raise _as_http_error(exc) from exc
+    return {"ok": True}
+
+
+@router.post("/collections/{collection_id}/fields/update")
+async def api_update_field(
+    collection_id: str,
+    request: UpdateFieldRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = _require_account(await _default_account_id(db, user.id))
+    engine = SchemaEngine(db)
+    collection = await engine.get_collection(account_id, collection_id)
+    if collection is None:
+        raise HTTPException(status_code=404, detail="collection not found")
+    try:
+        field = await engine.update_field(
+            collection,
+            request.field_name,
+            required=request.required,
+            unique=request.unique,
+        )
+    except (ValueError, QueryError) as exc:
+        raise _as_http_error(exc) from exc
+    return field.model_dump(mode="json")
 
 
 @router.post("/collections/delete")

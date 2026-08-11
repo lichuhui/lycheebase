@@ -144,13 +144,29 @@ _ALLOWED_COMPUTED_FUNCS = frozenset(
 )
 
 
-def _column_def(field: dict[str, Any]) -> str:
+def _column_def(field: dict[str, Any], with_default: bool = False) -> str:
     definition = get_field_type(field["type"])
     parts = [f'"{field["name"]}"', definition.sql]
     if field["required"]:
         parts.append("NOT NULL")
     if field["unique"]:
         parts.append("UNIQUE")
+    # ALTER TABLE ADD COLUMN on a table with existing rows needs a DEFAULT
+    # to backfill NULLs before NOT NULL can apply.
+    if with_default and field["required"]:
+        parts.append(
+            "DEFAULT "
+            + {
+                "number": "0",
+                "money": "0",
+                "interval": "0",
+                "boolean": "false",
+                "datetime": "now()",
+                "date": "now()",
+                "json": "'{}'",
+                "jsonb": "'{}'",
+            }.get(field["type"], "''")
+        )
     return " ".join(parts)
 
 
@@ -255,7 +271,7 @@ class SchemaEngine:
                     )
                 await self.db.conn.execute(
                     f'ALTER TABLE "{collection.physical_table}" '
-                    f'ADD COLUMN {_column_def(field)}'
+                    f"ADD COLUMN {_column_def(field, with_default=True)}"
                 )
                 record = CollectionField(
                     collection_id=collection.id,
@@ -270,6 +286,118 @@ class SchemaEngine:
                 created.append(record)
         await self.db.insert(created)
         return created
+
+    async def update_collection(
+        self,
+        collection: Collection,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+        is_public: bool | None = None,
+    ) -> Collection:
+        """Update collection metadata (name/description/is_public)."""
+        if name is not None and name != collection.name:
+            if not name or not name.replace("_", "").isalnum():
+                raise ValueError("name must be letters, numbers, underscores")
+            dupe = await self.db.conn.fetchval(
+                "SELECT 1 FROM collection WHERE name = $1 AND account_id = $2 "
+                "AND id != $3 AND is_deleted = FALSE",
+                name,
+                collection.account_id,
+                collection.id,
+            )
+            if dupe:
+                raise ValueError(f"collection {name!r} already exists")
+        sets: list[str] = []
+        params: list[Any] = []
+        if name is not None and name != collection.name:
+            params.append(name)
+            sets.append(f"name = ${len(params)}")
+        if description is not None:
+            params.append(description)
+            sets.append(f"description = ${len(params)}")
+        if is_public is not None:
+            params.append(is_public)
+            sets.append(f"is_public = ${len(params)}")
+        if sets:
+            params.append(collection.id)
+            await self.db.conn.execute(
+                f"UPDATE collection SET {', '.join(sets)} WHERE id = ${len(params)}",
+                *params,
+            )
+        return await self.get_collection(collection.account_id, collection.id)
+
+    async def remove_field(self, collection: Collection, field_name: str) -> None:
+        """Drop a user-defined column + its metadata."""
+        row = await self.db.conn.fetchrow(
+            "SELECT id FROM collection_field "
+            "WHERE collection_id = $1 AND name = $2",
+            collection.id,
+            field_name,
+        )
+        if row is None:
+            raise ValueError(f"field {field_name!r} not found")
+        async with self.db.conn.transaction():
+            await self.db.conn.execute(
+                f'ALTER TABLE "{collection.physical_table}" '
+                f'DROP COLUMN IF EXISTS "{field_name}"'
+            )
+            await self.db.conn.execute(
+                "DELETE FROM collection_field WHERE id = $1", row["id"]
+            )
+
+    async def update_field(
+        self,
+        collection: Collection,
+        field_name: str,
+        *,
+        required: bool | None = None,
+        unique: bool | None = None,
+    ) -> CollectionField:
+        """Toggle required (NOT NULL) / unique constraint on a column."""
+        row = await self.db.conn.fetchrow(
+            "SELECT * FROM collection_field "
+            "WHERE collection_id = $1 AND name = $2",
+            collection.id,
+            field_name,
+        )
+        if row is None:
+            raise ValueError(f"field {field_name!r} not found")
+        field = _collection_field_from_row(row)
+        async with self.db.conn.transaction():
+            if required is not None and required != field.required:
+                action = "SET NOT NULL" if required else "DROP NOT NULL"
+                await self.db.conn.execute(
+                    f'ALTER TABLE "{collection.physical_table}" '
+                    f'ALTER COLUMN "{field_name}" {action}'
+                )
+                await self.db.conn.execute(
+                    "UPDATE collection_field SET required = $1 "
+                    "WHERE collection_id = $2 AND name = $3",
+                    required,
+                    collection.id,
+                    field_name,
+                )
+                field.required = required
+            if unique is not None and unique != field.unique:
+                index_name = f"uq_{collection.physical_table}_{field_name}"
+                if unique:
+                    await self.db.conn.execute(
+                        f'CREATE UNIQUE INDEX IF NOT EXISTS "{index_name}" '
+                        f'ON "{collection.physical_table}" ("{field_name}") '
+                        "WHERE account_id IS NOT NULL"
+                    )
+                else:
+                    await self.db.conn.execute(f'DROP INDEX IF EXISTS "{index_name}"')
+                await self.db.conn.execute(
+                    "UPDATE collection_field SET unique = $1 "
+                    "WHERE collection_id = $2 AND name = $3",
+                    unique,
+                    collection.id,
+                    field_name,
+                )
+                field.unique = unique
+        return field
 
     async def delete_collection(self, collection: Collection) -> int:
         """Two-phase delete, phase 1: soft-delete metadata, keep the table."""

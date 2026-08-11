@@ -459,6 +459,21 @@ const DICT_ZH: Record<string, string> = {
   "Create account": "创建账户",
   "Creating account…": "创建中…",
   "Passwords do not match.": "两次输入的密码不一致。",
+ "Select a collection to manage fields and records.": "选择一个集合以管理字段和记录。",
+ "Edit collection": "编辑集合",
+ "Add field": "添加字段",
+ "field_name": "字段名",
+ "Required": "必填",
+ "Unique": "唯一",
+ "No fields yet.": "暂无字段。",
+ "No records yet.": "暂无记录。",
+ "Type": "类型",
+ "Updated": "更新于",
+ "Refresh": "刷新",
+ "Description": "描述",
+ "New record": "新建记录",
+ "Edit record": "编辑记录",
+ "record(s)": "记录",
 };
 
 type Locale = "en" | "zh";
