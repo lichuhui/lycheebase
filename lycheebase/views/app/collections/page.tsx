@@ -1,12 +1,29 @@
 // @ts-nocheck
-// Collections: two-pane manager (sidebar list + detail) with full CRUD —
-// collection create/edit/delete, field add/remove/toggle, record
-// list/create/update/delete + cursor pagination (collection.html clone).
+// Collections — full clone of ui/collection.html: sidebar list + detail
+// pane, modal-based create/edit schema (field editor table with
+// REFERENCE/COMPUTED expansion, PII/Encrypted toggles, drag reorder),
+// import/export JSON, toast feedback. Backed by the collections APIs.
 import { useEffect, useRef, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
+
+type Field = {
+  _id?: string;
+  name: string;
+  type: string;
+  required: boolean;
+  unique: boolean;
+  indexed?: boolean;
+  defaultValue?: string;
+  pii?: boolean;
+  encrypted?: boolean;
+  refCollection?: string;
+  onDelete?: string;
+  expression?: string;
+  returnType?: string;
+};
 
 type Collection = {
   id: string;
@@ -15,46 +32,64 @@ type Collection = {
   description: string | null;
   is_public: boolean;
   created_at: string;
-  fields?: Field[];
+  fields?: Array<{ name: string; type: string; field_type?: string; required: boolean; unique: boolean; options?: Record<string, unknown> }>;
 };
 
-type Field = {
-  id?: string;
-  name: string;
-  field_type: string;
-  required: boolean;
-  unique: boolean;
+const UPPER_TYPES = ["TEXT", "NUMBER", "BOOLEAN", "DATE", "DATETIME", "EMAIL", "URL", "JSON", "ENUM", "REFERENCE", "COMPUTED"];
+const TYPE_LABELS: Record<string, string> = {
+  TEXT: "Text", NUMBER: "Number", BOOLEAN: "Boolean", DATE: "Date", DATETIME: "Datetime",
+  EMAIL: "Email", URL: "URL", JSON: "JSON", ENUM: "Enum", REFERENCE: "Reference", COMPUTED: "Computed",
 };
-
-type RecordRow = Record<string, unknown> & { id: string };
-
-const FIELD_TYPES = [
-  "text",
-  "number",
-  "boolean",
-  "datetime",
-  "date",
-  "email",
-  "url",
-  "json",
-  "jsonb",
-  "reference",
-  "file",
-  "inet",
-  "cidr",
-  "macaddr",
-  "uuid",
-  "money",
-  "interval",
+const ON_DELETE_OPTIONS: Array<[string, string]> = [["RESTRICT", "Restrict"], ["CASCADE", "Cascade"], ["SET_NULL", "Set Null"]];
+const RETURN_TYPES = ["TEXT", "NUMBER", "BOOLEAN", "DATE", "DATETIME", "JSON"];
+const SYSTEM_FIELDS = [
+  { name: "id", type: "TEXT", notes: "Primary key" },
+  { name: "account_id", type: "TEXT", notes: "Tenant isolation (NOT NULL)" },
+  { name: "created_at", type: "DATETIME", notes: "Audit" },
+  { name: "created_by", type: "TEXT", notes: "Audit" },
+  { name: "updated_at", type: "DATETIME", notes: "Audit" },
+  { name: "updated_by", type: "TEXT", notes: "Audit" },
 ];
 
-const SYSTEM_FIELDS = ["id", "account_id", "created_by", "created_at", "updated_at", "updated_by"];
+const toUpper = (t: string) => (t ? t.toUpperCase() : "TEXT");
+const toLower = (t: string) => (t ? t.toLowerCase() : "text");
 
-const fmt = (v: unknown): string => {
-  if (v === null || v === undefined) return "—";
-  if (typeof v === "object") return JSON.stringify(v);
-  return String(v);
-};
+const lockSvg = (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="inline mr-1.5 text-base-content/50 -mt-0.5">
+    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+  </svg>
+);
+const dbSvg = (cls: string) => (
+  <svg xmlns="http://www.w3.org/2000/svg" className={cls} fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+    <ellipse cx="12" cy="5" rx="9" ry="3" />
+    <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
+    <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+  </svg>
+);
+const plusSvg = (
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+  </svg>
+);
+const editSvg = (
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+  </svg>
+);
+const trashSvg = (
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+  </svg>
+);
+const gripSvg = (
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/30" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+  </svg>
+);
+
+let uid = 0;
+const nextId = () => `f${++uid}`;
 
 export default function CollectionsPage() {
   const { t } = useI18n();
@@ -63,27 +98,24 @@ export default function CollectionsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
-  const [fields, setFields] = useState<Field[]>([]);
-  const [records, setRecords] = useState<RecordRow[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [cursorStack, setCursorStack] = useState<string[]>([]);
-  const [loadingRecs, setLoadingRecs] = useState(false);
-  // create/edit modal
+  const [toasts, setToasts] = useState<Array<{ id: number; msg: string; type: string }>>([]);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  // modal
   const [modalOpen, setModalOpen] = useState(false);
-  const [editId, setEditId] = useState<string | null>(null);
+  const [modalMode, setModalMode] = useState<"create" | "edit">("create");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [isPublic, setIsPublic] = useState(false);
-  const [newFields, setNewFields] = useState<Array<{ name: string; type: string; required: boolean; unique: boolean }>>([
-    { name: "", type: "text", required: false, unique: false },
-  ]);
-  // add-field row
-  const [addField, setAddField] = useState({ name: "", type: "text", required: false, unique: false });
-  // record form
-  const [recForm, setRecForm] = useState<Record<string, string>>({});
-  const [editingRec, setEditingRec] = useState<string | null>(null);
-  const [recFormError, setRecFormError] = useState("");
-  const listLoading = useRef(false);
+  const [nameError, setNameError] = useState(false);
+  const [modalFields, setModalFields] = useState<Field[]>([]);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const toast = (msg: string, type = "success") => {
+    const id = Date.now() + Math.random();
+    setToasts((s) => [...s, { id, msg, type }]);
+    setTimeout(() => setToasts((s) => s.filter((x) => x.id !== id)), 2600);
+  };
 
   const loadCollections = async (keepSelection = true) => {
     try {
@@ -103,553 +135,747 @@ export default function CollectionsPage() {
   }, []);
 
   const selected = collections.find((c) => c.id === selectedId) ?? null;
+  const filtered = collections.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
 
-  const loadFields = async (collectionId: string) => {
-    // Always fetch the latest field list from the API — reading from the
-    // `collections` state here races with async setCollections updates.
-    try {
-      const r = await apiPost<{ collections: Collection[] }>("/api/v1/collections/list", {});
-      const col = r.collections.find((c) => c.id === collectionId);
-      setFields(col?.fields ?? []);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
-
-  const loadRecords = async (collectionId: string, cursor?: string | null, back = false) => {
-    setLoadingRecs(true);
-    try {
-      const r = await apiPost<{ records: RecordRow[]; next_cursor: string | null }>(
-        `/api/v1/collections/${collectionId}/records/list`,
-        { limit: 50, cursor: cursor ?? undefined }
-      );
-      setRecords(r.records);
-      setNextCursor(r.next_cursor);
-      if (back) {
-        setCursorStack((s) => s.slice(0, -1));
-      } else if (cursor) {
-        setCursorStack((s) => [...s, cursor]);
-      }
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setLoadingRecs(false);
-    }
-  };
-
-  const selectCollection = async (id: string) => {
-    setSelectedId(id);
-    setError("");
-    await loadFields(id);
-    setCursorStack([]);
-    await loadRecords(id, null);
-  };
-
-  // ---- collection CRUD ----
+  // ---- modal ----
   const openCreate = () => {
-    setEditId(null);
+    setModalMode("create");
+    setEditingId(null);
     setName("");
-    setDescription("");
-    setIsPublic(false);
-    setNewFields([{ name: "", type: "text", required: false, unique: false }]);
+    setNameError(false);
+    setModalFields([]);
+    setExpandedIds(new Set());
     setModalOpen(true);
   };
 
-  const openEdit = () => {
-    if (!selected) return;
-    setEditId(selected.id);
-    setName(selected.name);
-    setDescription(selected.description ?? "");
-    setIsPublic(selected.is_public);
-    setNewFields(
-      (selected.fields ?? []).map((f) => ({
+  const openEdit = (id: string) => {
+    const col = collections.find((c) => c.id === id);
+    if (!col) return;
+    setModalMode("edit");
+    setEditingId(id);
+    setName(col.name);
+    setNameError(false);
+    setModalFields(
+      (col.fields ?? []).map((f) => ({
+        _id: nextId(),
         name: f.name,
-        type: f.field_type,
+        type: toUpper(f.type || f.field_type || "TEXT"),
         required: f.required,
         unique: f.unique,
+        defaultValue: f.options?.default_value != null ? String(f.options.default_value) : "",
+        refCollection: f.options?.collection ? String(f.options.collection) : "",
+        expression: f.options?.expression ? String(f.options.expression) : "",
       }))
     );
+    setExpandedIds(new Set());
     setModalOpen(true);
   };
 
+  const addFieldRow = () =>
+    setModalFields([...modalFields, { _id: nextId(), name: "", type: "TEXT", required: false, unique: false }]);
+
+  const updateField = (id: string, patch: Partial<Field>) =>
+    setModalFields(modalFields.map((f) => (f._id === id ? { ...f, ...patch } : f)));
+
+  const removeFieldRow = (id: string) => setModalFields(modalFields.filter((f) => f._id !== id));
+
+  const toggleExpanded = (id: string) => {
+    const next = new Set(expandedIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setExpandedIds(next);
+  };
+
+  const changeFieldType = (id: string, type: string) => {
+    updateField(id, { type, refCollection: undefined, expression: undefined, returnType: undefined });
+  };
+
+  // drag reorder (HTML5 DnD)
+  const moveField = (from: number, to: number) => {
+    const arr = [...modalFields];
+    const [item] = arr.splice(from, 1);
+    arr.splice(to, 0, item);
+    setModalFields(arr);
+  };
+
+  // ---- save (create / edit diff) ----
   const saveCollection = async () => {
-    setError("");
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setNameError(true);
+      return;
+    }
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(trimmed)) {
+      toast(t("Name must start with a letter/underscore and contain only letters, numbers, underscores"), "error");
+      return;
+    }
+    if (collections.some((c) => c.name === trimmed && c.id !== editingId)) {
+      toast(t('A collection named "{name}" already exists', { name: trimmed }), "error");
+      return;
+    }
+    const fields = modalFields.filter((f) => f.name.trim());
+    const names = fields.map((f) => f.name.trim());
+    if (new Set(names).size !== names.length) {
+      toast(t("Field names must be unique"), "error");
+      return;
+    }
+    if (names.some((n) => SYSTEM_FIELDS.some((s) => s.name === n))) {
+      toast(t('"{name}" is a reserved system field name', { name: names.find((n) => SYSTEM_FIELDS.some((s) => s.name === n)) }), "error");
+      return;
+    }
+    for (const f of fields) {
+      if (f.type === "REFERENCE" && !f.refCollection) {
+        toast(t('Reference field "{name}" requires a target collection', { name: f.name }), "error");
+        return;
+      }
+      if (f.type === "COMPUTED" && !(f.expression || "").trim()) {
+        toast(t('Computed field "{name}" requires an expression', { name: f.name }), "error");
+        return;
+      }
+    }
     try {
-      if (editId) {
-        await apiPost(`/api/v1/collections/${editId}/update`, {
-          name: name || undefined,
-          description: description || undefined,
-          is_public: isPublic,
+      if (modalMode === "edit" && editingId) {
+        const oldFields = selected?.fields ?? [];
+        const oldNames = oldFields.map((f) => f.name);
+        const newNames = names;
+        // renames / type changes are not supported by the backend — block them
+        const changedType = fields.find((f) => {
+          const old = oldFields.find((o) => o.name === f.name.trim());
+          return old && toLower(f.type) !== (old.type || old.field_type);
         });
+        if (changedType) {
+          toast(t("Changing a field type is not supported — delete and re-add the field."), "error");
+          return;
+        }
+        await apiPost(`/api/v1/collections/${editingId}/update`, {
+          name: trimmed,
+          description: selected?.description || undefined,
+          is_public: selected?.is_public,
+        });
+        // diff: removed, added, toggled
+        const removed = oldNames.filter((n) => !newNames.includes(n));
+        for (const n of removed) {
+          await apiPost(`/api/v1/collections/${editingId}/fields/remove`, { field_name: n });
+        }
+        const added = fields.filter((f) => !oldNames.includes(f.name.trim()));
+        if (added.length) {
+          await apiPost(`/api/v1/collections/${editingId}/fields/add`, {
+            fields: added.map((f) => ({
+              name: f.name.trim(),
+              type: toLower(f.type),
+              required: f.required,
+              unique: f.unique,
+              default: f.defaultValue || undefined,
+              options: {
+                ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete } : {}),
+                ...(f.type === "COMPUTED" ? { expression: f.expression, return_type: f.returnType } : {}),
+              },
+            })),
+          });
+        }
+        for (const f of fields) {
+          const old = oldFields.find((o) => o.name === f.name.trim());
+          if (old && (old.required !== f.required || old.unique !== f.unique)) {
+            await apiPost(`/api/v1/collections/${editingId}/fields/update`, {
+              field_name: f.name.trim(),
+              required: f.required,
+              unique: f.unique,
+            });
+          }
+        }
+        toast(t('Collection "{name}" updated', { name: trimmed }));
       } else {
         await apiPost("/api/v1/collections/create", {
-          name,
-          description: description || undefined,
-          is_public: isPublic,
-          fields: newFields.filter((f) => f.name.trim()).map((f) => ({ name: f.name.trim(), type: f.type, required: f.required, unique: f.unique })),
+          name: trimmed,
+          is_public: false,
+          fields: fields.map((f) => ({
+            name: f.name.trim(),
+            type: toLower(f.type),
+            required: f.required,
+            unique: f.unique,
+            default: f.defaultValue || undefined,
+            options: {
+              ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete } : {}),
+              ...(f.type === "COMPUTED" ? { expression: f.expression, return_type: f.returnType } : {}),
+            },
+          })),
         });
+        toast(t('Collection "{name}" created', { name: trimmed }));
       }
       setModalOpen(false);
       await loadCollections();
     } catch (err) {
       setError((err as Error).message);
+      toast((err as Error).message, "error");
     }
   };
 
   const deleteCollection = async (c: Collection) => {
-    if (!window.confirm(`Delete collection "${c.name}"?`)) return;
+    if (!window.confirm(t("Delete collection \"{name}\"?", { name: c.name }))) return;
     try {
       await apiPost("/api/v1/collections/delete", { collection_id: c.id });
       if (selectedId === c.id) setSelectedId(null);
       await loadCollections();
+      toast(t('Collection "{name}" deleted', { name: c.name }), "info");
     } catch (err) {
       setError((err as Error).message);
     }
   };
 
-  // ---- field ops ----
-  const addFieldToCollection = async () => {
-    if (!selected || !addField.name.trim()) return;
+  // ---- import / export JSON ----
+  const exportJSON = () => {
+    const payload = { version: 1, collections };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "collections.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const importJSON = async (file: File) => {
     try {
-      await apiPost(`/api/v1/collections/${selected.id}/fields/add`, {
-        fields: [{ name: addField.name.trim(), type: addField.type, required: addField.required, unique: addField.unique }],
-      });
-      setAddField({ name: "", type: "text", required: false, unique: false });
-      await loadCollections();
-      await loadFields(selected.id);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
-
-  const removeField = async (f: Field) => {
-    if (!selected) return;
-    if (!window.confirm(`Remove field "${f.name}"? Data in this column is dropped.`)) return;
-    try {
-      await apiPost(`/api/v1/collections/${selected.id}/fields/remove`, { field_name: f.name });
-      await loadCollections();
-      await loadFields(selected.id);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
-
-  const toggleField = async (f: Field, key: "required" | "unique") => {
-    if (!selected) return;
-    try {
-      await apiPost(`/api/v1/collections/${selected.id}/fields/update`, {
-        field_name: f.name,
-        [key]: !f[key],
-      });
-      await loadCollections();
-      await loadFields(selected.id);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
-
-  // ---- record CRUD ----
-  const resetRecForm = () => {
-    setRecForm({});
-    setEditingRec(null);
-    setRecFormError("");
-  };
-
-  const startCreateRecord = () => {
-    setEditingRec("");
-    setRecForm({});
-    setRecFormError("");
-  };
-
-  const startEditRecord = (r: RecordRow) => {
-    setEditingRec(r.id);
-    const form: Record<string, string> = {};
-    for (const f of fields) {
-      const v = r[f.name];
-      form[f.name] = v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
-    }
-    setRecForm(form);
-    setRecFormError("");
-  };
-
-  const saveRecord = async () => {
-    if (!selected) return;
-    setRecFormError("");
-    try {
-      const data: Record<string, unknown> = {};
-      for (const f of fields) {
-        const raw = recForm[f.name] ?? "";
-        if (!raw) continue;
-        if (f.field_type === "number" || f.field_type === "money" || f.field_type === "interval") data[f.name] = Number(raw);
-        else if (f.field_type === "boolean") data[f.name] = raw === "true" || raw === "1";
-        else if (f.field_type === "json" || f.field_type === "jsonb") {
-          try {
-            data[f.name] = JSON.parse(raw);
-          } catch {
-            setRecFormError(`${f.name}: invalid JSON`);
-            return;
-          }
-        } else data[f.name] = raw;
+      const data = JSON.parse(await file.text());
+      const list: Collection[] = Array.isArray(data) ? data : data.collections ?? [];
+      for (const c of list) {
+        await apiPost("/api/v1/collections/create", {
+          name: c.name,
+          description: c.description || undefined,
+          is_public: c.is_public ?? false,
+          fields: (c.fields ?? []).map((f: Record<string, unknown>) => ({
+            name: f.name,
+            type: toLower(String(f.type ?? "TEXT")),
+            required: !!f.required,
+            unique: !!f.unique,
+            default: f.defaultValue || f.default || undefined,
+            options: typeof f.options === "object" && f.options ? f.options : undefined,
+          })),
+        });
       }
-      if (editingRec) {
-        await apiPost(`/api/v1/collections/${selected.id}/records/update`, { data: { ...data, id: editingRec } });
-      } else {
-        await apiPost(`/api/v1/collections/${selected.id}/records/create`, { data });
-      }
-      resetRecForm();
-      await loadRecords(selected.id, null);
-      setCursorStack([]);
+      await loadCollections();
+      toast(t("Imported {n} collection(s)", { n: list.length }));
     } catch (err) {
-      setRecFormError((err as Error).message);
+      toast(t("Import failed: {msg}", { msg: (err as Error).message }), "error");
     }
   };
 
-  const deleteRecord = async (r: RecordRow) => {
-    if (!selected) return;
-    if (!window.confirm("Delete this record?")) return;
-    try {
-      await apiPost(`/api/v1/collections/${selected.id}/records/delete`, { record_id: r.id });
-      await loadRecords(selected.id, null);
-      setCursorStack([]);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
-
-  const filtered = collections.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
-  const visibleFields = fields.filter((f) => !SYSTEM_FIELDS.includes(f.name));
-
-  const sidebarItem = (c: Collection) => (
-    <div
-      key={c.id}
-      className={`group flex items-center justify-between rounded-lg px-3 py-2 cursor-pointer text-sm ${
-        c.id === selectedId ? "bg-primary/10 text-primary font-medium" : "hover:bg-base-200"
-      }`}
-      onClick={() => selectCollection(c.id)}
-    >
-      <span className="truncate">{c.name}</span>
-      <button
-        type="button"
-        className="opacity-0 group-hover:opacity-100 btn btn-ghost btn-xs btn-square text-error"
-        title={t("Delete")}
-        onClick={(e) => {
-          e.stopPropagation();
-          deleteCollection(c);
-        }}
-      >
-        ✕
-      </button>
+  // ---- render pieces ----
+  const systemTable = () => (
+    <div className="overflow-x-auto mt-4">
+      <table className="table">
+        <thead>
+          <tr className="border-b border-base-300">
+            <th className="text-sm font-bold">{t("Name")}</th>
+            <th className="text-sm font-bold">{t("Type")}</th>
+            <th className="text-sm font-bold">{t("Notes")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SYSTEM_FIELDS.map((f) => (
+            <tr key={f.name} className="border-b border-base-200 last:border-0">
+              <td className="py-3.5">
+                {lockSvg}
+                <span className="font-mono text-sm">{f.name}</span>
+              </td>
+              <td className="py-3.5">
+                <span className="font-mono text-sm text-base-content/70">{f.type}</span>
+              </td>
+              <td className="py-3.5 text-sm text-base-content/70">{f.notes}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 
-  return (
-    <ConsoleShell active="/collections">
-      <h1>{t("Collections")}</h1>
-      <p className="muted">{serverState.app_name}</p>
-      <ErrorNote message={error} />
+  const fieldsHeader = () => (
+    <div className="flex items-center gap-2 px-3 pb-1.5 border-b border-base-200 mb-1">
+      <div className="w-4 shrink-0" />
+      <div className="w-7 shrink-0" />
+      {["Name", "Type", "Default", "Required", "Unique", "PII", "Encrypted"].map((h, i) => (
+        <div
+          key={h}
+          className={`text-xs font-semibold text-base-content/50 whitespace-nowrap shrink-0 ${
+            i < 3 ? (i === 0 ? "w-48" : "w-36") : "w-14 text-center"
+          }`}
+        >
+          {t(h)}
+        </div>
+      ))}
+      <div className="flex-1" />
+      <div className="w-16 shrink-0" />
+    </div>
+  );
 
-      <div className="flex gap-4 items-start mt-4">
-        {/* sidebar */}
-        <div className="w-64 shrink-0 border border-base-300 rounded-2xl bg-base-100 p-3 flex flex-col gap-2">
-          <div className="flex gap-2">
-            <input
-              className="input input-sm input-bordered flex-1"
-              placeholder={t("Search…")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <button type="button" className="btn btn-sm btn-primary" onClick={openCreate} title={t("New collection")}>
-              +
+  const fieldRow = (f: Field, i: number) => {
+    const isRef = f.type === "REFERENCE";
+    const isComp = f.type === "COMPUTED";
+    const open = expandedIds.has(f._id!);
+    const typeSel = (
+      <select
+        className="select select-bordered select-sm rounded-xl w-36 shrink-0"
+        value={f.type}
+        onChange={(e) => changeFieldType(f._id!, e.target.value)}
+      >
+        {UPPER_TYPES.map((tp) => (
+          <option key={tp} value={tp}>
+            {TYPE_LABELS[tp]}
+          </option>
+        ))}
+      </select>
+    );
+    return (
+      <div key={f._id} className="flex flex-col">
+        <div
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl border transition-colors ${
+            open ? "border-primary/40 bg-primary/5" : "border-base-200 hover:border-base-300"
+          }`}
+          draggable
+          onDragStart={() => setDragIndex(i)}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={() => {
+            if (dragIndex !== null && dragIndex !== i) moveField(dragIndex, i);
+            setDragIndex(null);
+          }}
+        >
+          <div className="w-4 shrink-0">{gripSvg}</div>
+          <button type="button" className="btn btn-ghost btn-xs btn-square w-7 shrink-0" onClick={() => toggleExpanded(f._id!)}>
+            <svg xmlns="http://www.w3.org/2000/svg" className={`w-3.5 h-3.5 transition-transform ${open ? "rotate-90" : ""}`} fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+            </svg>
+          </button>
+          <input
+            className="input input-bordered input-sm rounded-xl w-48 shrink-0 font-mono"
+            placeholder="field_name"
+            value={f.name}
+            onChange={(e) => updateField(f._id!, { name: e.target.value })}
+          />
+          {typeSel}
+          <input
+            className={`input input-bordered input-sm rounded-xl w-36 shrink-0 ${isRef || isComp ? "opacity-40 pointer-events-none bg-base-100" : ""}`}
+            placeholder={isRef ? "—" : isComp ? "computed" : ""}
+            disabled={isRef || isComp}
+            value={isRef || isComp ? "" : (f.defaultValue ?? "")}
+            onChange={(e) => updateField(f._id!, { defaultValue: e.target.value })}
+          />
+          <input type="checkbox" className="checkbox checkbox-sm w-14 shrink-0 justify-self-center" checked={f.required} onChange={(e) => updateField(f._id!, { required: e.target.checked })} />
+          <input type="checkbox" className="checkbox checkbox-sm w-14 shrink-0" checked={f.unique} onChange={(e) => updateField(f._id!, { unique: e.target.checked })} />
+          <input type="checkbox" className="checkbox checkbox-sm w-14 shrink-0" checked={!!f.pii} onChange={(e) => updateField(f._id!, { pii: e.target.checked })} />
+          <input
+            type="checkbox"
+            className={`checkbox checkbox-sm w-14 shrink-0 ${isRef || isComp ? "opacity-40" : ""}`}
+            disabled={isRef || isComp}
+            checked={!!f.encrypted}
+            onChange={(e) => updateField(f._id!, { encrypted: e.target.checked })}
+          />
+          <div className="flex-1" />
+          <div className="flex gap-1 w-16 shrink-0 justify-end">
+            <button type="button" className="btn btn-ghost btn-xs btn-square text-error" onClick={() => removeFieldRow(f._id!)}>
+              {trashSvg}
             </button>
           </div>
-          <div className="flex flex-col gap-1 max-h-[50vh] overflow-y-auto">
-            {filtered.map(sidebarItem)}
-            {filtered.length === 0 ? <p className="text-sm opacity-50 px-2 py-4">{t("No collections yet.")}</p> : null}
-          </div>
         </div>
+        {isRef && open ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4 px-4 pb-3 pt-2 ml-9">
+            <div>
+              <label className="text-sm font-medium">
+                {t("Target Collection")} <span className="text-error">*</span>
+              </label>
+              <select
+                className="select select-bordered select-sm rounded-xl w-full mt-2"
+                value={f.refCollection ?? ""}
+                onChange={(e) => updateField(f._id!, { refCollection: e.target.value })}
+              >
+                <option value="" disabled>
+                  {t("Select collection")}
+                </option>
+                {collections.map((c) => (
+                  <option key={c.id} value={c.name} selected={f.refCollection === c.name}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium">{t("On Delete")}</label>
+              <select
+                className="select select-bordered select-sm rounded-xl w-full mt-2"
+                value={f.onDelete || "RESTRICT"}
+                onChange={(e) => updateField(f._id!, { onDelete: e.target.value })}
+              >
+                {ON_DELETE_OPTIONS.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        ) : null}
+        {isComp && open ? (
+          <div className="px-4 pb-3 pt-2 ml-9">
+            <div>
+              <label className="text-sm font-medium">
+                {t("Expression")} <span className="text-error">*</span>
+              </label>
+              <textarea
+                rows={3}
+                placeholder="concat(first_name, ' ', last_name)"
+                className="textarea textarea-bordered textarea-sm rounded-xl w-full mt-2 font-mono text-sm"
+                value={f.expression ?? ""}
+                onChange={(e) => updateField(f._id!, { expression: e.target.value })}
+              />
+            </div>
+            <div className="mt-4 max-w-xs">
+              <label className="text-sm font-medium">
+                {t("Return Type")} <span className="text-error">*</span>
+              </label>
+              <select
+                className="select select-bordered select-sm rounded-xl w-full mt-2"
+                value={f.returnType ?? "TEXT"}
+                onChange={(e) => updateField(f._id!, { returnType: e.target.value })}
+              >
+                {RETURN_TYPES.map((rt) => (
+                  <option key={rt} value={rt}>
+                    {TYPE_LABELS[rt]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  };
 
-        {/* detail */}
-        <div className="flex-1 min-w-0 flex flex-col gap-4">
-          {!selected ? (
-            <Card>
-              <p className="muted">{t("Select a collection to manage fields and records.")}</p>
-            </Card>
-          ) : (
-            <>
-              {/* header */}
-              <Card>
-                <div className="flex items-center justify-between flex-wrap gap-2">
+  return (
+    <ConsoleShell active="/collections">
+      <ErrorNote message={error} />
+      <div className="flex h-[calc(100vh-120px)] overflow-hidden -mx-6 -mt-2">
+        {/* sidebar */}
+        <aside className={`${sidebarHidden ? "hidden" : "w-72"} shrink-0 border-r border-base-300 flex flex-col transition-all duration-200 bg-base-100`}>
+          <div className="flex items-center justify-between px-4 h-14 border-b border-base-300">
+            <span className="font-bold text-lg">{t("Collections")}</span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm btn-square"
+                title={t("Refresh")}
+                onClick={() => loadCollections()}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                </svg>
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm btn-square" title={t("Collapse sidebar")} onClick={() => setSidebarHidden(true)}>
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div className="px-4 pt-4 space-y-4">
+            <label className="input input-bordered flex items-center gap-2 w-full rounded-xl bg-base-100 h-10">
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-50" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+              </svg>
+              <input type="text" className="grow bg-transparent outline-none" placeholder={t("Search collections...")} value={search} onChange={(e) => setSearch(e.target.value)} />
+            </label>
+            <button type="button" className="btn btn-neutral w-full rounded-xl h-11" onClick={openCreate}>
+              {plusSvg} {t("Create blank collection")}
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+            {filtered.length === 0 ? (
+              <div className="flex flex-col items-center justify-center pt-16 text-center">
+                {dbSvg("w-14 h-14 text-base-300")}
+                <p className="mt-3 text-base-content/50">{collections.length ? t("No matches found") : t("No collections yet")}</p>
+              </div>
+            ) : (
+              filtered.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setSelectedId(c.id)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
+                    c.id === selectedId ? "bg-neutral text-white" : "hover:bg-base-200"
+                  }`}
+                >
+                  {dbSvg(`w-5 h-5 ${c.id === selectedId ? "text-white/80" : "text-base-content/50"}`)}
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-mono text-sm font-medium truncate">{c.name}</span>
+                    <span className={`block text-xs ${c.id === selectedId ? "text-white/60" : "text-base-content/50"}`}>
+                      {c.fields?.length ?? 0} {t("field(s)")}
+                    </span>
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        </aside>
+        {sidebarHidden ? (
+          <button type="button" className="absolute top-4 left-4 z-20 btn btn-ghost btn-sm btn-square bg-base-100 shadow border border-base-300" title={t("Expand sidebar")} onClick={() => setSidebarHidden(false)}>
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+            </svg>
+          </button>
+        ) : null}
+
+        {/* main */}
+        <main className="flex-1 flex flex-col min-w-0 relative">
+          <div className="flex items-center justify-end gap-3 h-14 px-6 border-b border-base-300">
+            <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={exportJSON}>
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+              </svg>
+              {t("Export JSON")}
+            </button>
+            <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={() => fileRef.current?.click()}>
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15m0-3-3-3m0 0-3 3m3-3V15" />
+              </svg>
+              {t("Import JSON")}
+            </button>
+            <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => e.target.files?.[0] && importJSON(e.target.files[0])} />
+          </div>
+
+          <div className="flex-1 overflow-y-auto">
+            {!selected ? (
+              <div className="flex flex-col items-center justify-center h-full text-center">
+                {dbSvg("w-16 h-16 text-base-300")}
+                <h2 className="mt-4 text-xl font-bold">{t("No collection selected")}</h2>
+                <p className="mt-1 text-base-content/50">{t("Select a collection from the sidebar or create a new one.")}</p>
+                <div className="flex items-center gap-3 mt-6">
+                  <button type="button" className="btn btn-neutral rounded-xl" onClick={openCreate}>
+                    {plusSvg} {t("Create blank collection")}
+                  </button>
+                  <button type="button" className="btn btn-outline rounded-xl" onClick={() => fileRef.current?.click()}>
+                    {t("Import from JSON")}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="max-w-4xl mx-auto px-10 py-10 space-y-8">
+                {/* header */}
+                <div className="flex items-start justify-between">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-lg">{selected.name}</h3>
-                      {selected.is_public ? <Badge kind="info">{t("public")}</Badge> : <Badge kind="ok">{t("private")}</Badge>}
+                    <div className="flex items-center gap-3">
+                      <h1 className="text-3xl font-bold font-mono">{selected.name}</h1>
+                      <span className="badge badge-neutral badge-outline rounded-full">Global · multi-tenant</span>
                     </div>
-                    <p className="muted text-sm mt-1">
-                      {t("Table")}: <code>{selected.physical_table}</code>
-                      {selected.description ? <> · {selected.description}</> : null}
+                    <p className="text-base-content/60 mt-2">
+                      {t("Rows are isolated by")}{" "}
+                      <code className="font-mono text-sm bg-base-200 px-1.5 py-0.5 rounded">account_id</code>. {t("Created")} {String(selected.created_at ?? "").slice(0, 10)}
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    <button type="button" className="btn btn-sm btn-ghost" onClick={openEdit}>
-                      {t("Edit")}
+                    <button type="button" className="btn btn-outline rounded-xl" onClick={() => openEdit(selected.id)}>
+                      {editSvg} {t("Edit schema")}
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-ghost"
-                      onClick={() => {
-                        loadCollections();
-                        loadFields(selected.id);
-                        loadRecords(selected.id, null);
-                      }}
-                    >
-                      {t("Refresh")}
+                    <button type="button" className="btn btn-outline btn-error rounded-xl" onClick={() => deleteCollection(selected)}>
+                      {trashSvg} {t("Delete")}
                     </button>
                   </div>
                 </div>
-              </Card>
 
-              {/* fields */}
-              <Card title={t("{n} field(s)", { n: visibleFields.length })}>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{t("Name")}</th>
-                      <th>{t("Type")}</th>
-                      <th>{t("Required")}</th>
-                      <th>{t("Unique")}</th>
-                      <th>{t("Actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleFields.map((f) => (
-                      <tr key={f.name}>
-                        <td>
-                          <code>{f.name}</code>
-                        </td>
-                        <td className="muted">{f.field_type}</td>
-                        <td>
-                          <input type="checkbox" checked={f.required} onChange={() => toggleField(f, "required")} />
-                        </td>
-                        <td>
-                          <input type="checkbox" checked={f.unique} onChange={() => toggleField(f, "unique")} />
-                        </td>
-                        <td>
-                          <button type="button" className="btn btn-ghost btn-xs text-error" onClick={() => removeField(f)}>
-                            {t("Delete")}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                    {visibleFields.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="muted">
-                          {t("No fields yet.")}
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
-                <div className="form-row mt-3">
-                  <input
-                    className="input input-sm input-bordered flex-1"
-                    placeholder={t("field_name")}
-                    value={addField.name}
-                    onChange={(e) => setAddField({ ...addField, name: e.target.value })}
-                  />
-                  <select className="select select-sm select-bordered" value={addField.type} onChange={(e) => setAddField({ ...addField, type: e.target.value })}>
-                    {FIELD_TYPES.map((ft) => (
-                      <option key={ft} value={ft}>
-                        {ft}
-                      </option>
-                    ))}
-                  </select>
-                  <label className="flex items-center gap-1 text-sm">
-                    <input type="checkbox" checked={addField.required} onChange={(e) => setAddField({ ...addField, required: e.target.checked })} /> {t("Required")}
-                  </label>
-                  <label className="flex items-center gap-1 text-sm">
-                    <input type="checkbox" checked={addField.unique} onChange={(e) => setAddField({ ...addField, unique: e.target.checked })} /> {t("Unique")}
-                  </label>
-                  <button type="button" className="btn btn-sm btn-primary" onClick={addFieldToCollection}>
-                    + {t("Add")}
-                  </button>
-                </div>
-              </Card>
-
-              {/* records */}
-              <Card title={t("{n} record(s)", { n: records.length })}>
-                <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-ghost"
-                      disabled={cursorStack.length === 0 || loadingRecs}
-                      onClick={() => loadRecords(selected.id, cursorStack[cursorStack.length - 1], true)}
-                    >
-                      ←
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-ghost"
-                      disabled={!nextCursor || loadingRecs}
-                      onClick={() => loadRecords(selected.id, nextCursor)}
-                    >
-                      →
-                    </button>
+                {/* system fields */}
+                <section className="border border-dashed border-base-300 rounded-2xl p-6">
+                  <div className="flex items-center gap-2.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-base-content/70" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                    <span className="font-bold text-lg">{t("System fields")}</span>
                   </div>
-                  {editingRec === null ? (
-                    <button type="button" className="btn btn-xs btn-primary" onClick={startCreateRecord}>
-                      + {t("New record")}
-                    </button>
-                  ) : null}
-                </div>
-
-                {editingRec !== null ? (
-                  <div className="border border-base-300 rounded-xl p-3 mb-3 space-y-2">
-                    <p className="text-sm font-medium">{editingRec === "" ? t("New record") : t("Edit record")}</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      {fields.map((f) => (
-                        <label key={f.name} className="text-xs">
-                          <span className="opacity-60">{f.name}</span>
-                          {f.field_type === "boolean" ? (
-                            <select
-                              className="input input-xs input-bordered w-full"
-                              value={recForm[f.name] ?? ""}
-                              onChange={(e) => setRecForm({ ...recForm, [f.name]: e.target.value })}
-                            >
-                              <option value="">—</option>
-                              <option value="true">true</option>
-                              <option value="false">false</option>
-                            </select>
-                          ) : (
-                            <input
-                              className="input input-xs input-bordered w-full"
-                              value={recForm[f.name] ?? ""}
-                              placeholder={f.field_type}
-                              onChange={(e) => setRecForm({ ...recForm, [f.name]: e.target.value })}
-                            />
-                          )}
-                        </label>
-                      ))}
-                    </div>
-                    {recFormError ? <p className="text-error text-xs">{recFormError}</p> : null}
-                    <div className="flex gap-2">
-                      <button type="button" className="btn btn-xs btn-primary" onClick={saveRecord}>
-                        {t("Save")}
-                      </button>
-                      <button type="button" className="btn btn-xs btn-ghost" onClick={resetRecForm}>
-                        {t("Cancel")}
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-
-                <div className="overflow-x-auto">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>id</th>
-                        {fields.map((f) => (
-                          <th key={f.name}>{f.name}</th>
+                  <div className="overflow-x-auto mt-4">
+                    <table className="table">
+                      <thead>
+                        <tr className="border-b border-base-300">
+                          <th className="text-sm font-bold">{t("Name")}</th>
+                          <th className="text-sm font-bold">{t("Type")}</th>
+                          <th className="text-sm font-bold">{t("Notes")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {SYSTEM_FIELDS.map((f) => (
+                          <tr key={f.name} className="border-b border-base-200 last:border-0">
+                            <td className="py-3">
+                              {lockSvg}
+                              <span className="font-mono text-sm">{f.name}</span>
+                            </td>
+                            <td className="py-3">
+                              <span className="font-mono text-sm text-base-content/70">{f.type}</span>
+                            </td>
+                            <td className="py-3 text-sm text-base-content/70">{f.notes}</td>
+                          </tr>
                         ))}
-                        <th>{t("Updated")}</th>
-                        <th>{t("Actions")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {records.map((r) => (
-                        <tr key={r.id}>
-                          <td className="muted font-mono text-xs">{r.id.slice(-8)}</td>
-                          {fields.map((f) => (
-                            <td key={f.name}>{fmt(r[f.name])}</td>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                {/* columns */}
+                <section>
+                  <h4 className="font-bold text-lg">
+                    {t("Columns")} <span className="text-base-content/50 font-normal text-sm">({selected.fields?.length ?? 0})</span>
+                  </h4>
+                  {(selected.fields ?? []).length === 0 ? (
+                    <div className="mt-4 border border-dashed border-base-300 rounded-2xl h-36 flex items-center justify-center">
+                      <p className="text-base-content/50">{t("No user-defined columns. Click \"Edit schema\" to add fields.")}</p>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto mt-4 border border-base-300 rounded-2xl">
+                      <table className="table">
+                        <thead>
+                          <tr className="border-b border-base-300 bg-base-100">
+                            <th className="text-sm font-bold">{t("Name")}</th>
+                            <th className="text-sm font-bold">{t("Type")}</th>
+                            <th className="text-sm font-bold">{t("Constraints")}</th>
+                            <th className="text-sm font-bold text-right">{t("Actions")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(selected.fields ?? []).map((f) => (
+                            <tr key={f.name} className="border-b border-base-200 last:border-0">
+                              <td className="py-3">
+                                <span className="font-mono text-sm">{f.name}</span>
+                              </td>
+                              <td className="py-3">
+                                <span className="font-mono text-sm text-base-content/70">{toUpper(f.type || f.field_type)}</span>
+                              </td>
+                              <td className="py-3 text-sm text-base-content/70">
+                                {[f.required ? "Required" : "", f.unique ? "Unique" : ""].filter(Boolean).join(" · ") || "—"}
+                              </td>
+                              <td className="py-3 text-right">
+                                <button type="button" className="btn btn-ghost btn-xs" onClick={() => openEdit(selected.id)}>
+                                  {t("Edit")}
+                                </button>
+                              </td>
+                            </tr>
                           ))}
-                          <td className="muted text-xs">{r.updated_at ? String(r.updated_at).slice(0, 16) : "—"}</td>
-                          <td>
-                            <div className="flex gap-1">
-                              <button type="button" className="btn btn-ghost btn-xs" onClick={() => startEditRecord(r)}>
-                                {t("Edit")}
-                              </button>
-                              <button type="button" className="btn btn-ghost btn-xs text-error" onClick={() => deleteRecord(r)}>
-                                {t("Delete")}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                      {records.length === 0 ? (
-                        <tr>
-                          <td colSpan={fields.length + 3} className="muted">
-                            {t("No records yet.")}
-                          </td>
-                        </tr>
-                      ) : null}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
-            </>
-          )}
-        </div>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              </div>
+            )}
+          </div>
+        </main>
       </div>
 
       {/* create/edit modal */}
-      {modalOpen ? (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg bg-base-100 border border-base-300 rounded-2xl p-5 space-y-3">
-            <h3 className="font-bold text-lg">{editId ? t("Edit collection") : t("New collection")}</h3>
-            <div className="form-row">
-              <label>{t("Name")}</label>
-              <input className="input input-sm input-bordered" value={name} onChange={(e) => setName(e.target.value)} placeholder="customers" />
+      <dialog className="modal" open={modalOpen}>
+        <div className="modal-box max-w-5xl w-11/12 p-0 rounded-2xl">
+          <div className="flex items-start justify-between px-8 pt-7 pb-5 border-b border-base-300">
+            <div className="w-full pr-6">
+              <h3 className="text-xl font-bold">{modalMode === "edit" ? `${t("Edit schema")} — ${name}` : t("Create collection")}</h3>
+              <p className="text-sm text-base-content/60 mt-1">{t("Define the schema for a global, multi-tenant table.")}</p>
+              <div className="mt-4 max-w-sm">
+                <label className="text-sm font-medium">
+                  {t("Collection name")} <span className="text-error">*</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. posts"
+                  className={`input input-bordered w-full rounded-xl mt-1.5 font-mono ${nameError ? "input-error" : ""}`}
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setNameError(false);
+                  }}
+                />
+                {nameError ? <p className="text-error text-xs mt-1.5">{t("Collection name is required.")}</p> : null}
+              </div>
             </div>
-            <div className="form-row">
-              <label>{t("Description")}</label>
-              <input className="input input-sm input-bordered" value={description} onChange={(e) => setDescription(e.target.value)} />
-            </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} /> {t("public")}
-            </label>
-            {!editId ? (
-              <>
-                <h4 className="font-semibold text-sm">{t("Fields")}</h4>
-                {newFields.map((f, i) => (
-                  <div key={i} className="form-row">
-                    <input
-                      className="input input-xs input-bordered flex-1"
-                      placeholder={t("field_name")}
-                      value={f.name}
-                      onChange={(e) => setNewFields(newFields.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
-                    />
-                    <select
-                      className="select select-xs select-bordered"
-                      value={f.type}
-                      onChange={(e) => setNewFields(newFields.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)))}
-                    >
-                      {FIELD_TYPES.map((ft) => (
-                        <option key={ft} value={ft}>
-                          {ft}
-                        </option>
-                      ))}
-                    </select>
-                    <button type="button" className="btn btn-ghost btn-xs" onClick={() => setNewFields(newFields.filter((_, j) => j !== i))}>
-                      ✕
-                    </button>
-                  </div>
-                ))}
-                <button type="button" className="btn btn-xs btn-outline" onClick={() => setNewFields([...newFields, { name: "", type: "text", required: false, unique: false }])}>
-                  + {t("Add field")}
+            <button type="button" className="btn btn-ghost btn-sm btn-square" onClick={() => setModalOpen(false)}>
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="px-8 py-6 max-h-[62vh] overflow-y-auto space-y-8">
+            <section className="border border-dashed border-base-300 rounded-2xl p-6">
+              <div className="flex items-center gap-2.5">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-base-content/70" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <span className="font-bold text-lg">{t("System fields")}</span>
+                <p className="text-sm text-base-content/60 mt-1 ml-1">{t("Always applied by the platform. Not editable and not part of your schema payload.")}</p>
+              </div>
+              <div className="overflow-x-auto mt-5">
+                <table className="table">
+                  <thead>
+                    <tr className="border-b border-base-300">
+                      <th className="text-sm font-bold">{t("Name")}</th>
+                      <th className="text-sm font-bold">{t("Type")}</th>
+                      <th className="text-sm font-bold">{t("Notes")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {SYSTEM_FIELDS.map((f) => (
+                      <tr key={f.name} className="border-b border-base-200 last:border-0">
+                        <td className="py-3.5">
+                          {lockSvg}
+                          <span className="font-mono text-sm">{f.name}</span>
+                        </td>
+                        <td className="py-3.5">
+                          <span className="font-mono text-sm text-base-content/70">{f.type}</span>
+                        </td>
+                        <td className="py-3.5 text-sm text-base-content/70">{f.notes}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section>
+              <div className="flex items-end justify-between">
+                <div>
+                  <h4 className="font-bold text-lg">{t("Columns")}</h4>
+                  <p className="text-sm text-base-content/60 mt-1">{t("User-defined fields. Expand a row for reference, computed, or PII options.")}</p>
+                </div>
+                <button type="button" className="btn btn-outline rounded-xl" onClick={addFieldRow}>
+                  {plusSvg} {t("Add Field")}
                 </button>
-              </>
-            ) : null}
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setModalOpen(false)}>
-                {t("Cancel")}
-              </button>
-              <button type="button" className="btn btn-sm btn-primary" onClick={saveCollection}>
-                {t("Save")}
-              </button>
-            </div>
+              </div>
+              <div className="mt-5">
+                {modalFields.length === 0 ? (
+                  <div className="border border-dashed border-base-300 rounded-2xl h-44 flex items-center justify-center">
+                    <p className="text-base-content/50 text-lg">{t("No fields yet. Click \"Add Field\" to get started.")}</p>
+                  </div>
+                ) : (
+                  <>
+                    {fieldsHeader()}
+                    <div className="space-y-2">{modalFields.map((f, i) => fieldRow(f, i))}</div>
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 px-8 py-5 border-t border-base-300">
+            <button type="button" className="btn btn-outline rounded-xl" onClick={() => setModalOpen(false)}>
+              {t("Cancel")}
+            </button>
+            <button type="button" className="btn btn-neutral rounded-xl px-6" onClick={saveCollection}>
+              {modalMode === "edit" ? t("Save changes") : t("Create collection")}
+            </button>
           </div>
         </div>
-      ) : null}
+      </dialog>
+
+      {/* toast */}
+      <div className="toast toast-top toast-end z-[95]">
+        {toasts.map((toastItem) => (
+          <div key={toastItem.id} className={`alert alert-${toastItem.type} shadow-lg rounded-xl py-2`}>
+            <span>{toastItem.msg}</span>
+          </div>
+        ))}
+      </div>
     </ConsoleShell>
   );
 }
