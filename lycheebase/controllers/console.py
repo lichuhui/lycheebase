@@ -6,7 +6,7 @@ at ``/api/v1`` with the session cookie).
 """
 
 from fastapi import Request
-from mountaineer import ControllerBase, RenderBase  # type: ignore[import]
+from mountaineer import ControllerBase, Metadata, RenderBase  # type: ignore[import]
 
 from lycheebase.config import AppConfig, get_config
 
@@ -232,12 +232,27 @@ class BuilderController(ConsoleController):
         return super().render(request)
 
 class SecurityController(ConsoleController):
-    """Security overview console page."""
+    """Security overview merged into /macros (audit stats live there)."""
+
     url = "/security"
     view_path = "/app/security/page.tsx"
 
     def render(self, request: Request) -> ConsoleRender:
-        return super().render(request)
+        from fastapi import status
+        from starlette.responses import RedirectResponse
+
+        config = get_config()
+        return ConsoleRender(
+            app_name=config.APP_NAME,
+            version=config.APP_VERSION,
+            locale=request.cookies.get("lb_locale", "en"),
+            metadata=Metadata(
+                title="LycheeBase",
+                explicit_response=RedirectResponse(
+                    "/macros", status_code=status.HTTP_307_TEMPORARY_REDIRECT
+                ),
+            ),
+        )
 
 class ApiDocsController(ConsoleController):
     """API reference console page."""

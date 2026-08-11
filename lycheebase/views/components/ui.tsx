@@ -154,17 +154,11 @@ const NAV_GROUPS: Array<{ group: string; labelKey: string; items: NavItem[] }> =
     group: "g_data",
     labelKey: "navData",
     items: [
-      {
-        href: "/collections",
-        labelKey: "collections",
-        icon: Database,
-        children: [
-          { href: "/records", labelKey: "records" },
-          { href: "/builder", labelKey: "builder" },
-          { href: "/migrations", labelKey: "migrations" },
-          { href: "/data_export", labelKey: "dataExport" },
-        ],
-      },
+      { href: "/collections", labelKey: "collections", icon: Database },
+      { href: "/records", labelKey: "records", icon: Table2 },
+      { href: "/builder", labelKey: "builder", icon: Settings2 },
+      { href: "/data_export", labelKey: "dataExport", icon: Download },
+      { href: "/macros", labelKey: "macros", icon: Code2 },
     ],
   },
   {
@@ -175,7 +169,8 @@ const NAV_GROUPS: Array<{ group: string; labelKey: string; items: NavItem[] }> =
       { href: "/roles", labelKey: "roles", icon: KeyRound },
       { href: "/permissions", labelKey: "permissions", icon: ShieldCheck },
       { href: "/groups", labelKey: "groups", icon: UserCog },
-      { href: "/security", labelKey: "security", icon: Lock },
+      { href: "/accounts", labelKey: "accounts", icon: Building2 },
+      { href: "/api_keys", labelKey: "apiKeys", icon: KeyRound },
       { href: "/audit", labelKey: "audit", icon: FileText },
     ],
   },
@@ -194,20 +189,11 @@ const NAV_GROUPS: Array<{ group: string; labelKey: string; items: NavItem[] }> =
     group: "g_system",
     labelKey: "navSystem",
     items: [
-      { href: "/macros", labelKey: "macros", icon: Code2 },
-      { href: "/api_keys", labelKey: "apiKeys", icon: KeyRound },
+      { href: "/migrations", labelKey: "migrations", icon: GitBranch },
+      { href: "/api_docs", labelKey: "apiDocs", icon: BookMarked },
       { href: "/email_templates", labelKey: "emailTemplates", icon: Mail },
       { href: "/workers", labelKey: "workers", icon: Server },
       { href: "/configuration", labelKey: "configuration", icon: Settings },
-    ],
-  },
-  {
-    group: "g_account",
-    labelKey: "navAccount",
-    items: [
-      { href: "/accounts", labelKey: "accounts", icon: Building2 },
-      { href: "/profile", labelKey: "profile", icon: User },
-      { href: "/api_docs", labelKey: "apiDocs", icon: BookMarked },
     ],
   },
 ];

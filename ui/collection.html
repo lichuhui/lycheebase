@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Collections</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link href="https://cdn.jsdelivr.net/npm/daisyui@5.6.17/daisyui.css" rel="stylesheet" type="text/css" />
+<link href="https://cdn.jsdelivr.net/npm/daisyui@5.6.17/themes.css" rel="stylesheet" type="text/css" />
+<style>
+  html, body { height: 100%; }
+  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .spin-once { animation: spinOnce .6s ease; }
+  @keyframes spinOnce { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .field-card .chevron { transition: transform .2s ease; }
+  .field-card.open .chevron { transform: rotate(180deg); }
+  ::placeholder { color: #9ca3af; }
+</style>
+</head>
+<body class="bg-white text-neutral-900">
+
+<div class="flex h-screen overflow-hidden">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside id="sidebar" class="w-72 shrink-0 border-r border-base-300 flex flex-col transition-all duration-200">
+    <!-- header -->
+    <div class="flex items-center justify-between px-4 h-16 border-b border-base-300">
+      <span class="font-bold text-lg">Collections</span>
+      <div class="flex items-center gap-1">
+        <button id="btnRefresh" class="btn btn-ghost btn-sm btn-square" title="Refresh">
+          <svg id="refreshIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+        </button>
+        <button class="btn btn-ghost btn-sm btn-square" title="Keyboard shortcuts" onclick="toast('Keyboard shortcuts are not configured yet','info')">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h12A2.25 2.25 0 0 1 20.25 6v12A2.25 2.25 0 0 1 18 20.25H6A2.25 2.25 0 0 1 3.75 18V6Zm2.25 3v1.5m3-1.5v1.5m3-1.5v1.5m3-1.5v1.5M6.75 15h10.5"/></svg>
+        </button>
+        <button id="btnCollapse" class="btn btn-ghost btn-sm btn-square" title="Collapse sidebar">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m15.75 19.5-7.5-7.5 7.5-7.5"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- search + new -->
+    <div class="px-4 pt-4 space-y-4">
+      <label class="input input-bordered flex items-center gap-2 w-full rounded-xl bg-base-100">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 opacity-50" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+        <input id="searchInput" type="text" class="grow" placeholder="Search collections..." />
+      </label>
+      <button id="btnNewCollection" class="btn btn-neutral w-full rounded-xl">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+        New collection
+      </button>
+    </div>
+
+    <!-- list -->
+    <div id="collectionList" class="flex-1 overflow-y-auto px-3 py-4 space-y-1"></div>
+  </aside>
+
+  <!-- expand button when sidebar collapsed -->
+  <button id="btnExpand" class="hidden absolute top-4 left-4 z-20 btn btn-ghost btn-sm btn-square bg-white shadow border border-base-300" title="Expand sidebar">
+    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg>
+  </button>
+
+  <!-- ============ MAIN ============ -->
+  <main class="flex-1 flex flex-col min-w-0 relative">
+    <!-- top bar -->
+    <div class="flex items-center justify-end gap-3 h-16 px-6 border-b border-base-300">
+      <button id="btnExport" class="btn btn-outline rounded-xl">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+        Export JSON
+      </button>
+      <button id="btnImport" class="btn btn-outline rounded-xl">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/></svg>
+        Import JSON
+      </button>
+      <input type="file" id="importFile" accept=".json,application/json" class="hidden" />
+    </div>
+
+    <!-- content -->
+    <div id="mainContent" class="flex-1 overflow-y-auto"></div>
+  </main>
+</div>
+
+<!-- ============ CREATE / EDIT COLLECTION MODAL ============ -->
+<dialog id="collectionModal" class="modal">
+  <div class="modal-box max-w-5xl w-11/12 p-0 rounded-2xl">
+    <!-- modal header -->
+    <div class="flex items-start justify-between px-8 pt-7 pb-5 border-b border-base-300">
+      <div class="w-full pr-6">
+        <h3 id="modalTitle" class="text-xl font-bold">Create collection</h3>
+        <p class="text-sm text-base-content/60 mt-1">Define the schema for a global, multi-tenant table.</p>
+        <div class="mt-4 max-w-sm">
+          <label class="text-sm font-medium">Collection name <span class="text-error">*</span></label>
+          <input id="collectionNameInput" type="text" placeholder="e.g. posts" class="input input-bordered w-full rounded-xl mt-1.5 font-mono" />
+          <p id="nameError" class="hidden text-error text-xs mt-1.5">Collection name is required.</p>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-sm btn-square" onclick="closeModal()">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <!-- modal body -->
+    <div class="px-8 py-6 max-h-[62vh] overflow-y-auto space-y-8">
+
+      <!-- System fields -->
+      <section class="border border-dashed border-base-300 rounded-2xl p-6">
+        <div class="flex items-center gap-2.5">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-base-content/70" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"/></svg>
+          <span class="font-bold text-lg">System fields</span>
+        </div>
+        <p class="text-sm text-base-content/60 mt-1 ml-7">Always applied by the platform. Not editable and not part of your schema payload.</p>
+
+        <div class="overflow-x-auto mt-5">
+          <table class="table">
+            <thead>
+              <tr class="border-b border-base-300">
+                <th class="text-sm font-bold text-base-content">Name</th>
+                <th class="text-sm font-bold text-base-content">Type</th>
+                <th class="text-sm font-bold text-base-content">Notes</th>
+              </tr>
+            </thead>
+            <tbody id="systemFieldsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Columns -->
+      <section>
+        <div class="flex items-end justify-between">
+          <div>
+            <h4 class="font-bold text-lg">Columns</h4>
+            <p class="text-sm text-base-content/60 mt-1">User-defined fields. Expand a row for reference, computed, or PII options.</p>
+          </div>
+          <button id="btnAddField" class="btn btn-outline rounded-xl">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+            Add Field
+          </button>
+        </div>
+
+        <div id="fieldsContainer" class="mt-5 space-y-3"></div>
+
+        <div id="fieldsEmpty" class="mt-5 border border-dashed border-base-300 rounded-2xl h-44 flex items-center justify-center">
+          <p class="text-base-content/50 text-lg">No fields yet. Click "Add Field" to get started.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- modal footer -->
+    <div class="flex items-center justify-end gap-3 px-8 py-5 border-t border-base-300">
+      <button class="btn btn-outline rounded-xl" onclick="closeModal()">Cancel</button>
+      <button id="btnSaveCollection" class="btn btn-neutral rounded-xl px-6">Create collection</button>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+<!-- toast -->
+<div id="toastBox" class="toast toast-top toast-end z-50"></div>
+
+<script>
+/* ================= DATA ================= */
+const SYSTEM_FIELDS = [
+  { name: 'id',          type: 'TEXT',     notes: 'Primary key' },
+  { name: 'account_id',  type: 'TEXT',     notes: 'Tenant isolation (NOT NULL)' },
+  { name: 'created_at',  type: 'DATETIME', notes: 'Audit' },
+  { name: 'created_by',  type: 'TEXT',     notes: 'Audit' },
+  { name: 'updated_at',  type: 'DATETIME', notes: 'Audit' },
+  { name: 'updated_by',  type: 'TEXT',     notes: 'Audit' },
+];
+
+const FIELD_TYPES = ['TEXT','NUMBER','BOOLEAN','DATE','DATETIME','EMAIL','URL','JSON','ENUM','REFERENCE','COMPUTED'];
+const TYPE_LABELS = { TEXT:'Text', NUMBER:'Number', BOOLEAN:'Boolean', DATE:'Date', DATETIME:'Datetime', EMAIL:'Email', URL:'URL', JSON:'JSON', ENUM:'Enum', REFERENCE:'Reference', COMPUTED:'Computed' };
+const ON_DELETE_OPTIONS = [ ['RESTRICT','Restrict'], ['CASCADE','Cascade'], ['SET_NULL','Set Null'] ];
+const RETURN_TYPES = ['TEXT','NUMBER','BOOLEAN','DATE','DATETIME','JSON'];
+
+const TEMPLATES = {
+  blank: { name: '', description: 'Start with an empty schema', fields: [] },
+  posts: {
+    name: 'posts', description: 'Blog posts or articles with status and publish date',
+    fields: [
+      { name: 'title',        type: 'TEXT',     required: true },
+      { name: 'slug',         type: 'TEXT',     required: true, unique: true, indexed: true },
+      { name: 'content',      type: 'TEXT' },
+      { name: 'status',       type: 'ENUM',     defaultValue: 'draft' },
+      { name: 'published_at', type: 'DATETIME', indexed: true },
+    ]
+  },
+  products: {
+    name: 'products', description: 'Catalog items with SKU, price, and active flag',
+    fields: [
+      { name: 'name',   type: 'TEXT',    required: true },
+      { name: 'sku',    type: 'TEXT',    required: true, unique: true, indexed: true },
+      { name: 'price',  type: 'NUMBER',  required: true, defaultValue: '0' },
+      { name: 'active', type: 'BOOLEAN', defaultValue: 'true' },
+    ]
+  },
+  contacts: {
+    name: 'contacts', description: 'People with email, phone (PII), and company',
+    fields: [
+      { name: 'name',    type: 'TEXT',  required: true },
+      { name: 'email',   type: 'EMAIL', unique: true, indexed: true },
+      { name: 'phone',   type: 'TEXT',  pii: true },
+      { name: 'company', type: 'TEXT' },
+    ]
+  },
+};
+
+let collections = [];
+let selectedId = null;
+let modalMode = 'create';      // 'create' | 'edit'
+let editingId = null;
+let modalFields = [];          // working copy of fields in modal
+let uid = 0;
+const nextId = () => 'f' + (++uid) + '_' + Date.now();
+
+/* ================= HELPERS ================= */
+const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function toast(msg, type = 'success') {
+  const box = $('#toastBox');
+  const el = document.createElement('div');
+  el.className = `alert alert-${type} shadow-lg rounded-xl`;
+  el.innerHTML = `<span>${esc(msg)}</span>`;
+  box.appendChild(el);
+  setTimeout(() => { el.style.transition = 'opacity .3s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2600);
+}
+
+const lockSvg = `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/50 inline-block mr-1.5 -mt-0.5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"/></svg>`;
+const dbSvg = (cls) => `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 3.75c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125m16.5 3.75c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"/></svg>`;
+
+/* ================= SYSTEM FIELDS (modal) ================= */
+function renderSystemFields() {
+  $('#systemFieldsBody').innerHTML = SYSTEM_FIELDS.map(f => `
+    <tr class="border-b border-base-200 last:border-0">
+      <td class="py-3.5">${lockSvg}<span class="font-mono text-sm">${esc(f.name)}</span></td>
+      <td class="py-3.5"><span class="font-mono text-sm text-base-content/70">${esc(f.type)}</span></td>
+      <td class="py-3.5 text-sm text-base-content/70">${esc(f.notes)}</td>
+    </tr>`).join('');
+}
+
+/* ================= SIDEBAR ================= */
+function renderSidebar() {
+  const q = $('#searchInput').value.trim().toLowerCase();
+  const list = collections.filter(c => c.name.toLowerCase().includes(q));
+  const box = $('#collectionList');
+
+  if (!list.length) {
+    box.innerHTML = `
+      <div class="flex flex-col items-center justify-center pt-16 text-center">
+        ${dbSvg('w-14 h-14 text-base-300')}
+        <p class="mt-3 text-base-content/50">${collections.length ? 'No matches found' : 'No collections yet'}</p>
+      </div>`;
+    return;
+  }
+  box.innerHTML = list.map(c => `
+    <button onclick="selectCollection('${c.id}')"
+      class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors
+             ${c.id === selectedId ? 'bg-neutral text-white' : 'hover:bg-base-200'}">
+      ${dbSvg('w-5 h-5 ' + (c.id === selectedId ? 'text-white/80' : 'text-base-content/50'))}
+      <span class="flex-1 min-w-0">
+        <span class="block font-mono text-sm font-medium truncate">${esc(c.name)}</span>
+        <span class="block text-xs ${c.id === selectedId ? 'text-white/60' : 'text-base-content/50'}">${c.fields.length} field${c.fields.length === 1 ? '' : 's'}</span>
+      </span>
+    </button>`).join('');
+}
+
+function selectCollection(id) {
+  selectedId = id;
+  renderSidebar();
+  renderMain();
+}
+
+/* ================= MAIN AREA ================= */
+function renderMain() {
+  const main = $('#mainContent');
+  const col = collections.find(c => c.id === selectedId);
+
+  if (!col) { renderEmptyState(main); return; }
+
+  main.innerHTML = `
+    <div class="max-w-4xl mx-auto px-10 py-10 space-y-8">
+      <div class="flex items-start justify-between">
+        <div>
+          <div class="flex items-center gap-3">
+            <h1 class="text-3xl font-bold font-mono">${esc(col.name)}</h1>
+            <span class="badge badge-neutral badge-outline rounded-full">Global · multi-tenant</span>
+          </div>
+          <p class="text-base-content/60 mt-2">Rows are isolated by <code class="font-mono text-sm bg-base-200 px-1.5 py-0.5 rounded">account_id</code>. Created ${esc(new Date(col.createdAt).toLocaleString())}.</p>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-outline rounded-xl" onclick="openModal('edit','${col.id}')">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125"/></svg>
+            Edit schema
+          </button>
+          <button class="btn btn-outline btn-error rounded-xl" onclick="deleteCollection('${col.id}')">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916"/></svg>
+            Delete
+          </button>
+        </div>
+      </div>
+
+      <section class="border border-dashed border-base-300 rounded-2xl p-6">
+        <div class="flex items-center gap-2.5">
+          ${lockSvg.replace('w-4 h-4', 'w-5 h-5')}
+          <span class="font-bold text-lg">System fields</span>
+        </div>
+        <div class="overflow-x-auto mt-4">
+          <table class="table">
+            <thead><tr class="border-b border-base-300">
+              <th class="text-sm font-bold">Name</th><th class="text-sm font-bold">Type</th><th class="text-sm font-bold">Notes</th>
+            </tr></thead>
+            <tbody>${SYSTEM_FIELDS.map(f => `
+              <tr class="border-b border-base-200 last:border-0">
+                <td class="py-3">${lockSvg}<span class="font-mono text-sm">${esc(f.name)}</span></td>
+                <td class="py-3"><span class="font-mono text-sm text-base-content/70">${esc(f.type)}</span></td>
+                <td class="py-3 text-sm text-base-content/70">${esc(f.notes)}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h4 class="font-bold text-lg">Columns <span class="text-base-content/50 font-normal text-sm">(${col.fields.length})</span></h4>
+        ${col.fields.length === 0 ? `
+          <div class="mt-4 border border-dashed border-base-300 rounded-2xl h-36 flex items-center justify-center">
+            <p class="text-base-content/50">No user-defined columns. Click "Edit schema" to add fields.</p>
+          </div>` : `
+          <div class="overflow-x-auto mt-4 border border-base-300 rounded-2xl">
+            <table class="table">
+              <thead><tr class="border-b border-base-300 bg-base-100">
+                <th class="text-sm font-bold">Name</th><th class="text-sm font-bold">Type</th><th class="text-sm font-bold">Constraints</th><th class="text-sm font-bold">Default / Computed</th><th class="text-sm font-bold">Reference</th>
+              </tr></thead>
+              <tbody>${col.fields.map(f => `
+                <tr class="border-b border-base-200 last:border-0">
+                  <td class="py-3 font-mono text-sm font-medium">${esc(f.name)}</td>
+                  <td class="py-3"><span class="badge badge-ghost text-xs">${esc(TYPE_LABELS[f.type] || f.type)}</span></td>
+                  <td class="py-3">
+                    ${f.required ? '<span class="badge badge-neutral badge-sm mr-1">required</span>' : ''}
+                    ${f.unique ? '<span class="badge badge-outline badge-sm mr-1">unique</span>' : ''}
+                    ${f.indexed ? '<span class="badge badge-outline badge-sm mr-1">indexed</span>' : ''}
+                    ${f.pii ? '<span class="badge badge-warning badge-sm mr-1">PII</span>' : ''}
+                    ${f.encrypted ? '<span class="badge badge-info badge-sm">encrypted</span>' : ''}
+                    ${!f.required && !f.unique && !f.indexed && !f.pii && !f.encrypted ? '<span class="text-base-content/40 text-sm">—</span>' : ''}
+                  </td>
+                  <td class="py-3 font-mono text-xs text-base-content/70">${f.type === 'COMPUTED' ? `${esc(f.expression)} <span class="badge badge-info badge-xs">${esc(TYPE_LABELS[f.returnType] || '')}</span>` : (f.encrypted ? '••••••••' : esc(f.defaultValue || '—'))}</td>
+                  <td class="py-3 font-mono text-xs text-base-content/70">${f.type === 'REFERENCE' && f.refCollection ? esc(f.refCollection) + ' <span class="badge badge-outline badge-xs">on delete: ' + esc((ON_DELETE_OPTIONS.find(([v]) => v === (f.onDelete || 'RESTRICT')) || ['','Restrict'])[1]) + '</span>' : '—'}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`}
+      </section>
+    </div>`;
+}
+
+function renderEmptyState(main) {
+  const tplCard = (key, icon) => `
+    <button onclick="openModal('create',null,'${key}')"
+      class="text-left border border-base-300 rounded-2xl p-6 hover:border-neutral hover:shadow-sm transition-all bg-white">
+      <div class="flex items-center gap-2.5">${icon}<span class="font-bold text-lg">${key === 'blank' ? 'Blank' : key[0].toUpperCase() + key.slice(1)}</span></div>
+      <p class="text-sm text-base-content/60 mt-2">${esc(TEMPLATES[key].description)}</p>
+    </button>`;
+  const icons = {
+    blank: `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 0-6.23-.693L5 14.5m14.8.8 1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0 1 12 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/></svg>`,
+    posts: `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>`,
+    products: `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>`,
+    contacts: `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z"/></svg>`,
+  };
+  main.innerHTML = `
+    <div class="h-full flex flex-col items-center justify-center px-10 py-12 text-center">
+      ${dbSvg('w-16 h-16 text-base-300')}
+      <h1 class="text-3xl font-bold mt-5">No collections yet</h1>
+      <span class="badge badge-ghost rounded-full mt-3 px-4 py-3">Global · multi-tenant</span>
+      <p class="text-base-content/60 mt-4 max-w-xl text-lg leading-relaxed">
+        Collections are global tables shared by all accounts. Each account's rows are isolated by
+        <code class="font-mono text-base bg-base-200 px-1.5 py-0.5 rounded">account_id</code> — not separate Postgres schemas.
+      </p>
+
+      <p class="font-semibold mt-10 mb-4">Start from a template</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-3xl text-left">
+        ${tplCard('blank', icons.blank)}
+        ${tplCard('posts', icons.posts)}
+        ${tplCard('products', icons.products)}
+        ${tplCard('contacts', icons.contacts)}
+      </div>
+
+      <div class="flex items-center gap-3 mt-10">
+        <button class="btn btn-neutral rounded-xl" onclick="openModal('create',null,'blank')">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          Create blank collection
+        </button>
+        <button class="btn btn-outline rounded-xl" onclick="document.getElementById('importFile').click()">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/></svg>
+          Import from JSON
+        </button>
+      </div>
+    </div>`;
+}
+
+function deleteCollection(id) {
+  const col = collections.find(c => c.id === id);
+  if (!confirm(`Delete collection "${col.name}"? This cannot be undone.`)) return;
+  collections = collections.filter(c => c.id !== id);
+  if (selectedId === id) selectedId = collections[0]?.id ?? null;
+  renderSidebar(); renderMain();
+  toast(`Collection "${col.name}" deleted`, 'info');
+}
+</script>
+
+<script>
+/* ================= MODAL ================= */
+function openModal(mode, id = null, templateKey = null) {
+  modalMode = mode;
+  editingId = id;
+  const tpl = templateKey ? TEMPLATES[templateKey] : null;
+
+  if (mode === 'edit') {
+    const col = collections.find(c => c.id === id);
+    if (!col) return;
+    $('#modalTitle').textContent = `Edit schema — ${col.name}`;
+    $('#btnSaveCollection').textContent = 'Save changes';
+    $('#collectionNameInput').value = col.name;
+    modalFields = col.fields.map(f => ({ ...f, _id: nextId() }));
+  } else {
+    $('#modalTitle').textContent = 'Create collection';
+    $('#btnSaveCollection').textContent = 'Create collection';
+    $('#collectionNameInput').value = tpl?.name || '';
+    modalFields = (tpl?.fields || []).map(f => ({ ...f, _id: nextId() }));
+  }
+  $('#nameError').classList.add('hidden');
+  $('#collectionNameInput').classList.remove('input-error');
+  renderFieldRows();
+  $('#collectionModal').showModal();
+}
+
+function closeModal() { $('#collectionModal').close(); }
+
+const expandedIds = new Set();
+
+function renderFieldRows() {
+  const box = $('#fieldsContainer');
+  $('#fieldsEmpty').style.display = modalFields.length ? 'none' : 'flex';
+  box.innerHTML = (modalFields.length ? fieldsHeaderHtml() : '')
+                + modalFields.map((f, i) => fieldCardHtml(f, i)).join('');
+}
+
+function fieldsHeaderHtml() {
+  const h = (t, cls = '') => `<div class="${cls} text-xs font-semibold text-base-content/50 whitespace-nowrap">${t}</div>`;
+  return `<div class="flex items-center gap-2 px-3 pb-1.5 border-b border-base-200 mb-1">
+    <div class="w-4 shrink-0"></div>
+    <div class="w-7 shrink-0"></div>
+    ${h('Name', 'w-48 shrink-0')}
+    ${h('Type', 'w-36 shrink-0')}
+    ${h('Default', 'w-36 shrink-0')}
+    ${h('Required', 'w-14 shrink-0 text-center')}
+    ${h('Unique', 'w-14 shrink-0 text-center')}
+    ${h('PII', 'w-14 shrink-0 text-center')}
+    ${h('Encrypted', 'w-14 shrink-0 text-center')}
+    <div class="flex-1"></div>
+    <div class="w-16 shrink-0"></div>
+  </div>`;
+}
+
+function fieldCardHtml(f, i) {
+  const isRef  = f.type === 'REFERENCE';
+  const isComp = f.type === 'COMPUTED';
+  const open   = expandedIds.has(f._id);
+  const lockDim   = f.encrypted ? 'opacity-40 pointer-events-none' : '';
+  const lockState = f.encrypted ? 'disabled' : '';
+  const encDisabled = (isRef || isComp) ? 'disabled' : '';
+  const encDim      = (isRef || isComp) ? 'opacity-40' : '';
+  const defDisabled = (isRef || isComp) ? 'disabled' : '';
+  const defDim      = (isRef || isComp) ? 'bg-base-100' : '';
+
+  const typeSel = `<select onchange="changeFieldType('${f._id}',this.value)" class="select select-bordered rounded-xl w-36 shrink-0">
+    ${FIELD_TYPES.map(t => `<option value="${t}" ${t === f.type ? 'selected' : ''}>${TYPE_LABELS[t]}</option>`).join('')}
+  </select>`;
+
+  const computedChip = isComp ? `
+    <div class="px-4 pb-3 -mt-1 flex">
+      <span class="badge badge-outline badge-sm gap-1.5 ml-[104px] font-normal">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 15.75V18m-7.5-6.75h.008v.008H8.25v-.008Zm0 2.25h.008v.008H8.25V13.5Zm0 2.25h.008v.008H8.25v-.008Zm0 2.25h.008v.008H8.25V18Zm2.498-6.75h.007v.008h-.007v-.008Zm0 2.25h.007v.008h-.007V13.5Zm0 2.25h.007v.008h-.007v-.008Zm0 2.25h.007v.008h-.007V18Zm2.504-6.75h.008v.008h-.008v-.008Zm0 2.25h.008v.008h-.008V13.5Zm0 2.25h.008v.008h-.008v-.008Zm0 2.25h.008v.008h-.008V18Zm2.498-6.75h.008v.008h-.008v-.008Zm0 2.25h.008v.008h-.008V13.5ZM8.25 6h7.5v2.25h-7.5V6ZM12 2.25c-1.892 0-3.758.11-5.593.322C5.307 2.7 4.5 3.65 4.5 4.757V19.5a2.25 2.25 0 0 0 2.25 2.25h10.5a2.25 2.25 0 0 0 2.25-2.25V4.757c0-1.108-.806-2.057-1.907-2.185A48.507 48.507 0 0 0 12 2.25Z"/></svg>
+        Computed
+      </span>
+    </div>` : '';
+
+  let optionsHtml = '';
+  if (isRef) {
+    optionsHtml = `
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4">
+        <div>
+          <label class="text-sm font-medium">Target Collection <span class="text-error">*</span></label>
+          <select onchange="updateField('${f._id}','refCollection',this.value)" class="select select-bordered rounded-xl w-full mt-2">
+            <option value="" ${f.refCollection ? '' : 'selected'} disabled>Select collection</option>
+            ${collections.map(c => `<option value="${esc(c.name)}" ${f.refCollection === c.name ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="text-sm font-medium">On Delete</label>
+          <select onchange="updateField('${f._id}','onDelete',this.value)" class="select select-bordered rounded-xl w-full mt-2">
+            ${ON_DELETE_OPTIONS.map(([v, l]) => `<option value="${v}" ${(f.onDelete || 'RESTRICT') === v ? 'selected' : ''}>${l}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <p class="text-xs text-base-content/50 mt-3">
+        <span class="font-medium">Restrict</span> — block deleting referenced rows ·
+        <span class="font-medium">Cascade</span> — delete this row along with the target ·
+        <span class="font-medium">Set Null</span> — clear the reference when the target is deleted.
+      </p>`;
+  } else if (isComp) {
+    optionsHtml = `
+      <div>
+        <label class="text-sm font-medium flex items-center gap-1.5">Expression <span class="text-error">*</span>
+          <span class="tooltip tooltip-right font-normal" data-tip="Reference other fields by name. Supports functions like concat(), lower(), coalesce(). Example: concat(first_name, ' ', last_name)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z"/></svg>
+          </span>
+        </label>
+        <textarea rows="3" placeholder="concat(first_name, ' ', last_name)"
+          oninput="updateField('${f._id}','expression',this.value)"
+          class="textarea textarea-bordered rounded-xl w-full mt-2 font-mono text-sm">${esc(f.expression || '')}</textarea>
+      </div>
+      <div class="mt-4 max-w-xs">
+        <label class="text-sm font-medium">Return Type <span class="text-error">*</span></label>
+        <select onchange="updateField('${f._id}','returnType',this.value)" class="select select-bordered rounded-xl w-full mt-2">
+          <option value="" ${f.returnType ? '' : 'selected'} disabled>Select return type</option>
+          ${RETURN_TYPES.map(t => `<option value="${t}" ${f.returnType === t ? 'selected' : ''}>${TYPE_LABELS[t]}</option>`).join('')}
+        </select>
+      </div>`;
+  } else {
+    optionsHtml = `
+      <label class="flex items-center gap-2.5 text-sm font-medium ${f.encrypted ? 'opacity-40' : 'cursor-pointer'}">
+        <input type="checkbox" ${f.indexed && !f.encrypted ? 'checked' : ''} ${lockState} onchange="updateField('${f._id}','indexed',this.checked)" class="checkbox checkbox-sm" />
+        Indexed
+      </label>
+      <p class="text-xs text-base-content/50 mt-1.5 ml-7">Adds a database index for faster lookups. Not available for encrypted fields.</p>
+      ${f.encrypted ? `
+      <div class="mt-4 rounded-lg bg-info/10 border border-info/20 px-3 py-2 max-w-md">
+        <p class="text-xs font-medium text-info">Encrypted field (server-only)</p>
+        <p class="text-xs text-base-content/60 mt-1 leading-relaxed">
+          Values are encrypted at rest and returned as <span class="font-mono">••••••••</span> in normal API responses.
+          Encrypted fields cannot be filtered, sorted, searched, indexed, or unique.
+          Plaintext is only available via a service API key with the
+          <code class="font-mono bg-base-200 px-1 rounded">records:secrets:read</code> scope.
+        </p>
+      </div>` : ''}`;
+  }
+
+  return `
+  <div class="field-card ${open ? 'open' : ''} border border-base-300 rounded-2xl bg-white" data-id="${f._id}">
+    <div class="flex items-center gap-2 px-3 py-3">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/30 cursor-grab shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M8 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 22a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg>
+      <div class="flex flex-col -space-y-1 w-7 shrink-0">
+        <button class="btn btn-ghost btn-xs btn-square ${i === 0 ? 'invisible' : ''}" title="Move up" onclick="moveField('${f._id}',-1)">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19.5v-15m0 0-6.75 6.75M12 4.5l6.75 6.75"/></svg>
+        </button>
+        <button class="btn btn-ghost btn-xs btn-square ${i === modalFields.length - 1 ? 'invisible' : ''}" title="Move down" onclick="moveField('${f._id}',1)">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m0 0 6.75-6.75M12 19.5l-6.75-6.75"/></svg>
+        </button>
+      </div>
+      <div class="w-48 shrink-0">
+        <input type="text" value="${esc(f.name)}" placeholder="field_name"
+          oninput="updateField('${f._id}','name',this.value)"
+          class="input input-bordered rounded-xl w-full font-mono text-sm" />
+      </div>
+      ${typeSel}
+      <input type="text" value="${esc(f.defaultValue || '')}" placeholder="—" ${defDisabled}
+        oninput="updateField('${f._id}','defaultValue',this.value)"
+        class="input input-bordered rounded-xl w-36 shrink-0 font-mono text-sm ${defDim}" />
+      <div class="w-14 shrink-0 flex justify-center">
+        <input type="checkbox" title="Required (NOT NULL)" ${f.required ? 'checked' : ''} onchange="updateField('${f._id}','required',this.checked)" class="checkbox checkbox-sm" />
+      </div>
+      <div class="w-14 shrink-0 flex justify-center ${lockDim}">
+        <input type="checkbox" title="${f.encrypted ? 'Not available for encrypted fields' : 'Unique'}" ${f.unique && !f.encrypted ? 'checked' : ''} ${lockState} onchange="updateField('${f._id}','unique',this.checked)" class="checkbox checkbox-sm" />
+      </div>
+      <div class="w-14 shrink-0 flex justify-center">
+        <input type="checkbox" title="Personally identifiable information — encrypted at rest & masked in logs" ${f.pii ? 'checked' : ''} onchange="updateField('${f._id}','pii',this.checked)" class="checkbox checkbox-sm checkbox-warning" />
+      </div>
+      <div class="w-14 shrink-0 flex justify-center ${encDim}">
+        <input type="checkbox" title="${encDisabled ? 'Encryption is not available for Reference / Computed fields' : 'Encrypted (server-only)'}" ${f.encrypted ? 'checked' : ''} ${encDisabled} onchange="toggleEncrypted('${f._id}',this.checked)" class="checkbox checkbox-sm checkbox-info" />
+      </div>
+      <div class="flex-1"></div>
+      <button class="btn btn-ghost btn-sm btn-square" title="More options" onclick="toggleFieldCard('${f._id}')">
+        <svg class="chevron w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+      </button>
+      <button class="btn btn-ghost btn-sm btn-square text-error" title="Remove field" onclick="removeField('${f._id}')">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916"/></svg>
+      </button>
+    </div>
+    ${computedChip}
+    <div class="options ${open ? '' : 'hidden'} border-t border-base-200 px-6 py-5">
+      ${optionsHtml}
+    </div>
+  </div>`;
+}
+
+function toggleFieldCard(id) {
+  if (expandedIds.has(id)) expandedIds.delete(id); else expandedIds.add(id);
+  const card = document.querySelector(`.field-card[data-id="${id}"]`);
+  if (!card) return;
+  card.classList.toggle('open', expandedIds.has(id));
+  card.querySelector('.options').classList.toggle('hidden', !expandedIds.has(id));
+}
+
+function addField() {
+  const f = { _id: nextId(), name: '', type: 'TEXT', required: false, unique: false, indexed: false, pii: false, encrypted: false,
+              defaultValue: '', expression: '', returnType: '', refCollection: '', onDelete: 'RESTRICT' };
+  modalFields.push(f);
+  renderFieldRows();
+  const card = document.querySelector(`.field-card[data-id="${f._id}"]`);
+  if (card) { card.querySelector('input').focus(); card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+}
+
+function removeField(id) {
+  modalFields = modalFields.filter(f => f._id !== id);
+  expandedIds.delete(id);
+  renderFieldRows();
+}
+
+function moveField(id, dir) {
+  const i = modalFields.findIndex(f => f._id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= modalFields.length) return;
+  [modalFields[i], modalFields[j]] = [modalFields[j], modalFields[i]];
+  renderFieldRows();
+}
+
+function updateField(id, key, value) {
+  const f = modalFields.find(f => f._id === id);
+  if (f) f[key] = value;
+}
+
+// Type switch — Reference / Computed have their own option panels.
+function changeFieldType(id, type) {
+  const f = modalFields.find(f => f._id === id);
+  if (!f) return;
+  f.type = type;
+  if (type === 'REFERENCE') {
+    f.encrypted = false; f.expression = ''; f.returnType = ''; f.defaultValue = '';
+    f.onDelete = f.onDelete || 'RESTRICT';
+  } else if (type === 'COMPUTED') {
+    f.encrypted = false; f.refCollection = ''; f.defaultValue = '';
+  } else {
+    f.expression = ''; f.returnType = ''; f.refCollection = '';
+  }
+  renderFieldRows();
+}
+
+// Encrypted is mutually exclusive with unique/indexed — clear & disable them.
+function toggleEncrypted(id, checked) {
+  const f = modalFields.find(f => f._id === id);
+  if (!f) return;
+  f.encrypted = checked;
+  if (checked) { f.unique = false; f.indexed = false; }
+  renderFieldRows();
+}
+
+/* ================= SAVE ================= */
+function saveCollection() {
+  const name = $('#collectionNameInput').value.trim();
+  const nameInput = $('#collectionNameInput');
+
+  if (!name) {
+    $('#nameError').classList.remove('hidden');
+    nameInput.classList.add('input-error');
+    nameInput.focus();
+    return;
+  }
+  if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name)) {
+    toast('Name must start with a letter/underscore and contain only letters, numbers, underscores', 'error');
+    nameInput.classList.add('input-error');
+    nameInput.focus();
+    return;
+  }
+  const dupe = collections.find(c => c.name === name && c.id !== editingId);
+  if (dupe) {
+    toast(`A collection named "${name}" already exists`, 'error');
+    nameInput.classList.add('input-error');
+    nameInput.focus();
+    return;
+  }
+
+  const fields = modalFields
+    .map(({ _id, ...rest }) => ({ ...rest, name: rest.name.trim() }))
+    .filter(f => f.name !== '');
+  const names = fields.map(f => f.name);
+  if (new Set(names).size !== names.length) {
+    toast('Field names must be unique', 'error');
+    return;
+  }
+  const sysClash = names.find(n => SYSTEM_FIELDS.some(s => s.name === n));
+  if (sysClash) {
+    toast(`"${sysClash}" is a reserved system field name`, 'error');
+    return;
+  }
+  for (const f of fields) {
+    if (f.type === 'REFERENCE' && !f.refCollection) {
+      toast(`Reference field "${f.name}" requires a target collection`, 'error');
+      return;
+    }
+    if (f.type === 'COMPUTED') {
+      if (!(f.expression || '').trim()) {
+        toast(`Computed field "${f.name}" requires an expression`, 'error');
+        return;
+      }
+      if (!f.returnType) {
+        toast(`Computed field "${f.name}" requires a return type`, 'error');
+        return;
+      }
+    }
+  }
+
+  if (modalMode === 'edit') {
+    const col = collections.find(c => c.id === editingId);
+    col.name = name;
+    col.fields = fields;
+    toast(`Collection "${name}" updated`);
+  } else {
+    const col = { id: nextId(), name, fields, createdAt: Date.now() };
+    collections.push(col);
+    selectedId = col.id;
+    toast(`Collection "${name}" created`);
+  }
+  closeModal();
+  renderSidebar();
+  renderMain();
+}
+
+/* ================= IMPORT / EXPORT ================= */
+function exportJSON() {
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    collections: collections.map(({ id, ...rest }) => rest),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'collections.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast(`Exported ${collections.length} collection${collections.length === 1 ? '' : 's'}`);
+}
+
+function importJSON(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      const list = Array.isArray(data) ? data : data.collections;
+      if (!Array.isArray(list)) throw new Error('bad format');
+      let count = 0;
+      for (const c of list) {
+        if (!c || typeof c.name !== 'string' || !c.name) continue;
+        if (collections.some(x => x.name === c.name)) continue; // skip duplicates
+        collections.push({
+          id: nextId(),
+          name: c.name,
+          fields: Array.isArray(c.fields) ? c.fields.map(f => ({ type: 'TEXT', ...f })) : [],
+          createdAt: c.createdAt || Date.now(),
+        });
+        count++;
+      }
+      if (count && !selectedId) selectedId = collections[0].id;
+      renderSidebar(); renderMain();
+      toast(count ? `Imported ${count} collection${count === 1 ? '' : 's'}` : 'Nothing new to import (duplicates skipped)', count ? 'success' : 'info');
+    } catch (e) {
+      toast('Invalid JSON file — expected { "collections": [...] }', 'error');
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ================= WIRING ================= */
+$('#btnNewCollection').addEventListener('click', () => openModal('create', null, 'blank'));
+$('#btnAddField').addEventListener('click', addField);
+$('#btnSaveCollection').addEventListener('click', saveCollection);
+$('#searchInput').addEventListener('input', renderSidebar);
+$('#btnExport').addEventListener('click', exportJSON);
+$('#btnImport').addEventListener('click', () => $('#importFile').click());
+$('#importFile').addEventListener('change', (e) => { if (e.target.files[0]) importJSON(e.target.files[0]); e.target.value = ''; });
+
+$('#btnRefresh').addEventListener('click', () => {
+  const icon = $('#refreshIcon');
+  icon.classList.remove('spin-once'); void icon.offsetWidth; icon.classList.add('spin-once');
+  renderSidebar(); renderMain();
+  setTimeout(() => toast('Collections refreshed', 'info'), 500);
+});
+
+$('#btnCollapse').addEventListener('click', () => {
+  $('#sidebar').classList.add('hidden');
+  $('#btnExpand').classList.remove('hidden');
+});
+$('#btnExpand').addEventListener('click', () => {
+  $('#sidebar').classList.remove('hidden');
+  $('#btnExpand').classList.add('hidden');
+});
+
+$('#collectionNameInput').addEventListener('input', () => {
+  $('#nameError').classList.add('hidden');
+  $('#collectionNameInput').classList.remove('input-error');
+});
+$('#collectionNameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveCollection(); });
+
+// Ctrl/Cmd + N → new collection
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); openModal('create', null, 'blank'); }
+});
+
+/* ================= INIT ================= */
+renderSystemFields();
+renderSidebar();
+renderMain();
+</script>
+</body>
+</html>

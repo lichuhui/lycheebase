@@ -7,11 +7,12 @@ import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
 
 type Macro = { name: string; description: string | null; is_active: boolean };
-
+type AuditStats = { by_action: Record<string, number> };
 export default function MacrosPage() {
   const { t } = useI18n();
   const serverState = useServer();
   const [macros, setMacros] = useState<Macro[]>([]);
+  const [stats, setStats] = useState<AuditStats | null>(null);
   const [error, setError] = useState("");
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
@@ -24,6 +25,9 @@ export default function MacrosPage() {
 
   useEffect(() => {
     load();
+    apiPost<AuditStats>("/api/v1/audit/stats", {})
+      .then(setStats)
+      .catch(() => {});
   }, []);
 
   const create = async () => {
@@ -43,6 +47,19 @@ export default function MacrosPage() {
       <h1>{t("SQL Macros")}</h1>
       <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
+
+      {stats ? (
+        <Card title={t("Audit activity")}>
+          <div className="stat-grid">
+            {Object.entries(stats.by_action).map(([action, n]) => (
+              <div key={action} className="stat">
+                <strong>{n}</strong>
+                <span className="muted">{action}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       <Card title={t("Create macro")}>
         <div className="form-row">
