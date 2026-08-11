@@ -11,7 +11,6 @@ import {
   CircleUserRound,
   Code2,
   Database,
-  Download,
   FileText,
   GitBranch,
   KeyRound,
@@ -32,7 +31,6 @@ import {
   Settings2,
   ShieldCheck,
   Sun,
-  Table2,
   User,
   UserCog,
   Users,
@@ -155,9 +153,6 @@ const NAV_GROUPS: Array<{ group: string; labelKey: string; items: NavItem[] }> =
     labelKey: "navData",
     items: [
       { href: "/collections", labelKey: "collections", icon: Database },
-      { href: "/records", labelKey: "records", icon: Table2 },
-      { href: "/builder", labelKey: "builder", icon: Settings2 },
-      { href: "/data_export", labelKey: "dataExport", icon: Download },
       { href: "/macros", labelKey: "macros", icon: Code2 },
     ],
   },
@@ -171,7 +166,6 @@ const NAV_GROUPS: Array<{ group: string; labelKey: string; items: NavItem[] }> =
       { href: "/groups", labelKey: "groups", icon: UserCog },
       { href: "/accounts", labelKey: "accounts", icon: Building2 },
       { href: "/api_keys", labelKey: "apiKeys", icon: KeyRound },
-      { href: "/audit", labelKey: "audit", icon: FileText },
     ],
   },
   {
@@ -190,6 +184,7 @@ const NAV_GROUPS: Array<{ group: string; labelKey: string; items: NavItem[] }> =
     labelKey: "navSystem",
     items: [
       { href: "/migrations", labelKey: "migrations", icon: GitBranch },
+      { href: "/audit", labelKey: "audit", icon: FileText },
       { href: "/api_docs", labelKey: "apiDocs", icon: BookMarked },
       { href: "/email_templates", labelKey: "emailTemplates", icon: Mail },
       { href: "/workers", labelKey: "workers", icon: Server },
