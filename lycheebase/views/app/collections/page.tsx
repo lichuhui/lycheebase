@@ -112,6 +112,7 @@ export default function CollectionsPage() {
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [sysOpen, setSysOpen] = useState(false);
   const [nameError, setNameError] = useState(false);
   const [modalFields, setModalFields] = useState<Field[]>([]);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
@@ -904,42 +905,6 @@ export default function CollectionsPage() {
           </div>
 
           <div className="px-8 py-6 max-h-[62vh] overflow-y-auto space-y-8">
-            <section className="border border-dashed border-base-300 rounded-2xl p-6">
-              <div className="flex items-center gap-2.5">
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-base-content/70" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
-                <span className="font-bold text-lg">{t("System fields")}</span>
-                <p className="text-sm text-base-content/60 mt-1 ml-1">{t("Always applied by the platform. Not editable and not part of your schema payload.")}</p>
-              </div>
-              <div className="overflow-x-auto mt-5">
-                <table className="table">
-                  <thead>
-                    <tr className="border-b border-base-300">
-                      <th className="text-sm font-bold">{t("Name")}</th>
-                      <th className="text-sm font-bold">{t("Type")}</th>
-                      <th className="text-sm font-bold">{t("Notes")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {SYSTEM_FIELDS.map((f) => (
-                      <tr key={f.name} className="border-b border-base-200 last:border-0">
-                        <td className="py-3.5">
-                          {lockSvg}
-                          <span className="font-mono text-sm">{f.name}</span>
-                        </td>
-                        <td className="py-3.5">
-                          <span className="font-mono text-sm text-base-content/70">{f.type}</span>
-                        </td>
-                        <td className="py-3.5 text-sm text-base-content/70">{f.notes}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
             <section>
               <div className="flex items-end justify-between">
                 <div>
@@ -962,6 +927,58 @@ export default function CollectionsPage() {
                   </>
                 )}
               </div>
+            </section>
+
+            <section className="border border-dashed border-base-300 rounded-2xl">
+              <button
+                type="button"
+                className="w-full flex items-center gap-2.5 p-6 text-left cursor-pointer"
+                onClick={() => setSysOpen((v) => !v)}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-base-content/70" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <span className="font-bold text-lg">{t("System fields")}</span>
+                <span className="text-sm text-base-content/60">{t("Always applied by the platform. Not editable and not part of your schema payload.")}</span>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className={`w-4 h-4 ml-auto text-base-content/50 transition-transform ${sysOpen ? "rotate-180" : ""}`}
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  strokeWidth="2"
+                  stroke="currentColor"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                </svg>
+              </button>
+              {sysOpen ? (
+                <div className="overflow-x-auto px-6 pb-6">
+                  <table className="table">
+                    <thead>
+                      <tr className="border-b border-base-300">
+                        <th className="text-sm font-bold">{t("Name")}</th>
+                        <th className="text-sm font-bold">{t("Type")}</th>
+                        <th className="text-sm font-bold">{t("Notes")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {SYSTEM_FIELDS.map((f) => (
+                        <tr key={f.name} className="border-b border-base-200 last:border-0">
+                          <td className="py-3.5">
+                            {lockSvg}
+                            <span className="font-mono text-sm">{f.name}</span>
+                          </td>
+                          <td className="py-3.5">
+                            <span className="font-mono text-sm text-base-content/70">{f.type}</span>
+                          </td>
+                          <td className="py-3.5 text-sm text-base-content/70">{f.notes}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
             </section>
           </div>
 
