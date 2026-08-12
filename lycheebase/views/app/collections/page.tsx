@@ -36,10 +36,15 @@ type Collection = {
   fields?: Array<{ name: string; type: string; field_type?: string; required: boolean; unique: boolean; options?: Record<string, unknown> }>;
 };
 
-const UPPER_TYPES = ["TEXT", "NUMBER", "BOOLEAN", "DATE", "DATETIME", "EMAIL", "URL", "JSON", "ENUM", "REFERENCE", "COMPUTED"];
+const UPPER_TYPES = ["TEXT", "NUMBER", "BOOLEAN", "DATETIME", "DATE", "EMAIL", "URL", "JSON", "JSONB", "FILE", "INET", "CIDR", "MACADDR", "MACADDR8", "UUID", "MONEY", "BIT", "INTERVAL", "XML", "INT4RANGE", "NUMRANGE", "TSRANGE", "TSTZRANGE", "DATERANGE", "TSVECTOR", "TSQUERY", "REFERENCE", "COMPUTED"];
 const TYPE_LABELS: Record<string, string> = {
   TEXT: "Text", NUMBER: "Number", BOOLEAN: "Boolean", DATE: "Date", DATETIME: "Datetime",
-  EMAIL: "Email", URL: "URL", JSON: "JSON", ENUM: "Enum", REFERENCE: "Reference", COMPUTED: "Computed",
+  EMAIL: "Email", URL: "URL", JSON: "JSON", JSONB: "JSONB", FILE: "File",
+  INET: "INET", CIDR: "CIDR", MACADDR: "MACADDR", MACADDR8: "MACADDR8", UUID: "UUID",
+  MONEY: "Money", BIT: "Bit", INTERVAL: "Interval", XML: "XML",
+  INT4RANGE: "Int4range", NUMRANGE: "Numrange", TSRANGE: "Tsrange", TSTZRANGE: "Tstzrange",
+  DATERANGE: "Daterange", TSVECTOR: "TSVector", TSQUERY: "TSQuery",
+  REFERENCE: "Reference", COMPUTED: "Computed",
 };
 const ON_DELETE_OPTIONS: Array<[string, string]> = [["RESTRICT", "Restrict"], ["CASCADE", "Cascade"], ["SET_NULL", "Set Null"]];
 const MASK_TYPE_OPTIONS: Array<[string, string]> = [["email", "Email"], ["ssn", "SSN"], ["phone", "Phone"], ["name", "Name"], ["full", "Full"]];
@@ -395,7 +400,7 @@ export default function CollectionsPage() {
     <div className="flex items-center gap-2 px-3 pb-1.5 border-b border-base-200 mb-1">
       <div className="w-4 shrink-0" />
       <div className="w-7 shrink-0" />
-      {["Name", "Type", "Default", "Required", "Unique", "PII", "Encrypted"].map((h, i) => (
+      {["Name", "Type", "Default", "Required", "Unique", "Index", "PII", "Encrypted"].map((h, i) => (
         <div
           key={h}
           className={`text-xs font-semibold text-base-content/50 whitespace-nowrap shrink-0 ${
@@ -502,6 +507,16 @@ export default function CollectionsPage() {
           </div>
           <div className="w-14 shrink-0 flex justify-center">
             <input type="checkbox" className="checkbox checkbox-sm" checked={f.unique} onChange={(e) => updateField(f._id!, { unique: e.target.checked })} />
+          </div>
+          <div className="w-14 shrink-0 flex justify-center">
+            <input
+              type="checkbox"
+              className={`checkbox checkbox-sm ${f.encrypted ? "opacity-40" : ""}`}
+              disabled={!!f.encrypted}
+              title={f.encrypted ? t("Not available for encrypted fields") : t("Indexed")}
+              checked={!!f.indexed && !f.encrypted}
+              onChange={(e) => updateField(f._id!, { indexed: e.target.checked })}
+            />
           </div>
           <div className="w-14 shrink-0 flex justify-center">
             <input type="checkbox" className="checkbox checkbox-sm checkbox-warning" checked={!!f.pii} onChange={(e) => updateField(f._id!, { pii: e.target.checked })} />
