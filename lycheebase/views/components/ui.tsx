@@ -987,3 +987,67 @@ export function ErrorNote({ message }: { message: string }) {
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// PageHeader — unified page header bar (matches collections main header)
+// ---------------------------------------------------------------------------
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+}: {
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 h-14 px-6 border-b border-base-300 flex-none">
+      <div className="min-w-0">
+        <h1 className="text-lg font-bold truncate">{title}</h1>
+        {subtitle ? <p className="text-xs text-base-content/50 truncate">{subtitle}</p> : null}
+      </div>
+      {actions ? <div className="flex items-center gap-2 flex-none">{actions}</div> : null}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Modal — daisyUI dialog modal (matches collections create/edit modal)
+// ---------------------------------------------------------------------------
+export function Modal({
+  open,
+  onClose,
+  title,
+  subtitle,
+  children,
+  footer,
+  maxW = "max-w-2xl",
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+  maxW?: string;
+}) {
+  return (
+    <dialog className="modal" open={open}>
+      <div className={`modal-box ${maxW} w-11/12 p-0 rounded-2xl`}>
+        <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-base-300">
+          <div className="w-full pr-4">
+            <h3 className="text-lg font-bold">{title}</h3>
+            {subtitle ? <p className="text-sm text-base-content/60 mt-0.5">{subtitle}</p> : null}
+          </div>
+          <button type="button" className="btn btn-ghost btn-sm btn-square" onClick={onClose}>
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div className="px-6 py-5 max-h-[62vh] overflow-y-auto">{children}</div>
+        {footer ? <div className="flex justify-end gap-2 px-6 py-4 border-t border-base-300">{footer}</div> : null}
+      </div>
+    </dialog>
+  );
+}

@@ -1,7 +1,6 @@
-// @ts-nocheck
 // Email Templates: list/create/update/delete (PRD M5).
 import { useEffect, useState } from "react";
-import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Card, ConsoleShell, ErrorNote, Input, Label, Modal, PageHeader } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -13,6 +12,7 @@ export default function EmailTemplatesPage() {
   const serverState = useServer();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [error, setError] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -31,11 +31,13 @@ export default function EmailTemplatesPage() {
   }, []);
 
   const create = async () => {
+    if (!name.trim()) return;
     try {
       await apiPost("/api/v1/email_templates/create", { name, subject, body });
       setName("");
       setSubject("");
       setBody("");
+      setCreateOpen(false);
       setError("");
       load();
     } catch (err) {
@@ -59,9 +61,11 @@ export default function EmailTemplatesPage() {
     }
   };
 
-  const remove = async (templateId: string) => {
+  const remove = async (template: Template) => {
+    if (!window.confirm(t('Delete template "{name}"?', { name: template.name }))) return;
     try {
-      await apiPost("/api/v1/email_templates/delete", { template_id: templateId });
+      await apiPost("/api/v1/email_templates/delete", { template_id: template.id });
+      setError("");
       load();
     } catch (err) {
       setError((err as Error).message);
@@ -70,112 +74,169 @@ export default function EmailTemplatesPage() {
 
   return (
     <ConsoleShell active="/email_templates">
-      <h1>{t("Email Templates")}</h1>
-      <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
-
-      <Card title={t("Create template")}>
-        <div className="form-row">
-          <label htmlFor="et-name">{t("Name")}</label>
-          <input
-            id="et-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t("welcome")}
-          />
+      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+        <PageHeader
+          title={t("Email Templates")}
+          subtitle={serverState.app_name}
+          actions={
+            <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setCreateOpen(true)}>
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              {t("Create template")}
+            </button>
+          }
+        />
+        <div className="flex-1 overflow-y-auto p-6">
+          <Card title={`${templates.length} ${t("template(s)")}`}>
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t("Name")}</th>
+                    <th>{t("Subject")}</th>
+                    <th className="w-32">{t("Actions")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {templates.map((tmpl) => (
+                    <tr key={tmpl.id}>
+                      <td>
+                        <code className="font-mono text-sm">{tmpl.name}</code>
+                      </td>
+                      <td className="text-sm">{tmpl.subject}</td>
+                      <td>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs btn-square"
+                            title={t("Edit")}
+                            onClick={() => {
+                              setEditing(tmpl);
+                              setEditSubject(tmpl.subject);
+                              setEditBody(tmpl.body);
+                            }}
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" />
+                            </svg>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs btn-square btn-error"
+                            title={t("Delete")}
+                            onClick={() => remove(tmpl)}
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                            </svg>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {templates.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="text-base-content/50">
+                        {t("No templates yet.")}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </Card>
         </div>
-        <div className="form-row">
-          <label htmlFor="et-subject">{t("Subject")}</label>
-          <input id="et-subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
-        </div>
-        <div className="form-row">
-          <label htmlFor="et-body">{t("Body")}</label>
-          <textarea
-            id="et-body"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            rows={3}
-            style={{ width: 420 }}
-          />
-        </div>
-        <button type="button" onClick={create}>
-          Create
-        </button>
-      </Card>
+      </div>
 
-      <Card title={`${templates.length} template(s)`}>
-        <table>
-          <thead>
-            <tr>
-              <th>{t("Name")}</th>
-              <th>{t("Subject")}</th>
-              <th>{t("Actions")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {templates.map((t) => (
-              <tr key={t.id}>
-                <td>
-                  <code>{t.name}</code>
-                </td>
-                <td>{t.subject}</td>
-                <td>
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => {
-                      setEditing(t);
-                      setEditSubject(t.subject);
-                      setEditBody(t.body);
-                    }}
-                  >
-                    Edit
-                  </button>{" "}
-                  <button type="button" className="danger" onClick={() => remove(t.id)}>
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {templates.length === 0 ? (
-              <tr>
-                <td colSpan={3} className="muted">
-                  No templates yet.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </Card>
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={t("Create template")}
+        subtitle={t("Email body supports variable placeholders.")}
+        footer={
+          <>
+            <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setCreateOpen(false)}>
+              {t("Cancel")}
+            </button>
+            <button type="button" className="btn btn-neutral rounded-xl" onClick={create}>
+              {t("Create")}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <Label htmlFor="et-name">{t("Name")}</Label>
+            <Input
+              id="et-name"
+              className="input-bordered rounded-xl font-mono"
+              placeholder={t("welcome")}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="et-subject">{t("Subject")}</Label>
+            <Input
+              id="et-subject"
+              className="input-bordered rounded-xl"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="et-body">{t("Body")}</Label>
+            <textarea
+              id="et-body"
+              className="textarea textarea-bordered textarea-sm rounded-xl w-full"
+              rows={3}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+          </div>
+        </div>
+      </Modal>
 
-      {editing ? (
-        <Card title={`Edit ${editing.name}`}>
-          <div className="form-row">
-            <label htmlFor="et-edit-subject">{t("Subject")}</label>
-            <input
+      <Modal
+        open={!!editing}
+        onClose={() => setEditing(null)}
+        title={editing ? `${t("Edit template")} — ${editing.name}` : ""}
+        subtitle={t("Update the subject and body.")}
+        footer={
+          <>
+            <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setEditing(null)}>
+              {t("Cancel")}
+            </button>
+            <button type="button" className="btn btn-neutral rounded-xl" onClick={saveEdit}>
+              {t("Save")}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <Label htmlFor="et-edit-subject">{t("Subject")}</Label>
+            <Input
               id="et-edit-subject"
+              className="input-bordered rounded-xl"
               value={editSubject}
               onChange={(e) => setEditSubject(e.target.value)}
             />
           </div>
-          <div className="form-row">
-            <label htmlFor="et-edit-body">{t("Body")}</label>
+          <div>
+            <Label htmlFor="et-edit-body">{t("Body")}</Label>
             <textarea
               id="et-edit-body"
+              className="textarea textarea-bordered textarea-sm rounded-xl w-full"
+              rows={4}
               value={editBody}
               onChange={(e) => setEditBody(e.target.value)}
-              rows={4}
-              style={{ width: 420 }}
             />
           </div>
-          <button type="button" onClick={saveEdit}>
-            Save
-          </button>{" "}
-          <button type="button" className="secondary" onClick={() => setEditing(null)}>
-            Cancel
-          </button>
-        </Card>
-      ) : null}
+        </div>
+      </Modal>
     </ConsoleShell>
   );
 }

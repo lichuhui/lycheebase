@@ -1,7 +1,6 @@
-// @ts-nocheck
 // Roles + Permissions matrix (PRD M5).
 import { useEffect, useState } from "react";
-import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal, PageHeader } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -15,6 +14,7 @@ export default function RolesPage() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [error, setError] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [editPerms, setEditPerms] = useState<Record<string, Set<string>>>({});
 
@@ -37,9 +37,11 @@ export default function RolesPage() {
   }, []);
 
   const createRole = async () => {
+    if (!newName.trim()) return;
     try {
       await apiPost("/api/v1/roles/create", { name: newName, permissions: [] });
       setNewName("");
+      setCreateOpen(false);
       setError("");
       load();
     } catch (err) {
@@ -60,9 +62,11 @@ export default function RolesPage() {
     }
   };
 
-  const deleteRole = async (roleId: string) => {
+  const deleteRole = async (role: Role) => {
+    if (!window.confirm(t('Delete role "{name}"?', { name: role.name }))) return;
     try {
-      await apiPost("/api/v1/roles/delete", { role_id: roleId });
+      await apiPost("/api/v1/roles/delete", { role_id: role.id });
+      setError("");
       load();
     } catch (err) {
       setError((err as Error).message);
@@ -71,67 +75,115 @@ export default function RolesPage() {
 
   return (
     <ConsoleShell active="/roles">
-      <h1>{t("Roles & Permissions")}</h1>
-      <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
+      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+        <PageHeader
+          title={t("Roles & Permissions")}
+          subtitle={serverState.app_name}
+          actions={
+            <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setCreateOpen(true)}>
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              {t("Create role")}
+            </button>
+          }
+        />
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {roles.length === 0 ? (
+            <Card>
+              <p className="text-base-content/50">{t("No roles yet.")}</p>
+            </Card>
+          ) : (
+            roles.map((role) => (
+              <Card
+                key={role.id}
+                title={
+                  <span className="flex items-center gap-2">
+                    <span className="font-mono">{role.name}</span>
+                    <Badge kind="info">{role.permissions?.length ?? 0}</Badge>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs btn-error"
+                      title={t("Delete")}
+                      onClick={() => deleteRole(role)}
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                      </svg>
+                    </button>
+                  </span>
+                }
+              >
+                {role.description ? <p className="mb-3 text-sm text-base-content/60">{role.description}</p> : null}
+                <div className="overflow-x-auto">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>{t("Permission")}</th>
+                        <th className="w-24 text-center">{t("Granted")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {permissions.map((permission) => (
+                        <tr key={permission.key}>
+                          <td>
+                            <code className="font-mono text-sm">{permission.key}</code>
+                            <span className="ml-2 text-sm text-base-content/50">{permission.name}</span>
+                          </td>
+                          <td className="text-center">
+                            <input
+                              type="checkbox"
+                              className="checkbox checkbox-sm checkbox-primary"
+                              checked={(editPerms[role.id] ?? new Set()).has(permission.key)}
+                              onChange={() => togglePermission(role, permission.key)}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                      {permissions.length === 0 ? (
+                        <tr>
+                          <td colSpan={2} className="text-base-content/50">
+                            {t("No permissions registered in the registry.")}
+                          </td>
+                        </tr>
+                      ) : null}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            ))
+          )}
+        </div>
+      </div>
 
-      <Card title={t("Create role")}>
-        <div className="form-row">
-          <label htmlFor="role-name">{t("Name")}</label>
-          <input
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={t("Create role")}
+        subtitle={t("Roles group permissions granted to account members.")}
+        footer={
+          <>
+            <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setCreateOpen(false)}>
+              {t("Cancel")}
+            </button>
+            <button type="button" className="btn btn-neutral rounded-xl" onClick={createRole}>
+              {t("Create")}
+            </button>
+          </>
+        }
+      >
+        <div>
+          <Label htmlFor="role-name">{t("Name")}</Label>
+          <Input
             id="role-name"
+            className="input-bordered rounded-xl font-mono"
+            placeholder={t("e.g. editor")}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder={t("e.g. editor")}
           />
-          <button type="button" onClick={createRole}>
-            Create
-          </button>
         </div>
-      </Card>
-
-      {roles.map((role) => (
-        <Card key={role.id} title={`${role.name} — permission matrix`}>
-          <p className="muted">
-            {role.description ?? ""}{" "}
-            <button type="button" className="danger" onClick={() => deleteRole(role.id)}>
-              Delete
-            </button>
-          </p>
-          <table>
-            <thead>
-              <tr>
-                <th>{t("Permission")}</th>
-                <th>{t("Granted")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {permissions.map((permission) => (
-                <tr key={permission.key}>
-                  <td>
-                    <code>{permission.key}</code> <span className="muted">{permission.name}</span>
-                  </td>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={(editPerms[role.id] ?? new Set()).has(permission.key)}
-                      onChange={() => togglePermission(role, permission.key)}
-                    />
-                  </td>
-                </tr>
-              ))}
-              {permissions.length === 0 ? (
-                <tr>
-                  <td colSpan={2} className="muted">
-                    No permissions registered in the registry.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </Card>
-      ))}
-      {roles.length === 0 ? <p className="muted">{t("No roles yet.")}</p> : null}
+      </Modal>
     </ConsoleShell>
   );
 }
