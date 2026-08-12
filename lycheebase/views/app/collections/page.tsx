@@ -662,7 +662,17 @@ export default function CollectionsPage() {
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-120px)] overflow-hidden -mx-6 -mt-2">
         {/* sidebar */}
-        <aside className={`${sidebarHidden ? "hidden" : "w-72"} shrink-0 border-r border-base-300 flex flex-col transition-all duration-200 bg-base-100`}>
+        <aside className={`${sidebarHidden ? "w-14" : "w-72"} shrink-0 border-r border-base-300 flex flex-col transition-all duration-200 bg-base-100 overflow-hidden`}>
+          {sidebarHidden ? (
+            <div className="flex flex-col items-center gap-2 py-3 border-b border-base-300">
+              <button type="button" className="btn btn-ghost btn-sm btn-square" title={t("Expand sidebar")} onClick={() => setSidebarHidden(false)}>
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                </svg>
+              </button>
+            </div>
+          ) : (
+          <>
           <div className="flex items-center justify-between px-4 h-14 border-b border-base-300">
             <span className="font-bold text-lg">{t("Collections")}</span>
             <div className="flex items-center gap-1">
@@ -678,7 +688,7 @@ export default function CollectionsPage() {
               </button>
               <button type="button" className="btn btn-ghost btn-sm btn-square" title={t("Collapse sidebar")} onClick={() => setSidebarHidden(true)}>
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
                 </svg>
               </button>
             </div>
@@ -721,14 +731,11 @@ export default function CollectionsPage() {
               ))
             )}
           </div>
+          </>
+          )}
         </aside>
-        {sidebarHidden ? (
-          <button type="button" className="absolute top-4 left-4 z-20 btn btn-ghost btn-sm btn-square bg-base-100 shadow border border-base-300" title={t("Expand sidebar")} onClick={() => setSidebarHidden(false)}>
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-            </svg>
-          </button>
-        ) : null}
+
+
 
         {/* main */}
         <main className="flex-1 flex flex-col min-w-0 relative">
