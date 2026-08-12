@@ -109,6 +109,7 @@ export default function CollectionsPage() {
   const [modalFields, setModalFields] = useState<Field[]>([]);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState<{ id: string; before: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const toast = (msg: string, type = "success") => {
@@ -427,23 +428,53 @@ export default function CollectionsPage() {
     return (
       <div key={f._id} className="flex flex-col">
         <div
-          className={`flex items-center gap-2 px-3 py-2 rounded-xl border transition-colors ${
+          className={`field-card flex items-center gap-2 px-3 py-2 rounded-xl border transition-colors ${
             open ? "border-primary/40 bg-primary/5" : "border-base-200 hover:border-base-300"
-          }`}
+          } ${dragIndex === i ? "opacity-40" : ""} ${
+            dragOver?.id === f._id && dragOver.before ? "shadow-[0_-3px_0_0_#3b82f6]" : ""
+          } ${dragOver?.id === f._id && !dragOver.before ? "shadow-[0_3px_0_0_#3b82f6]" : ""}`}
           draggable
           onDragStart={() => setDragIndex(i)}
-          onDragOver={(e) => e.preventDefault()}
+          onDragEnd={() => {
+            setDragIndex(null);
+            setDragOver(null);
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            const rect = e.currentTarget.getBoundingClientRect();
+            const before = e.clientY - rect.top < rect.height / 2;
+            setDragOver({ id: f._id!, before });
+          }}
+          onDragLeave={() => setDragOver((d) => (d?.id === f._id! ? null : d))}
           onDrop={() => {
             if (dragIndex !== null && dragIndex !== i) moveField(dragIndex, i);
             setDragIndex(null);
+            setDragOver(null);
           }}
         >
           <div className="w-4 shrink-0">{gripSvg}</div>
-          <button type="button" className="btn btn-ghost btn-xs btn-square w-7 shrink-0" onClick={() => toggleExpanded(f._id!)}>
-            <svg xmlns="http://www.w3.org/2000/svg" className={`w-3.5 h-3.5 transition-transform ${open ? "rotate-90" : ""}`} fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-            </svg>
-          </button>
+          <div className="flex flex-col -space-y-1 w-7 shrink-0">
+            <button
+              type="button"
+              className={`btn btn-ghost btn-xs btn-square ${i === 0 ? "invisible" : ""}`}
+              title={t("Move up")}
+              onClick={() => moveField(i, i - 1)}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 19.5v-15m0 0-6.75 6.75M12 4.5l6.75 6.75" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={`btn btn-ghost btn-xs btn-square ${i === modalFields.length - 1 ? "invisible" : ""}`}
+              title={t("Move down")}
+              onClick={() => moveField(i, i + 1)}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m0 0 6.75-6.75M12 19.5l-6.75-6.75" />
+              </svg>
+            </button>
+          </div>
           <input
             className="input input-bordered input-sm rounded-xl w-48 shrink-0 font-mono"
             placeholder="field_name"
@@ -458,18 +489,36 @@ export default function CollectionsPage() {
             value={isRef || isComp ? "" : (f.defaultValue ?? "")}
             onChange={(e) => updateField(f._id!, { defaultValue: e.target.value })}
           />
-          <input type="checkbox" className="checkbox checkbox-sm w-14 shrink-0 justify-self-center" checked={f.required} onChange={(e) => updateField(f._id!, { required: e.target.checked })} />
-          <input type="checkbox" className="checkbox checkbox-sm w-14 shrink-0" checked={f.unique} onChange={(e) => updateField(f._id!, { unique: e.target.checked })} />
-          <input type="checkbox" className="checkbox checkbox-sm w-14 shrink-0" checked={!!f.pii} onChange={(e) => updateField(f._id!, { pii: e.target.checked })} />
-          <input
-            type="checkbox"
-            className={`checkbox checkbox-sm w-14 shrink-0 ${isRef || isComp ? "opacity-40" : ""}`}
-            disabled={isRef || isComp}
-            checked={!!f.encrypted}
-            onChange={(e) => updateField(f._id!, { encrypted: e.target.checked })}
-          />
+          <div className="w-14 shrink-0 flex justify-center">
+            <input type="checkbox" className="checkbox checkbox-sm" checked={f.required} onChange={(e) => updateField(f._id!, { required: e.target.checked })} />
+          </div>
+          <div className="w-14 shrink-0 flex justify-center">
+            <input type="checkbox" className="checkbox checkbox-sm" checked={f.unique} onChange={(e) => updateField(f._id!, { unique: e.target.checked })} />
+          </div>
+          <div className="w-14 shrink-0 flex justify-center">
+            <input type="checkbox" className="checkbox checkbox-sm checkbox-warning" checked={!!f.pii} onChange={(e) => updateField(f._id!, { pii: e.target.checked })} />
+          </div>
+          <div className="w-14 shrink-0 flex justify-center">
+            <input
+              type="checkbox"
+              className={`checkbox checkbox-sm checkbox-info ${isRef || isComp ? "opacity-40" : ""}`}
+              disabled={isRef || isComp}
+              checked={!!f.encrypted}
+              onChange={(e) => updateField(f._id!, { encrypted: e.target.checked })}
+            />
+          </div>
           <div className="flex-1" />
           <div className="flex gap-1 w-16 shrink-0 justify-end">
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs btn-square"
+              title={t("More options")}
+              onClick={() => toggleExpanded(f._id!)}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className={`w-4 h-4 transition-transform ${open ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+              </svg>
+            </button>
             <button type="button" className="btn btn-ghost btn-xs btn-square text-error" onClick={() => removeFieldRow(f._id!)}>
               {trashSvg}
             </button>

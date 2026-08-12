@@ -522,7 +522,10 @@ const DICT_ZH: Record<string, string> = {
  "Select collection": "选择集合",
  "On Delete": "删除时",
  "Expression": "表达式",
- "Return Type": "返回类型",
+  "Return Type": "返回类型",
+  "Move up": "上移",
+  "Move down": "下移",
+  "More options": "更多选项",
 };
 
 type Locale = "en" | "zh";
