@@ -510,7 +510,14 @@ export default function CollectionsPage() {
             <input type="checkbox" className="checkbox checkbox-sm" checked={f.required} onChange={(e) => updateField(f._id!, { required: e.target.checked })} />
           </div>
           <div className="w-14 shrink-0 flex justify-center">
-            <input type="checkbox" className="checkbox checkbox-sm" checked={f.unique} onChange={(e) => updateField(f._id!, { unique: e.target.checked })} />
+            <input
+              type="checkbox"
+              className={`checkbox checkbox-sm ${f.encrypted ? "opacity-40" : ""}`}
+              disabled={!!f.encrypted}
+              title={f.encrypted ? t("Not available for encrypted fields") : t("Unique")}
+              checked={!!f.unique && !f.encrypted}
+              onChange={(e) => updateField(f._id!, { unique: e.target.checked })}
+            />
           </div>
           <div className="w-14 shrink-0 flex justify-center">
             <input
