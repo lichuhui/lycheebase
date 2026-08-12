@@ -107,6 +107,9 @@ export default function CollectionsPage() {
   const [error, setError] = useState("");
   const [toasts, setToasts] = useState<Array<{ id: number; msg: string; type: string }>>([]);
   const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [colMenuOpen, setColMenuOpen] = useState(false);
+  const [colMenuPos, setColMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const colBtnRef = useRef<HTMLButtonElement>(null);
   // modal
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
@@ -714,17 +717,19 @@ export default function CollectionsPage() {
           )}
           {sidebarHidden ? (
             <div className="flex-1 overflow-y-auto flex flex-col items-center gap-1 py-2">
-              {filtered.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  title={c.name}
-                  onClick={() => setSelectedId(c.id)}
-                  className={`btn btn-ghost btn-sm btn-square ${c.id === selectedId ? "bg-neutral text-white" : "hover:bg-base-200"}`}
-                >
-                  {dbSvg(`w-5 h-5 ${c.id === selectedId ? "text-white/80" : "text-base-content/50"}`)}
-                </button>
-              ))}
+              <button
+                ref={colBtnRef}
+                type="button"
+                className={`btn btn-ghost btn-sm btn-square ${colMenuOpen ? "bg-base-200" : ""}`}
+                title={t("Collections")}
+                onClick={() => {
+                  const r = colBtnRef.current?.getBoundingClientRect();
+                  if (r) setColMenuPos({ x: r.right + 6, y: r.top });
+                  setColMenuOpen((v) => !v);
+                }}
+              >
+                {dbSvg("w-5 h-5 text-base-content/60")}
+              </button>
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
@@ -756,6 +761,36 @@ export default function CollectionsPage() {
             </div>
           )}
         </aside>
+        {colMenuOpen && colMenuPos ? (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setColMenuOpen(false)} />
+            <div className="fixed z-50 w-56 bg-base-100 border border-base-300 rounded-xl shadow-xl p-1.5 max-h-80 overflow-y-auto" style={{ left: colMenuPos.x, top: colMenuPos.y }}>
+              {filtered.length === 0 ? (
+                <p className="px-3 py-2 text-sm text-base-content/50">{collections.length ? t("No matches found") : t("No collections yet")}</p>
+              ) : (
+                filtered.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedId(c.id);
+                      setColMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${
+                      c.id === selectedId ? "bg-neutral text-white" : "hover:bg-base-200"
+                    }`}
+                  >
+                    {dbSvg(`w-4 h-4 ${c.id === selectedId ? "text-white/80" : "text-base-content/50"}`)}
+                    <span className="flex-1 min-w-0">
+                      <span className="block font-mono text-sm font-medium truncate">{c.name}</span>
+                    </span>
+                    {c.id === selectedId ? <span className="text-xs opacity-60">✓</span> : null}
+                  </button>
+                ))
+              )}
+            </div>
+          </>
+        ) : null}
 
 
 
