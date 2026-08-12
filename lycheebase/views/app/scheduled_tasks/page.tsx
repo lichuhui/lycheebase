@@ -1,7 +1,6 @@
-// @ts-nocheck
 // Scheduled tasks: Waymark cron schedules (PRD M4/M5).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, PageHeader } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -34,6 +33,7 @@ export default function ScheduledTasksPage() {
         workflow: s.workflow_name,
         schedule_name: s.schedule_name,
       });
+      setError("");
       load();
     } catch (err) {
       setError((err as Error).message);
@@ -46,6 +46,7 @@ export default function ScheduledTasksPage() {
         workflow: s.workflow_name,
         schedule_name: s.schedule_name,
       });
+      setError("");
       load();
     } catch (err) {
       setError((err as Error).message);
@@ -53,11 +54,13 @@ export default function ScheduledTasksPage() {
   };
 
   const remove = async (s: Schedule) => {
+    if (!window.confirm(t('Delete schedule "{name}"?', { name: s.schedule_name }))) return;
     try {
       await apiPost("/api/v1/schedules/delete", {
         workflow: s.workflow_name,
         schedule_name: s.schedule_name,
       });
+      setError("");
       load();
     } catch (err) {
       setError((err as Error).message);
@@ -66,58 +69,75 @@ export default function ScheduledTasksPage() {
 
   return (
     <ConsoleShell active="/scheduled_tasks">
-      <h1>{t("Scheduled Tasks")}</h1>
-      <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
-
-      <Card title={`Cron schedules (${schedules.length})`}>
-        <table>
-          <thead>
-            <tr>
-              <th>{t("Workflow")}</th>
-              <th>{t("Schedule")}</th>
-              <th>{t("Cron")}</th>
-              <th>{t("Status")}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {schedules.map((s) => (
-              <tr key={s.id}>
-                <td>
-                  <code>{s.workflow_name}</code>
-                </td>
-                <td>{s.schedule_name}</td>
-                <td>
-                  <code>{s.cron_expression}</code>
-                </td>
-                <td>
-                  {s.is_enabled ? (
-                    <Badge kind="ok">{t("enabled")}</Badge>
-                  ) : (
-                    <Badge kind="warn">{t("paused")}</Badge>
-                  )}
-                </td>
-                <td>
-                  <button className="btn" onClick={() => (s.is_enabled ? pause(s) : resume(s))}>
-                    {s.is_enabled ? "Pause" : "Resume"}
-                  </button>{" "}
-                  <button className="btn" onClick={() => remove(s)}>
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {schedules.length === 0 ? (
-              <tr>
-                <td className="muted" colSpan={5}>
-                  No schedules yet.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </Card>
+      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+        <PageHeader title={t("Scheduled Tasks")} subtitle={serverState.app_name} />
+        <div className="flex-1 overflow-y-auto p-6">
+          <Card title={`${t("Cron schedules")} (${schedules.length})`}>
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t("Workflow")}</th>
+                    <th>{t("Schedule")}</th>
+                    <th>{t("Cron")}</th>
+                    <th>{t("Status")}</th>
+                    <th className="w-48"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {schedules.map((s) => (
+                    <tr key={s.id}>
+                      <td>
+                        <code className="font-mono text-sm">{s.workflow_name}</code>
+                      </td>
+                      <td className="text-sm">{s.schedule_name}</td>
+                      <td>
+                        <code className="font-mono text-sm">{s.cron_expression}</code>
+                      </td>
+                      <td>
+                        {s.is_enabled ? (
+                          <Badge kind="ok">{t("enabled")}</Badge>
+                        ) : (
+                          <Badge kind="warn">{t("paused")}</Badge>
+                        )}
+                      </td>
+                      <td>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            className="btn btn-outline rounded-xl btn-xs"
+                            onClick={() => (s.is_enabled ? pause(s) : resume(s))}
+                          >
+                            {s.is_enabled ? t("Pause") : t("Resume")}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs btn-square btn-error"
+                            title={t("Delete")}
+                            onClick={() => remove(s)}
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                            </svg>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {schedules.length === 0 ? (
+                    <tr>
+                      <td className="text-base-content/50" colSpan={5}>
+                        {t("No schedules yet.")}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      </div>
     </ConsoleShell>
   );
 }

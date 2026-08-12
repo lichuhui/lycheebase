@@ -1,8 +1,7 @@
-// @ts-nocheck
 // Workflows: DAG list + invocation list (M9.5 console: search/status/paging,
 // detail, JSON export, requeue).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, Modal, PageHeader } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -88,6 +87,7 @@ export default function WorkflowsPage() {
       a.href = URL.createObjectURL(blob);
       a.download = "workflow-instances.json";
       a.click();
+      setError("");
     } catch (err) {
       setError((err as Error).message);
     }
@@ -110,113 +110,146 @@ export default function WorkflowsPage() {
 
   return (
     <ConsoleShell active="/workflows">
-      <h1>{t("Workflows")}</h1>
-      <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
-      {result ? <p className="muted">{result}</p> : null}
-
-      <Card title={`Workflows (${workflows.length})`}>
-        {workflows.map((name) => (
-          <div className="form-row" key={name}>
-            <code>{name}</code>
-            <button className="btn" onClick={() => run(name)}>
-              Run once
-            </button>
-          </div>
-        ))}
-        {workflows.length === 0 ? <p className="muted">{t("No workflows registered.")}</p> : null}
-      </Card>
-
-      <Card title={`Invocations (${instances.length})`}>
-        <div className="form-row">
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              loadInstances();
-            }}
-          >
-            <option value="">{t("all statuses")}</option>
-            {["queued", "running", "completed", "failed", "pending"].map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-          <button className="btn" onClick={() => loadInstances()}>
-            Refresh
-          </button>
-          <button className="btn" onClick={exportJson}>
-            Export JSON
-          </button>
+      {result ? (
+        <div className="mb-4 rounded-box border border-success/40 bg-success/10 px-4 py-2 text-sm text-success break-all">
+          {result}
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>{t("Workflow")}</th>
-              <th>{t("Status")}</th>
-              <th>{t("Created")}</th>
-              <th>{t("Error")}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {instances.map((inst) => (
-              <tr key={inst.instance_id}>
-                <td>
-                  <code>{inst.workflow_name}</code>
-                </td>
-                <td>
-                  <Badge kind={STATUS_KIND(inst.current_status)}>{inst.current_status}</Badge>
-                </td>
-                <td className="muted">{inst.created_at}</td>
-                <td>{inst.has_error ? <Badge kind="warn">{t("error")}</Badge> : "—"}</td>
-                <td>
-                  <button className="btn" onClick={() => showDetail(inst)}>
-                    Detail
-                  </button>{" "}
-                  <button
-                    className="btn"
-                    onClick={() => requeue(inst)}
-                    disabled={inst.current_status === "completed"}
-                  >
-                    Requeue
+      ) : null}
+      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+        <PageHeader title={t("Workflows")} subtitle={serverState.app_name} />
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <Card title={`${t("Workflows")} (${workflows.length})`}>
+            <div className="space-y-2">
+              {workflows.map((name) => (
+                <div className="flex items-center justify-between rounded-xl border border-base-300 px-3 py-2" key={name}>
+                  <code className="font-mono text-sm">{name}</code>
+                  <button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => run(name)}>
+                    {t("Run once")}
                   </button>
-                </td>
-              </tr>
-            ))}
-            {instances.length === 0 ? (
-              <tr>
-                <td className="muted" colSpan={5}>
-                  No invocations yet.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-        {nextCursor ? (
-          <button className="btn" onClick={() => loadInstances(nextCursor)}>
-            Load more
-          </button>
-        ) : null}
-      </Card>
-
-      {selected && detail ? (
-        <Card title={`Instance ${selected.instance_id.slice(0, 8)}…`}>
-          <table>
-            <tbody>
-              {Object.entries(detail).map(([key, value]) => (
-                <tr key={key}>
-                  <td style={{ width: 180 }}>{key}</td>
-                  <td>
-                    <code>{typeof value === "string" ? value : JSON.stringify(value)}</code>
-                  </td>
-                </tr>
+                </div>
               ))}
+              {workflows.length === 0 ? (
+                <p className="text-base-content/50">{t("No workflows registered.")}</p>
+              ) : null}
+            </div>
+          </Card>
+
+          <Card title={`${t("Invocations")} (${instances.length})`}>
+            <div className="mb-4 flex items-center gap-2">
+              <select
+                className="select select-bordered select-sm rounded-xl"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  loadInstances();
+                }}
+              >
+                <option value="">{t("all statuses")}</option>
+                {["queued", "running", "completed", "failed", "pending"].map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={() => loadInstances()}>
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                </svg>
+                {t("Refresh")}
+              </button>
+              <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={exportJson}>
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+                </svg>
+                {t("Export JSON")}
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t("Workflow")}</th>
+                    <th>{t("Status")}</th>
+                    <th>{t("Created")}</th>
+                    <th>{t("Error")}</th>
+                    <th className="w-40"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {instances.map((inst) => (
+                    <tr key={inst.instance_id}>
+                      <td>
+                        <code className="font-mono text-sm">{inst.workflow_name}</code>
+                      </td>
+                      <td>
+                        <Badge kind={STATUS_KIND(inst.current_status)}>{inst.current_status}</Badge>
+                      </td>
+                      <td className="font-mono text-sm text-base-content/50">{inst.created_at}</td>
+                      <td>{inst.has_error ? <Badge kind="warn">{t("error")}</Badge> : "—"}</td>
+                      <td>
+                        <div className="flex items-center gap-1">
+                          <button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => showDetail(inst)}>
+                            {t("Detail")}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline rounded-xl btn-xs"
+                            onClick={() => requeue(inst)}
+                            disabled={inst.current_status === "completed"}
+                          >
+                            {t("Requeue")}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {instances.length === 0 ? (
+                    <tr>
+                      <td className="text-base-content/50" colSpan={5}>
+                        {t("No invocations yet.")}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+            {nextCursor ? (
+              <div className="mt-4">
+                <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={() => loadInstances(nextCursor)}>
+                  {t("Load more")}
+                </button>
+              </div>
+            ) : null}
+          </Card>
+        </div>
+      </div>
+
+      <Modal
+        open={!!selected && !!detail}
+        onClose={() => setSelected(null)}
+        title={selected ? `${t("Instance")} ${selected.instance_id.slice(0, 8)}…` : ""}
+        subtitle={selected ? selected.workflow_name : undefined}
+      >
+        <div className="overflow-x-auto">
+          <table className="table">
+            <tbody>
+              {detail
+                ? Object.entries(detail).map(([key, value]) => (
+                    <tr key={key}>
+                      <td className="w-44 font-medium">{key}</td>
+                      <td>
+                        <code className="font-mono text-sm break-all">
+                          {typeof value === "string" ? value : JSON.stringify(value)}
+                        </code>
+                      </td>
+                    </tr>
+                  ))
+                : null}
             </tbody>
           </table>
-        </Card>
-      ) : null}
+        </div>
+      </Modal>
     </ConsoleShell>
   );
 }

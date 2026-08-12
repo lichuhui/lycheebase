@@ -1,7 +1,6 @@
-// @ts-nocheck
 // Custom endpoints: slug -> workflow dispatch (PRD M4/M5).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal, PageHeader } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -17,6 +16,7 @@ export default function CustomEndpointsPage() {
   const { t } = useI18n();
   const serverState = useServer();
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
   const [slug, setSlug] = useState("");
   const [workflow, setWorkflow] = useState("RecordHookWorkflow");
   const [error, setError] = useState("");
@@ -30,6 +30,7 @@ export default function CustomEndpointsPage() {
   useEffect(load, []);
 
   const create = async () => {
+    if (!slug.trim() || !workflow.trim()) return;
     try {
       await apiPost("/api/v1/custom_endpoints/create", {
         slug,
@@ -37,15 +38,19 @@ export default function CustomEndpointsPage() {
         description: "",
       });
       setSlug("");
+      setCreateOpen(false);
+      setError("");
       load();
     } catch (err) {
       setError((err as Error).message);
     }
   };
 
-  const remove = async (s: string) => {
+  const remove = async (endpoint: Endpoint) => {
+    if (!window.confirm(t('Delete endpoint "/{slug}"?', { slug: endpoint.slug }))) return;
     try {
-      await apiPost("/api/v1/custom_endpoints/delete", { slug: s });
+      await apiPost("/api/v1/custom_endpoints/delete", { slug: endpoint.slug });
+      setError("");
       load();
     } catch (err) {
       setError((err as Error).message);
@@ -54,65 +59,108 @@ export default function CustomEndpointsPage() {
 
   return (
     <ConsoleShell active="/custom_endpoints">
-      <h1>{t("Custom Endpoints")}</h1>
-      <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
-
-      <Card title={t("New endpoint")}>
-        <div className="form-row">
-          <input
-            placeholder={t("slug (e.g. checkout)")}
-            value={slug}
-            onChange={(e) => setSlug(e.target.value)}
-          />
-          <input
-            placeholder={t("workflow")}
-            value={workflow}
-            onChange={(e) => setWorkflow(e.target.value)}
-          />
-          <button className="btn" onClick={create} disabled={!slug || !workflow}>
-            Create
-          </button>
+      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+        <PageHeader
+          title={t("Custom Endpoints")}
+          subtitle={serverState.app_name}
+          actions={
+            <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setCreateOpen(true)}>
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              {t("New endpoint")}
+            </button>
+          }
+        />
+        <div className="flex-1 overflow-y-auto p-6">
+          <Card title={`${t("Endpoints")} (${endpoints.length})`}>
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t("Slug")}</th>
+                    <th>{t("Workflow")}</th>
+                    <th>{t("Status")}</th>
+                    <th className="w-20"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {endpoints.map((e) => (
+                    <tr key={e.slug}>
+                      <td>
+                        <code className="font-mono text-sm">/api/v1/custom_endpoints/{e.slug}/dispatch</code>
+                      </td>
+                      <td className="font-mono text-sm">{e.workflow}</td>
+                      <td>
+                        {e.is_active ? <Badge kind="ok">{t("active")}</Badge> : <Badge kind="warn">{t("off")}</Badge>}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-xs btn-square btn-error"
+                          title={t("Delete")}
+                          onClick={() => remove(e)}
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                          </svg>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {endpoints.length === 0 ? (
+                    <tr>
+                      <td className="text-base-content/50" colSpan={4}>
+                        {t("No endpoints yet.")}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </Card>
         </div>
-      </Card>
+      </div>
 
-      <Card title={`Endpoints (${endpoints.length})`}>
-        <table>
-          <thead>
-            <tr>
-              <th>{t("Slug")}</th>
-              <th>{t("Workflow")}</th>
-              <th>{t("Status")}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {endpoints.map((e) => (
-              <tr key={e.slug}>
-                <td>
-                  <code>/api/v1/custom_endpoints/{e.slug}/dispatch</code>
-                </td>
-                <td>{e.workflow}</td>
-                <td>
-                  {e.is_active ? <Badge kind="ok">{t("active")}</Badge> : <Badge kind="warn">{t("off")}</Badge>}
-                </td>
-                <td>
-                  <button className="btn" onClick={() => remove(e.slug)}>
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {endpoints.length === 0 ? (
-              <tr>
-                <td className="muted" colSpan={4}>
-                  No endpoints yet.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </Card>
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={t("New endpoint")}
+        subtitle={t("Expose a workflow through a public dispatch slug.")}
+        footer={
+          <>
+            <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setCreateOpen(false)}>
+              {t("Cancel")}
+            </button>
+            <button type="button" className="btn btn-neutral rounded-xl" onClick={create} disabled={!slug || !workflow}>
+              {t("Create")}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <Label htmlFor="ce-slug">{t("Slug")}</Label>
+            <Input
+              id="ce-slug"
+              className="input-bordered rounded-xl font-mono"
+              placeholder={t("slug (e.g. checkout)")}
+              value={slug}
+              onChange={(e) => setSlug(e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="ce-workflow">{t("Workflow")}</Label>
+            <Input
+              id="ce-workflow"
+              className="input-bordered rounded-xl font-mono"
+              value={workflow}
+              onChange={(e) => setWorkflow(e.target.value)}
+            />
+          </div>
+        </div>
+      </Modal>
     </ConsoleShell>
   );
 }

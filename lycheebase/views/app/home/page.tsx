@@ -1,15 +1,21 @@
-// @ts-nocheck
-import { useServer } from "./_server";
+// Root landing: 307-redirects to /dashboard (see controllers/home.py).
+import { ConsoleShell } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 
 export default function HomePage() {
   const { t } = useI18n();
-  const serverState = useServer();
   return (
-    <main>
-      <h1>{serverState.app_name}</h1>
-      <p>Version {serverState.version}</p>
-      <p>{t("Welcome to the LycheeBase admin console (M0 scaffold).")}</p>
-    </main>
+    <ConsoleShell active="/">
+      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <h1 className="text-2xl font-bold">LycheeBase</h1>
+            <p className="mt-4 text-base-content/70">
+              {t("Welcome to the LycheeBase admin console (M0 scaffold).")}
+            </p>
+          </div>
+        </div>
+      </div>
+    </ConsoleShell>
   );
 }

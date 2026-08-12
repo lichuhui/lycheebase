@@ -1,7 +1,6 @@
-// @ts-nocheck
 // API reference: endpoint inventory + system status (PRD M6).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, PageHeader } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -48,51 +47,55 @@ export default function ApiDocsPage() {
 
   return (
     <ConsoleShell active="/api_docs">
-      <h1>{t("API Reference")}</h1>
-      <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
+      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+        <PageHeader title={t("API Reference")} subtitle={serverState.app_name} />
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {status ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <div className="rounded-2xl border border-base-300 bg-base-100 p-4">
+                <strong className="text-2xl font-bold">{status.active_collections}</strong>
+                <p className="mt-1 text-xs text-base-content/50">{t("collections")}</p>
+              </div>
+              <div className="rounded-2xl border border-base-300 bg-base-100 p-4">
+                <strong className="text-2xl font-bold">{status.users}</strong>
+                <p className="mt-1 text-xs text-base-content/50">{t("users")}</p>
+              </div>
+              <div className="rounded-2xl border border-base-300 bg-base-100 p-4">
+                <strong className="text-2xl font-bold">v{status.api_version}</strong>
+                <p className="mt-1 text-xs text-base-content/50">{t("api version")}</p>
+              </div>
+            </div>
+          ) : null}
 
-      {status ? (
-        <div className="stat-grid">
-          <div className="stat">
-            <strong>{status.active_collections}</strong>
-            <span className="muted">{t("collections")}</span>
-          </div>
-          <div className="stat">
-            <strong>{status.users}</strong>
-            <span className="muted">{t("users")}</span>
-          </div>
-          <div className="stat">
-            <strong>v{status.api_version}</strong>
-            <span className="muted">{t("api version")}</span>
-          </div>
+          <Card title={`${t("Common endpoints")} (${ENDPOINTS.length} ${t("shown")})`}>
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t("Method")}</th>
+                    <th>{t("Path")}</th>
+                    <th>{t("Purpose")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ENDPOINTS.map(([method, path, purpose]) => (
+                    <tr key={path}>
+                      <td>
+                        <Badge kind="info">{method}</Badge>
+                      </td>
+                      <td>
+                        <code className="font-mono text-sm">{path}</code>
+                      </td>
+                      <td className="text-sm text-base-content/50">{purpose}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
         </div>
-      ) : null}
-
-      <Card title={`Common endpoints (${ENDPOINTS.length} shown)`}>
-        <table>
-          <thead>
-            <tr>
-              <th>{t("Method")}</th>
-              <th>{t("Path")}</th>
-              <th>{t("Purpose")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ENDPOINTS.map(([method, path, purpose]) => (
-              <tr key={path}>
-                <td>
-                  <Badge kind="info">{method}</Badge>
-                </td>
-                <td>
-                  <code>{path}</code>
-                </td>
-                <td className="muted">{purpose}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+      </div>
     </ConsoleShell>
   );
 }

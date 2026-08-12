@@ -1,7 +1,6 @@
-// @ts-nocheck
 // Collection builder: create a collection with fields (PRD M5/M9).
 import { useEffect, useState } from "react";
-import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Card, ConsoleShell, ErrorNote, Input, Label, PageHeader } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -42,6 +41,7 @@ export default function BuilderPage() {
     setFields(fields.map((f, idx) => (idx === i ? { ...f, ...patch } : f)));
 
   const create = async () => {
+    if (!name.trim()) return;
     try {
       await apiPost("/api/v1/collections/create", {
         name,
@@ -49,6 +49,7 @@ export default function BuilderPage() {
       });
       setName("");
       setFields([{ name: "", type: "text", required: false }]);
+      setError("");
       load();
     } catch (err) {
       setError((err as Error).message);
@@ -57,72 +58,92 @@ export default function BuilderPage() {
 
   return (
     <ConsoleShell active="/builder">
-      <h1>{t("Collection Builder")}</h1>
-      <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
+      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+        <PageHeader title={t("Collection Builder")} subtitle={serverState.app_name} />
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <Card title={t("New collection")}>
+            <div className="space-y-3">
+              <div>
+                <Label htmlFor="bld-name">{t("Collection name")}</Label>
+                <Input
+                  id="bld-name"
+                  className="input-bordered rounded-xl font-mono"
+                  placeholder={t("collection name (e.g. orders)")}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                {fields.map((f, i) => (
+                  <div className="flex items-center gap-2" key={i}>
+                    <input
+                      className="input input-bordered input-sm rounded-xl font-mono flex-1"
+                      placeholder={t("field name")}
+                      value={f.name}
+                      onChange={(e) => setField(i, { name: e.target.value })}
+                    />
+                    <select
+                      className="select select-bordered select-sm rounded-xl"
+                      value={f.type}
+                      onChange={(e) => setField(i, { type: e.target.value })}
+                    >
+                      {FIELD_TYPES.map((ft) => (
+                        <option key={ft} value={ft}>
+                          {ft}
+                        </option>
+                      ))}
+                    </select>
+                    <label className="flex items-center gap-1.5 text-sm whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        className="checkbox checkbox-sm"
+                        checked={f.required}
+                        onChange={(e) => setField(i, { required: e.target.checked })}
+                      />
+                      {t("required")}
+                    </label>
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={addField}>
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                  </svg>
+                  {t("Add field")}
+                </button>
+                <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={create} disabled={!name}>
+                  {t("Create collection")}
+                </button>
+              </div>
+            </div>
+          </Card>
 
-      <Card title={t("New collection")}>
-        <div className="form-row">
-          <input
-            placeholder={t("collection name (e.g. orders)")}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
+          <Card title={`${t("Collections")} (${collections.length})`}>
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t("Name")}</th>
+                    <th>{t("Fields")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {collections.map((c) => (
+                    <tr key={c.id}>
+                      <td>
+                        <code className="font-mono text-sm">{c.name}</code>
+                      </td>
+                      <td className="font-mono">{c.fields_count ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
         </div>
-        {fields.map((f, i) => (
-          <div className="form-row" key={i}>
-            <input
-              placeholder={t("field name")}
-              value={f.name}
-              onChange={(e) => setField(i, { name: e.target.value })}
-            />
-            <select value={f.type} onChange={(e) => setField(i, { type: e.target.value })}>
-              {FIELD_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-            <label>
-              <input
-                type="checkbox"
-                checked={f.required}
-                onChange={(e) => setField(i, { required: e.target.checked })}
-              />{" "}
-              required
-            </label>
-          </div>
-        ))}
-        <div className="form-row">
-          <button className="btn" onClick={addField}>
-            + Field
-          </button>
-          <button className="btn" onClick={create} disabled={!name}>
-            Create collection
-          </button>
-        </div>
-      </Card>
-
-      <Card title={`Collections (${collections.length})`}>
-        <table>
-          <thead>
-            <tr>
-              <th>{t("Name")}</th>
-              <th>{t("Fields")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {collections.map((c) => (
-              <tr key={c.id}>
-                <td>
-                  <code>{c.name}</code>
-                </td>
-                <td>{c.fields_count ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+      </div>
     </ConsoleShell>
   );
 }

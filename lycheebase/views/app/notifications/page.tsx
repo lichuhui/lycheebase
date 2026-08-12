@@ -1,7 +1,6 @@
-// @ts-nocheck
 // Notifications: live record-event stream over SSE (PRD M6/M7).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, PageHeader } from "../../components/ui";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
 
@@ -35,47 +34,59 @@ export default function NotificationsPage() {
 
   return (
     <ConsoleShell active="/notifications">
-      <h1>{t("Notifications")}</h1>
-      <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
-      <p className="muted">
-        {connected ? <Badge kind="ok">{t("live")}</Badge> : <Badge kind="warn">{t("connecting")}</Badge>} realtime
-        record events
-      </p>
-
-      <Card title={`Recent events (${events.length})`}>
-        <table>
-          <thead>
-            <tr>
-              <th>{t("Event")}</th>
-              <th>{t("Collection")}</th>
-              <th>{t("Record")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {events.map((e, i) => (
-              <tr key={i}>
-                <td>
-                  <Badge kind={e.event === "delete" ? "warn" : "info"}>{e.event}</Badge>
-                </td>
-                <td>
-                  <code>{e.collection}</code>
-                </td>
-                <td>
-                  <code>{e.record_id}</code>
-                </td>
-              </tr>
-            ))}
-            {events.length === 0 ? (
-              <tr>
-                <td className="muted" colSpan={3}>
-                  Waiting for record mutations…
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </Card>
+      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+        <PageHeader
+          title={t("Notifications")}
+          subtitle={
+            <span className="flex items-center gap-2">
+              {connected ? (
+                <Badge kind="ok">{t("live")}</Badge>
+              ) : (
+                <Badge kind="warn">{t("connecting")}</Badge>
+              )}
+              {t("realtime record events")}
+            </span>
+          }
+        />
+        <div className="flex-1 overflow-y-auto p-6">
+          <Card title={`${t("Recent events")} (${events.length})`}>
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t("Event")}</th>
+                    <th>{t("Collection")}</th>
+                    <th>{t("Record")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {events.map((e, i) => (
+                    <tr key={i}>
+                      <td>
+                        <Badge kind={e.event === "delete" ? "warn" : "info"}>{e.event}</Badge>
+                      </td>
+                      <td>
+                        <code className="font-mono text-sm">{e.collection}</code>
+                      </td>
+                      <td>
+                        <code className="font-mono text-sm">{e.record_id}</code>
+                      </td>
+                    </tr>
+                  ))}
+                  {events.length === 0 ? (
+                    <tr>
+                      <td className="text-base-content/50" colSpan={3}>
+                        {t("Waiting for record mutations…")}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      </div>
     </ConsoleShell>
   );
 }

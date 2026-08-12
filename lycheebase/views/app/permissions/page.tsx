@@ -1,7 +1,6 @@
-// @ts-nocheck
 // Permissions matrix: system permissions + per-role grants (PRD M5/M9).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, PageHeader } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -32,43 +31,47 @@ export default function PermissionsPage() {
 
   return (
     <ConsoleShell active="/permissions">
-      <h1>{t("Permissions")}</h1>
-      <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
-
-      <Card title={`Permissions (${perms.length})`}>
-        <table>
-          <thead>
-            <tr>
-              <th>{t("Name")}</th>
-              <th>{t("Description")}</th>
-              <th>{t("Roles granting")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {matrix.map(({ permission, granted }) => (
-              <tr key={permission.id}>
-                <td>
-                  <code>{permission.name}</code>
-                </td>
-                <td className="muted">{permission.description ?? "—"}</td>
-                <td>
-                  <Badge kind={granted > 0 ? "ok" : "info"}>
-                    {granted} role{granted === 1 ? "" : "s"}
-                  </Badge>
-                </td>
-              </tr>
-            ))}
-            {perms.length === 0 ? (
-              <tr>
-                <td className="muted" colSpan={3}>
-                  Loading…
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </Card>
+      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+        <PageHeader title={t("Permissions")} subtitle={serverState.app_name} />
+        <div className="flex-1 overflow-y-auto p-6">
+          <Card title={`${t("Permissions")} (${perms.length})`}>
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t("Name")}</th>
+                    <th>{t("Description")}</th>
+                    <th>{t("Roles granting")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {matrix.map(({ permission, granted }) => (
+                    <tr key={permission.id}>
+                      <td>
+                        <code className="font-mono text-sm">{permission.name}</code>
+                      </td>
+                      <td className="text-sm text-base-content/50">{permission.description ?? "—"}</td>
+                      <td>
+                        <Badge kind={granted > 0 ? "ok" : "info"}>
+                          {granted} {t("role(s)")}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                  {perms.length === 0 ? (
+                    <tr>
+                      <td className="text-base-content/50" colSpan={3}>
+                        {t("Loading…")}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      </div>
     </ConsoleShell>
   );
 }

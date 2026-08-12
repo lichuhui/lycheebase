@@ -1,7 +1,6 @@
-// @ts-nocheck
 // Groups: manage user groups and memberships (PRD M5).
 import { useEffect, useState } from "react";
-import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Card, ConsoleShell, ErrorNote, Input, Label, Modal, PageHeader } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -15,6 +14,7 @@ export default function GroupsPage() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [memberAdds, setMemberAdds] = useState<Record<string, string>>({});
 
@@ -32,9 +32,11 @@ export default function GroupsPage() {
   }, []);
 
   const createGroup = async () => {
+    if (!newName.trim()) return;
     try {
       await apiPost("/api/v1/groups/create", { name: newName });
       setNewName("");
+      setCreateOpen(false);
       setError("");
       load();
     } catch (err) {
@@ -45,15 +47,19 @@ export default function GroupsPage() {
   const addMember = async (groupId: string, userId: string) => {
     try {
       await apiPost(`/api/v1/groups/${groupId}/members/add`, { user_ids: [userId] });
+      setMemberAdds({ ...memberAdds, [groupId]: "" });
+      setError("");
       load();
     } catch (err) {
       setError((err as Error).message);
     }
   };
 
-  const deleteGroup = async (groupId: string) => {
+  const deleteGroup = async (group: Group) => {
+    if (!window.confirm(t('Delete group "{name}"?', { name: group.name }))) return;
     try {
-      await apiPost("/api/v1/groups/delete", { group_id: groupId });
+      await apiPost("/api/v1/groups/delete", { group_id: group.id });
+      setError("");
       load();
     } catch (err) {
       setError((err as Error).message);
@@ -62,64 +68,104 @@ export default function GroupsPage() {
 
   return (
     <ConsoleShell active="/groups">
-      <h1>{t("Groups")}</h1>
-      <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
+      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+        <PageHeader
+          title={t("Groups")}
+          subtitle={serverState.app_name}
+          actions={
+            <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setCreateOpen(true)}>
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              {t("Create group")}
+            </button>
+          }
+        />
+        <div className="flex-1 overflow-y-auto p-6">
+          <Card title={`${groups.length} ${t("group(s)")}`}>
+            <div className="space-y-4">
+              {groups.map((group) => (
+                <div key={group.id} className="rounded-2xl border border-base-300 p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="min-w-0">
+                      <strong className="font-mono text-sm">{group.name}</strong>
+                      <span className="ml-2 text-xs text-base-content/50">
+                        {group.description ?? ""} · {group.member_count} {t("member(s)")}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs btn-square btn-error"
+                      title={t("Delete")}
+                      onClick={() => deleteGroup(group)}
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                      </svg>
+                    </button>
+                  </div>
+                  <div className="mt-3 flex items-center gap-2">
+                    <select
+                      className="select select-bordered select-sm rounded-xl flex-1"
+                      value={memberAdds[group.id] ?? ""}
+                      onChange={(e) => setMemberAdds({ ...memberAdds, [group.id]: e.target.value })}
+                    >
+                      <option value="">{t("— select user —")}</option>
+                      {users.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.email} ({u.role})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-outline rounded-xl btn-sm"
+                      onClick={() => {
+                        const userId = memberAdds[group.id];
+                        if (userId) addMember(group.id, userId);
+                      }}
+                    >
+                      {t("Add")}
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {groups.length === 0 ? (
+                <p className="text-base-content/50">{t("No groups yet.")}</p>
+              ) : null}
+            </div>
+          </Card>
+        </div>
+      </div>
 
-      <Card title={t("Create group")}>
-        <div className="form-row">
-          <label htmlFor="group-name">{t("Name")}</label>
-          <input
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={t("Create group")}
+        subtitle={t("Groups bundle account members for shared access.")}
+        footer={
+          <>
+            <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setCreateOpen(false)}>
+              {t("Cancel")}
+            </button>
+            <button type="button" className="btn btn-neutral rounded-xl" onClick={createGroup}>
+              {t("Create")}
+            </button>
+          </>
+        }
+      >
+        <div>
+          <Label htmlFor="group-name">{t("Name")}</Label>
+          <Input
             id="group-name"
+            className="input-bordered rounded-xl font-mono"
+            placeholder={t("e.g. pii_access")}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder={t("e.g. pii_access")}
           />
-          <button type="button" onClick={createGroup}>
-            Create
-          </button>
         </div>
-      </Card>
-
-      <Card title={`${groups.length} group(s)`}>
-        {groups.map((group) => (
-          <div key={group.id} style={{ marginBottom: 14 }}>
-            <strong>{group.name}</strong>{" "}
-            <span className="muted">
-              {group.description ?? ""} · {group.member_count} member(s)
-            </span>{" "}
-            <button type="button" className="danger" onClick={() => deleteGroup(group.id)}>
-              Delete
-            </button>
-            <div className="form-row">
-              <label htmlFor={`gm-${group.id}`}>{t("Add member")}</label>
-              <select
-                id={`gm-${group.id}`}
-                value={memberAdds[group.id] ?? ""}
-                onChange={(e) => setMemberAdds({ ...memberAdds, [group.id]: e.target.value })}
-              >
-                <option value="">{t("\u2014 select user \u2014")}</option>
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.email} ({u.role})
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => {
-                  const userId = memberAdds[group.id];
-                  if (userId) addMember(group.id, userId);
-                }}
-              >
-                Add
-              </button>
-            </div>
-          </div>
-        ))}
-        {groups.length === 0 ? <p className="muted">{t("No groups yet.")}</p> : null}
-      </Card>
+      </Modal>
     </ConsoleShell>
   );
 }

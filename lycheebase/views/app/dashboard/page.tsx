@@ -18,7 +18,7 @@ import {
 // Dashboard — Nexus Growth Dashboard layout (daisyUI 5)
 // Breadcrumbs → 5 stat cards → chart card → 2-column cards → activity table
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -123,6 +123,8 @@ export default function DashboardPage() {
 
   return (
     <ConsoleShell active="/dashboard">
+      <ErrorNote message={error} />
+      <div className="-mx-6 -mt-2 p-6">
       {/* ── Stat Cards Row ── */}
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {statCards.map((stat) => {
@@ -323,6 +325,7 @@ export default function DashboardPage() {
           </table>
         </div>
       </Card>
+      </div>
     </ConsoleShell>
   );
 }

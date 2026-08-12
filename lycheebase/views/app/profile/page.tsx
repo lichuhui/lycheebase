@@ -1,7 +1,6 @@
-// @ts-nocheck
 // Profile: identity + password change (PRD M2/M5).
 import { useEffect, useState } from "react";
-import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Card, ConsoleShell, ErrorNote, Input, Label, PageHeader } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -29,9 +28,10 @@ export default function ProfilePage() {
         old_password: oldPw,
         new_password: newPw,
       });
-      setMessage("Password updated.");
+      setMessage(t("Password updated."));
       setOldPw("");
       setNewPw("");
+      setError("");
     } catch (err) {
       setError((err as Error).message);
     }
@@ -39,63 +39,78 @@ export default function ProfilePage() {
 
   return (
     <ConsoleShell active="/profile">
-      <h1>{t("Profile")}</h1>
-      <p className="muted">{serverState.app_name}</p>
       <ErrorNote message={error} />
-      {message ? <p className="muted">{message}</p> : null}
+      {message ? (
+        <div className="mb-4 rounded-box border border-success/40 bg-success/10 px-4 py-2 text-sm text-success">
+          {message}
+        </div>
+      ) : null}
+      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+        <PageHeader title={t("Profile")} subtitle={serverState.app_name} />
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <Card title={t("Identity")}>
+            {me ? (
+              <table className="table">
+                <tbody>
+                  <tr>
+                    <td className="w-40 font-medium">{t("Email")}</td>
+                    <td>
+                      <code className="font-mono text-sm">{me.email}</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="font-medium">{t("User ID")}</td>
+                    <td>
+                      <code className="font-mono text-sm">{me.id}</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="font-medium">{t("Account")}</td>
+                    <td>
+                      <code className="font-mono text-sm">{me.account_id ?? "—"}</code>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-base-content/50">{t("Loading…")}</p>
+            )}
+          </Card>
 
-      <Card title={t("Identity")}>
-        {me ? (
-          <table>
-            <tbody>
-              <tr>
-                <td style={{ width: 160 }}>{t("Email")}</td>
-                <td>
-                  <code>{me.email}</code>
-                </td>
-              </tr>
-              <tr>
-                <td>{t("User ID")}</td>
-                <td>
-                  <code>{me.id}</code>
-                </td>
-              </tr>
-              <tr>
-                <td>{t("Account")}</td>
-                <td>
-                  <code>{me.account_id ?? "—"}</code>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        ) : (
-          <p className="muted">{t("Loading\u2026")}</p>
-        )}
-      </Card>
-
-      <Card title={t("Change password")}>
-        <div className="form-row">
-          <input
-            type="password"
-            placeholder={t("Current password")}
-            value={oldPw}
-            onChange={(e) => setOldPw(e.target.value)}
-          />
+          <Card title={t("Change password")}>
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="pw-old">{t("Current password")}</Label>
+                <Input
+                  id="pw-old"
+                  type="password"
+                  className="input-bordered rounded-xl"
+                  value={oldPw}
+                  onChange={(e) => setOldPw(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="pw-new">{t("New password")}</Label>
+                <Input
+                  id="pw-new"
+                  type="password"
+                  className="input-bordered rounded-xl"
+                  value={newPw}
+                  onChange={(e) => setNewPw(e.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                className="btn btn-neutral rounded-xl"
+                onClick={changePassword}
+                disabled={!oldPw || !newPw}
+              >
+                {t("Update password")}
+              </button>
+            </div>
+          </Card>
         </div>
-        <div className="form-row">
-          <input
-            type="password"
-            placeholder={t("New password")}
-            value={newPw}
-            onChange={(e) => setNewPw(e.target.value)}
-          />
-        </div>
-        <div className="form-row">
-          <button className="btn" onClick={changePassword} disabled={!oldPw || !newPw}>
-            Update password
-          </button>
-        </div>
-      </Card>
+      </div>
     </ConsoleShell>
   );
 }
