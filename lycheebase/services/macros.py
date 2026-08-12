@@ -9,7 +9,7 @@ or failing macro compiles to FALSE (deny) so rule errors never leak rows.
 
 import re
 from dataclasses import dataclass
-
+from typing import Any
 
 # Reject statement separators and DML/DDL keywords in user SQL macro bodies.
 _DANGEROUS = re.compile(
@@ -73,7 +73,7 @@ class MacroEngine:
             return await self._has_permission(args, context, params)
         if macro_name == "@in_time_range":
             return self._in_time_range(args, params)
-        return await self._sql_macro(macro_name, context, params)
+        return await self._sql_macro(macro_name, args, context, params)
 
     # -- builtins ----------------------------------------------------------
 
@@ -127,9 +127,16 @@ class MacroEngine:
         return f'"{field}" >= now() - (${len(params)} || \' days\')::interval'
 
     async def _sql_macro(
-        self, name: str, context: MacroContext, params: list
+        self, name: str, args: list, context: MacroContext, params: list
     ) -> str:
-        """Inline a stored SQL macro fragment (account-scoped, whitelisted)."""
+        """Inline a stored SQL macro fragment (account-scoped, whitelisted).
+
+        ``$1..$N`` refer to rule-expression arguments; ``@request.auth.id`` /
+        ``@request.auth.account_id`` / ``@request.auth.role`` are context
+        variables. Both are rewritten to global positional placeholders with
+        values appended to ``params`` (appearance order), so the fragment is
+        always parameterized (no string interpolation).
+        """
         if self.db is None or self.account_id is None:
             return _deny("deny")
         bare = name.lstrip("@")
@@ -142,7 +149,37 @@ class MacroEngine:
         )
         if row is None:
             return _deny("deny")
+        body = _safe_macro_body(row["body"])
+
+        bindings: list[Any] = []
+        out: list[str] = []
+        pos = 0
+        for m in re.finditer(r"\$(\d+)|@request\.auth\.(id|account_id|role)", body):
+            out.append(body[pos : m.start()])
+            if m.group(1) is not None:
+                idx = int(m.group(1)) - 1
+                if idx < 0 or idx >= len(args):
+                    return _deny("deny")
+                bindings.append(args[idx])
+            elif m.group(2) == "id":
+                if not context.authenticated:
+                    return _deny("deny")
+                bindings.append(context.user_id)
+            elif m.group(2) == "account_id":
+                if not context.account_id:
+                    return _deny("deny")
+                bindings.append(context.account_id)
+            else:
+                if not context.role:
+                    return _deny("deny")
+                bindings.append(context.role)
+            out.append(f"${len(params) + len(bindings)}")
+            pos = m.end()
+        out.append(body[pos:])
+        params.extend(bindings)
+
         # PRD: SQL macro queries are bounded by a 5s statement timeout. The
         # fragment is inlined into the caller's query, so bound the statement.
-        await self.db.conn.execute("SET statement_timeout = '5s'")
-        return _safe_macro_body(row["body"])
+        # SET LOCAL scopes the timeout to the current transaction only.
+        await self.db.conn.execute("SET LOCAL statement_timeout = '5s'")
+        return "".join(out)

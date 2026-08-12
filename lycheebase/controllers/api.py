@@ -217,8 +217,17 @@ async def _viewer_context(
             user.id,
         )
     ]
+    role_row = await db.conn.fetchrow(
+        "SELECT role FROM user_account_membership "
+        "WHERE user_id = $1 AND account_id = $2",
+        user.id,
+        account_id,
+    )
     return MacroContext(
-        user_id=user.id, account_id=account_id, groups=groups
+        user_id=user.id,
+        account_id=account_id,
+        role=role_row["role"] if role_row else None,
+        groups=groups,
     )
 
 

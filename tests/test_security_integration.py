@@ -391,6 +391,101 @@ async def test_sql_macro_inline(clean_db, client):
     assert response.status_code == 403
 
 
+@needs_db
+@pytest.mark.asyncio
+async def test_sql_macro_context_vars(clean_db, client):
+    """SQL macro @request.auth.* context variables are rewritten to bound
+    parameters (SnackBase-compatible), never string-interpolated."""
+    await _signup(client, "ctxmacro@example.com")
+    collection = await _create_collection(
+        client, "ctx_rows", [{"name": "owner", "type": "text"}]
+    )
+    await _create_record(client, collection["id"], {"owner": "mine"})
+
+    config = get_config()
+    conn = await asyncpg.connect(dsn_from_config(config))
+    try:
+        user = await conn.fetchrow('SELECT id FROM "user" WHERE email = $1', "ctxmacro@example.com")
+        account = await conn.fetchrow(
+            "SELECT account_id FROM user_account_membership WHERE user_id = $1",
+            user["id"],
+        )
+        # record owned by a different (non-existent) user id
+        await conn.execute(
+            "UPDATE col_ctx_rows SET owner = $1 WHERE owner = 'mine'",
+            str(__import__("ulid").ULID()),
+        )
+        await conn.execute(
+            "INSERT INTO sql_macro (id, account_id, name, body, created_by, "
+            "is_active, created_at, updated_at) "
+            "VALUES ($1, $2, $3, $4, $5, TRUE, now(), now())",
+            str(__import__("ulid").ULID()),
+            account["account_id"],
+            "@owned_by_me",
+            '"owner" = @request.auth.id AND @request.auth.account_id = $1',
+            user["id"],
+        )
+    finally:
+        await conn.close()
+
+    await _set_rules(
+        client,
+        collection["id"],
+        list_rule={"op": "macro", "name": "owned_by_me", "args": [account["account_id"]]},
+    )
+    response = await client.post(
+        f"/api/v1/collections/{collection['id']}/records/list", json={}
+    )
+    assert response.status_code == 200, response.text
+    # current user owns nothing -> denied by owner clause (and $1 bound
+    # without SQL error: 200, not 500)
+    assert response.json()["records"] == []
+
+
+@needs_db
+@pytest.mark.asyncio
+async def test_sql_macro_args_bound(clean_db, client):
+    """$1..$N macro arguments bind positionally (SnackBase-compatible)."""
+    await _signup(client, "argmacro@example.com")
+    collection = await _create_collection(
+        client, "arg_rows", [{"name": "kind", "type": "text"}]
+    )
+    await _create_record(client, collection["id"], {"kind": "gadget"})
+    await _create_record(client, collection["id"], {"kind": "widget"})
+
+    config = get_config()
+    conn = await asyncpg.connect(dsn_from_config(config))
+    try:
+        user = await conn.fetchrow('SELECT id FROM "user" WHERE email = $1', "argmacro@example.com")
+        account = await conn.fetchrow(
+            "SELECT account_id FROM user_account_membership WHERE user_id = $1",
+            user["id"],
+        )
+        await conn.execute(
+            "INSERT INTO sql_macro (id, account_id, name, body, created_by, "
+            "is_active, created_at, updated_at) "
+            "VALUES ($1, $2, $3, $4, $5, TRUE, now(), now())",
+            str(__import__("ulid").ULID()),
+            account["account_id"],
+            "@kind_is",
+            '"kind" = $1',
+            user["id"],
+        )
+    finally:
+        await conn.close()
+
+    await _set_rules(
+        client,
+        collection["id"],
+        list_rule={"op": "macro", "name": "kind_is", "args": ["gadget"]},
+    )
+    response = await client.post(
+        f"/api/v1/collections/{collection['id']}/records/list", json={}
+    )
+    assert response.status_code == 200, response.text
+    kinds = [r["kind"] for r in response.json()["records"]]
+    assert kinds == ["gadget"]
+
 # ---------------------------------------------------------------------------
 # RLS + audit
 # ---------------------------------------------------------------------------
