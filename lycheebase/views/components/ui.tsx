@@ -650,10 +650,6 @@ export function ConsoleShell({
                 className="w-full h-full object-cover rounded-[inherit]"
               />
             </span>
-            <span className="hidden md:flex flex-col items-start leading-[1.15]">
-              <span className="text-sm font-medium w-24 truncate text-left" data-user-name2 />
-              <span className="text-[11px] opacity-50 w-24 truncate text-left" data-user-email2 />
-            </span>
           </button>
         </header>
 
