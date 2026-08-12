@@ -526,6 +526,14 @@ const DICT_ZH: Record<string, string> = {
   "Move up": "上移",
   "Move down": "下移",
   "More options": "更多选项",
+  "Mask Type": "掩码类型",
+  "PII fields are masked in API responses according to the selected mask type.": "PII 字段将根据所选掩码类型在 API 响应中脱敏。",
+  "Encrypted field (server-only)": "加密字段（仅服务器）",
+  "Values are encrypted at rest and returned as": "值在静态时加密，普通 API 响应中返回为",
+  "in normal API responses.": "",
+  "Encrypted fields cannot be filtered, sorted, searched, indexed, or unique.": "加密字段无法过滤、排序、搜索、建立索引或唯一。",
+  "Plaintext is only available via a service API key with the": "明文仅可通过具有",
+  "scope.": "权限范围的服务 API 密钥获取。",
 };
 
 type Locale = "en" | "zh";

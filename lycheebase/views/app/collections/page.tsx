@@ -18,6 +18,7 @@ type Field = {
   indexed?: boolean;
   defaultValue?: string;
   pii?: boolean;
+  maskType?: string;
   encrypted?: boolean;
   refCollection?: string;
   onDelete?: string;
@@ -41,6 +42,7 @@ const TYPE_LABELS: Record<string, string> = {
   EMAIL: "Email", URL: "URL", JSON: "JSON", ENUM: "Enum", REFERENCE: "Reference", COMPUTED: "Computed",
 };
 const ON_DELETE_OPTIONS: Array<[string, string]> = [["RESTRICT", "Restrict"], ["CASCADE", "Cascade"], ["SET_NULL", "Set Null"]];
+const MASK_TYPE_OPTIONS: Array<[string, string]> = [["email", "Email"], ["ssn", "SSN"], ["phone", "Phone"], ["name", "Name"], ["full", "Full"]];
 const RETURN_TYPES = ["TEXT", "NUMBER", "BOOLEAN", "DATE", "DATETIME", "JSON"];
 const SYSTEM_FIELDS = [
   { name: "id", type: "TEXT", notes: "Primary key" },
@@ -413,17 +415,19 @@ export default function CollectionsPage() {
     const isComp = f.type === "COMPUTED";
     const open = expandedIds.has(f._id!);
     const typeSel = (
-      <select
-        className="select select-bordered select-sm rounded-xl w-36 shrink-0"
-        value={f.type}
-        onChange={(e) => changeFieldType(f._id!, e.target.value)}
-      >
-        {UPPER_TYPES.map((tp) => (
-          <option key={tp} value={tp}>
-            {TYPE_LABELS[tp]}
-          </option>
-        ))}
-      </select>
+      <div className="w-36 shrink-0">
+        <select
+          className="select select-bordered select-sm rounded-xl w-full"
+          value={f.type}
+          onChange={(e) => changeFieldType(f._id!, e.target.value)}
+        >
+          {UPPER_TYPES.map((tp) => (
+            <option key={tp} value={tp}>
+              {TYPE_LABELS[tp]}
+            </option>
+          ))}
+        </select>
+      </div>
     );
     return (
       <div key={f._id} className="flex flex-col">
@@ -475,20 +479,24 @@ export default function CollectionsPage() {
               </svg>
             </button>
           </div>
-          <input
-            className="input input-bordered input-sm rounded-xl w-48 shrink-0 font-mono"
-            placeholder="field_name"
-            value={f.name}
-            onChange={(e) => updateField(f._id!, { name: e.target.value })}
-          />
+          <div className="w-48 shrink-0">
+            <input
+              className="input input-bordered input-sm rounded-xl w-full font-mono"
+              placeholder="field_name"
+              value={f.name}
+              onChange={(e) => updateField(f._id!, { name: e.target.value })}
+            />
+          </div>
           {typeSel}
-          <input
-            className={`input input-bordered input-sm rounded-xl w-36 shrink-0 ${isRef || isComp ? "opacity-40 pointer-events-none bg-base-100" : ""}`}
-            placeholder={isRef ? "—" : isComp ? "computed" : ""}
-            disabled={isRef || isComp}
-            value={isRef || isComp ? "" : (f.defaultValue ?? "")}
-            onChange={(e) => updateField(f._id!, { defaultValue: e.target.value })}
-          />
+          <div className="w-36 shrink-0">
+            <input
+              className={`input input-bordered input-sm rounded-xl w-full ${isRef || isComp ? "opacity-40 pointer-events-none bg-base-100" : ""}`}
+              placeholder={isRef ? "—" : isComp ? "computed" : ""}
+              disabled={isRef || isComp}
+              value={isRef || isComp ? "" : (f.defaultValue ?? "")}
+              onChange={(e) => updateField(f._id!, { defaultValue: e.target.value })}
+            />
+          </div>
           <div className="w-14 shrink-0 flex justify-center">
             <input type="checkbox" className="checkbox checkbox-sm" checked={f.required} onChange={(e) => updateField(f._id!, { required: e.target.checked })} />
           </div>
@@ -591,6 +599,42 @@ export default function CollectionsPage() {
                 ))}
               </select>
             </div>
+          </div>
+        ) : null}
+        {!isRef && !isComp && open ? (
+          <div className="border-t border-base-200 px-6 py-5">
+            {f.pii ? (
+              <div className="max-w-md">
+                <label className="text-sm font-medium">
+                  {t("Mask Type")} <span className="text-error">*</span>
+                </label>
+                <select
+                  className="select select-bordered select-sm rounded-xl w-full mt-2"
+                  value={f.maskType ?? "full"}
+                  onChange={(e) => updateField(f._id!, { maskType: e.target.value })}
+                >
+                  {MASK_TYPE_OPTIONS.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-base-content/50 mt-1.5">{t("PII fields are masked in API responses according to the selected mask type.")}</p>
+              </div>
+            ) : null}
+            {f.encrypted ? (
+              <div className={`mt-4 rounded-lg bg-info/10 border border-info/20 px-3 py-2 max-w-md ${f.pii ? "" : "mt-0"}`}>
+                <p className="text-xs font-medium text-info">{t("Encrypted field (server-only)")}</p>
+                <p className="text-xs text-base-content/60 mt-1 leading-relaxed">
+                  {t("Values are encrypted at rest and returned as")}{" "}
+                  <span className="font-mono">••••••••</span>{" "}
+                  {t("in normal API responses.")} {t("Encrypted fields cannot be filtered, sorted, searched, indexed, or unique.")}{" "}
+                  {t("Plaintext is only available via a service API key with the")}{" "}
+                  <code className="font-mono bg-base-200 px-1 rounded">records:secrets:read</code>{" "}
+                  {t("scope.")}
+                </p>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
