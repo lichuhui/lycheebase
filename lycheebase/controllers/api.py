@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field as PydanticField
 
 from lycheebase.models import User
 from lycheebase.services.audit import write_audit
-from lycheebase.services.macros import MacroContext
+from lycheebase.services.macros import MacroContext, MacroEngine, MacroError
 from lycheebase.services.api_key_auth import ApiKeyAuth, resolve_api_key
 from lycheebase.services.automation import _workflow_class
 from lycheebase.services.records import QueryError, RecordService
@@ -737,6 +737,21 @@ class CreateMacroRequest(BaseModel):
     description: str | None = None
 
 
+class MacroNameRequest(BaseModel):
+    name: str
+
+
+class MacroUpdateRequest(BaseModel):
+    name: str
+    body: str | None = None
+    description: str | None = None
+    is_active: bool | None = None
+
+
+class MacroTestRequest(BaseModel):
+    name: str
+    args: list[Any] = []
+
 class AuditListRequest(BaseModel):
     collection_id: str | None = None
     action: str | None = None
@@ -850,6 +865,103 @@ async def api_list_macros(
         account_id,
     )
     return {"macros": [dict(row) for row in rows]}
+
+
+def _macro_name(name: str) -> str:
+    return name if name.startswith("@") else f"@{name}"
+
+
+@router.post("/macros/get")
+async def api_get_macro(
+    request: MacroNameRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    row = await db.conn.fetchrow(
+        "SELECT name, body, description, is_active FROM sql_macro "
+        "WHERE name = $1 AND account_id = $2",
+        _macro_name(request.name),
+        account_id,
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="macro not found")
+    return {"macro": dict(row)}
+
+
+@router.post("/macros/update")
+async def api_update_macro(
+    request: MacroUpdateRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    name = _macro_name(request.name)
+    sets: list[str] = []
+    params: list[Any] = []
+    if request.body is not None:
+        params.append(request.body)
+        sets.append(f"body = ${len(params)}")
+    if request.description is not None:
+        params.append(request.description)
+        sets.append(f"description = ${len(params)}")
+    if request.is_active is not None:
+        params.append(request.is_active)
+        sets.append(f"is_active = ${len(params)}")
+    if not sets:
+        raise HTTPException(status_code=422, detail="nothing to update")
+    params.extend([name, account_id])
+    row = await db.conn.fetchrow(
+        f"UPDATE sql_macro SET {', '.join(sets)}, updated_at = now() "
+        f"WHERE name = ${len(params) - 1} AND account_id = ${len(params)} "
+        "RETURNING name",
+        *params,
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="macro not found")
+    return {"updated": row["name"]}
+
+
+@router.post("/macros/delete")
+async def api_delete_macro(
+    request: MacroNameRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    row = await db.conn.fetchrow(
+        "DELETE FROM sql_macro WHERE name = $1 AND account_id = $2 RETURNING name",
+        _macro_name(request.name),
+        account_id,
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="macro not found")
+    return {"deleted": row["name"]}
+
+
+@router.post("/macros/test")
+async def api_test_macro(
+    request: MacroTestRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    account_id = await _require_admin(db, user)
+    name = _macro_name(request.name)
+    row = await db.conn.fetchrow(
+        "SELECT body FROM sql_macro WHERE name = $1 AND account_id = $2",
+        name,
+        account_id,
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="macro not found")
+    context = await _viewer_context(db, user, account_id)
+    engine = MacroEngine(db, account_id)
+    params: list[Any] = []
+    try:
+        sql = await engine.compile(name, list(request.args), context, params)
+    except MacroError as exc:
+        raise HTTPException(status_code=422, detail=f"macro test failed: {exc}") from exc
+    return {"sql": sql, "params": [str(p) for p in params]}
 
 
 @router.post("/accounts/list")

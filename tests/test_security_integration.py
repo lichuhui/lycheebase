@@ -570,3 +570,70 @@ async def test_audit_trail(clean_db, client):
         await conn.close()
     response = await client.post("/api/v1/audit/list", json={})
     assert response.status_code == 403
+
+
+@needs_db
+@pytest.mark.asyncio
+async def test_macro_management_api(clean_db, client):
+    """macros/get + update + test + delete endpoints (SnackBase-compatible)."""
+    await _signup(client, "macromgr@example.com")
+    created = await client.post(
+        "/api/v1/macros/create",
+        json={
+            "name": "can_edit_document",
+            "body": '"owner" = @request.auth.id',
+            "description": "editor check",
+        },
+    )
+    assert created.status_code == 200, created.text
+    assert created.json() == {"created": "@can_edit_document"}
+
+    got = await client.post("/api/v1/macros/get", json={"name": "can_edit_document"})
+    assert got.status_code == 200, got.text
+    macro = got.json()["macro"]
+    assert macro["name"] == "@can_edit_document"
+    assert macro["body"] == '"owner" = @request.auth.id'
+    assert macro["is_active"] is True
+
+    updated = await client.post(
+        "/api/v1/macros/update",
+        json={"name": "can_edit_document", "body": '"owner" = $1'},
+    )
+    assert updated.status_code == 200, updated.text
+
+    tested = await client.post(
+        "/api/v1/macros/test",
+        json={"name": "can_edit_document", "args": ["u-123"]},
+    )
+    assert tested.status_code == 200, tested.text
+    body = tested.json()
+    assert '"owner" = $1' in body["sql"]
+    assert "u-123" in body["params"]
+
+    bad = await client.post("/api/v1/macros/test", json={"name": "can_edit_document", "args": []})
+    assert bad.status_code == 422  # $1 needs an arg -> deny
+
+    deleted = await client.post("/api/v1/macros/delete", json={"name": "can_edit_document"})
+    assert deleted.status_code == 200, deleted.text
+    gone = await client.post("/api/v1/macros/get", json={"name": "can_edit_document"})
+    assert gone.status_code == 404
+
+
+@needs_db
+@pytest.mark.asyncio
+async def test_macro_update_is_active(clean_db, client):
+    await _signup(client, "macroactive@example.com")
+    await client.post(
+        "/api/v1/macros/create",
+        json={"name": "toggle_me", "body": '"x" = 1'},
+    )
+    deact = await client.post(
+        "/api/v1/macros/update",
+        json={"name": "toggle_me", "is_active": False},
+    )
+    assert deact.status_code == 200, deact.text
+    got = await client.post("/api/v1/macros/get", json={"name": "toggle_me"})
+    assert got.json()["macro"]["is_active"] is False
+    # inactive macros are not usable in rules
+    blocked = await client.post("/api/v1/macros/test", json={"name": "toggle_me", "args": []})
+    assert blocked.status_code == 422

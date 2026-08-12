@@ -178,9 +178,11 @@ async def test_has_permission_compiles():
 
 
 @pytest.mark.asyncio
-async def test_in_time_range_compiles_interval():
-    sql = await _compile("@in_time_range", ["updated_at", "7"], _authed())
-    assert '"updated_at" >= now() - ($1 || \' days\')::interval' in sql
+async def test_in_time_range_compiles_hour_window():
+    # SnackBase-compatible: current UTC hour within [start, end)
+    sql = await _compile("@in_time_range", ["9", "18"], _authed())
+    assert "EXTRACT(hour FROM now()) >= $1" in sql
+    assert "EXTRACT(hour FROM now()) < $2" in sql
 
 
 @pytest.mark.asyncio
@@ -190,6 +192,23 @@ async def test_in_time_range_denies_bad_args():
     with pytest.raises(MacroError):
         await _compile("@in_time_range", ["updated_at"], _authed())
 
+
+@pytest.mark.asyncio
+async def test_in_time_range_denies_invalid_bounds():
+    from lycheebase.services.macros import MacroError
+
+    with pytest.raises(MacroError):
+        await _compile("@in_time_range", ["18", "9"], _authed())  # start >= end
+    with pytest.raises(MacroError):
+        await _compile("@in_time_range", ["-1", "9"], _authed())
+
+
+@pytest.mark.asyncio
+async def test_has_permission_two_args_snackbase_form():
+    # @has_permission(action, collection) -> "collection.action"
+    sql = await _compile("@has_permission", ["read", "files"], _authed())
+    assert "= ANY(r.permissions)" in sql
+    assert "$3" in sql  # the "files.read" permission value is bound
 
 @pytest.mark.asyncio
 async def test_unknown_macro_raises():

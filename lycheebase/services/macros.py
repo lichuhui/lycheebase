@@ -108,9 +108,18 @@ class MacroEngine:
     async def _has_permission(
         self, args: list, context: MacroContext, params: list
     ) -> str:
-        if len(args) != 1 or not context.authenticated or not context.account_id:
+        if not context.authenticated or not context.account_id:
             return _deny("deny")
-        params.extend([context.user_id, context.account_id, str(args[0])])
+        # SnackBase-compatible: @has_permission(action, collection).
+        # Legacy single-arg form @has_permission("collection.action") kept.
+        if len(args) == 1:
+            perm = str(args[0])
+        elif len(args) == 2:
+            action, collection = str(args[0]), str(args[1])
+            perm = f"{collection}.{action}"
+        else:
+            return _deny("deny")
+        params.extend([context.user_id, context.account_id, perm])
         n = len(params)
         return (
             "EXISTS (SELECT 1 FROM user_account_membership m "
@@ -120,12 +129,21 @@ class MacroEngine:
         )
 
     def _in_time_range(self, args: list, params: list) -> str:
+        """SnackBase-compatible: current UTC hour within [start, end)."""
         if len(args) != 2:
             return _deny("deny")
-        field, days = args
-        params.append(days)
-        return f'"{field}" >= now() - (${len(params)} || \' days\')::interval'
-
+        try:
+            start_h, end_h = float(args[0]), float(args[1])
+        except (TypeError, ValueError):
+            return _deny("deny")
+        if not (0 <= start_h < end_h <= 24):
+            return _deny("deny")
+        params.extend([start_h, end_h])
+        n = len(params)
+        return (
+            f"EXTRACT(hour FROM now()) >= ${n - 1} "
+            f"AND EXTRACT(hour FROM now()) < ${n}"
+        )
     async def _sql_macro(
         self, name: str, args: list, context: MacroContext, params: list
     ) -> str:
