@@ -744,7 +744,7 @@ export default function CollectionsPage() {
               </svg>
               {t("Import JSON")}
             </button>
-            <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => e.target.files?.[0] && importJSON(e.target.files[0])} />
+            <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: "none" }} onChange={(e) => e.target.files?.[0] && importJSON(e.target.files[0])} />
           </div>
 
           <div className="flex-1 overflow-y-auto">

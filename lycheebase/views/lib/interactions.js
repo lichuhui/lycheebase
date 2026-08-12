@@ -1068,7 +1068,7 @@ function translateContent() {
     const n = walker.currentNode;
     const parent = n.parentElement;
     if (!parent) continue;
-    if (parent.closest("input, textarea, code, script, style, pre, kbd")) continue;
+    if (parent.closest("input, textarea, select, option, code, script, style, pre, kbd")) continue;
     const v = n.nodeValue.trim();
     if (!v) continue;
     if (TRANSLATE[v] && n.nodeValue !== TRANSLATE[v]) {
