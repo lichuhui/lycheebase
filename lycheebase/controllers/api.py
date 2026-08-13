@@ -860,8 +860,8 @@ async def api_list_macros(
 ) -> dict[str, Any]:
     account_id = _require_account(await _default_account_id(db, user.id))
     rows = await db.conn.fetch(
-        "SELECT name, description, is_active FROM sql_macro "
-        "WHERE account_id = $1 ORDER BY name",
+        "SELECT name, body, description, is_active, updated_at FROM sql_macro "
+        "WHERE account_id = $1 ORDER BY updated_at DESC",
         account_id,
     )
     return {"macros": [dict(row) for row in rows]}
