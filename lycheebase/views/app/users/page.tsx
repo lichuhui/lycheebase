@@ -361,12 +361,12 @@ export default function UsersPage() {
             <div className="flex flex-wrap items-center justify-between gap-4 mt-5">
               <div className="flex items-center gap-3">
                 <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
-                <select className="select select-bordered select-sm rounded-lg w-20" value={pageSize} onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setPage(1); }}>
+                <select className="select select-bordered select-sm rounded-lg" style={{ width: "4.5rem" }} value={pageSize} onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setPage(1); }}>
                   {PAGE_SIZES.map((s) => (
                     <option key={s}>{s}</option>
                   ))}
                 </select>
-                <span className="text-sm text-base-content/50 ml-2">
+                <span className="text-sm text-base-content/50 ml-2 whitespace-nowrap">
                   {filtered.length
                     ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, filtered.length)} ${t("of")} ${filtered.length} ${t("entries")}`
                     : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
