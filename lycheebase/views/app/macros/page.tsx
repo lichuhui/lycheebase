@@ -24,6 +24,8 @@ export default function MacrosPage() {
   const [macros, setMacros] = useState<Macro[]>([]);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [spinning, setSpinning] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
@@ -63,6 +65,10 @@ export default function MacrosPage() {
       (m) => !q || m.name.toLowerCase().includes(q) || (m.description ?? "").toLowerCase().includes(q),
     );
   }, [macros, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const start = (page - 1) * pageSize;
+  const slice = filtered.slice(start, start + pageSize);
 
   const refresh = () => {
     setSpinning(true);
@@ -219,7 +225,7 @@ export default function MacrosPage() {
                 className="grow"
                 placeholder={t("Search macros by name or description...")}
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               />
             </label>
 
@@ -242,7 +248,7 @@ export default function MacrosPage() {
                       </td>
                     </tr>
                   ) : (
-                    filtered.map((m) => {
+                    slice.map((m) => {
                       return (
                         <tr key={m.name} className="border-base-200">
                           <td className="font-mono text-sm font-medium">@{m.name.replace(/^@/, "")}</td>
@@ -301,6 +307,32 @@ export default function MacrosPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+
+            {/* Pagination */}
+            <div className="flex flex-wrap items-center justify-between gap-4 mt-5">
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
+                <select className="select select-bordered select-sm rounded-lg" style={{ width: "4.5rem" }} value={pageSize} onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setPage(1); }}>
+                  {[10, 25, 50, 100].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                <span className="text-sm text-base-content/50 ml-2 whitespace-nowrap">
+                  {filtered.length
+                    ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, filtered.length)} ${t("of")} ${filtered.length} ${t("entries")}`
+                    : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
+                </span>
+              </div>
+              <div className="join">
+                <button type="button" className="join-item btn btn-sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹ {t("Previous")}</button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                  <button key={p} type="button" className={`join-item btn btn-sm ${p === page ? "btn-active btn-neutral" : ""}`} onClick={() => setPage(p)}>
+                    {p}
+                  </button>
+                ))}
+                <button type="button" className="join-item btn btn-sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>{t("Next")} ›</button>
+              </div>
             </div>
           </div>
         </div>
