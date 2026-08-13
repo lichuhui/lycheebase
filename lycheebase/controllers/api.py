@@ -31,6 +31,7 @@ from lycheebase.services.automation import _workflow_class
 from lycheebase.services.records import QueryError, RecordService
 from lycheebase.services.rules import RuleDenied, RuleService
 from lycheebase.services.schema_engine import SchemaEngine
+from lycheebase.services.passwords import hash_password
 
 router = APIRouter(prefix="/api/v1", tags=["api"])
 
@@ -1013,12 +1014,141 @@ async def api_list_users(
     """Account members (for group management and the Users page)."""
     account_id = _require_account(await _default_account_id(db, user.id))
     rows = await db.conn.fetch(
-        "SELECT u.id, u.email, m.role FROM \"user\" u "
+        "SELECT u.id, u.email, m.role, u.is_verified, u.is_active, u.created_at "
+        'FROM "user" u '
         "JOIN user_account_membership m ON m.user_id = u.id "
         "WHERE m.account_id = $1 ORDER BY u.email",
         account_id,
     )
     return {"users": [dict(row) for row in rows]}
+
+
+class UserCreateRequest(BaseModel):
+    email: str
+    password: str
+    role: str = "user"
+    is_active: bool = True
+
+
+class UserUpdateRequest(BaseModel):
+    user_id: str
+    email: str | None = None
+    role: str | None = None
+    is_active: bool | None = None
+
+
+class UserResetPasswordRequest(BaseModel):
+    user_id: str
+    password: str
+
+
+_VALID_ROLES = ("admin", "user", "member")
+
+
+def _check_role(role: str) -> None:
+    if role not in _VALID_ROLES:
+        raise HTTPException(status_code=422, detail="role must be admin/user/member")
+
+
+@router.post("/users/create")
+async def api_create_user(
+    request: UserCreateRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Admin-created account member (email + password + role)."""
+    account_id = await _require_admin(db, user)
+    email = request.email.strip().lower()
+    if len(request.password) < 12:
+        raise HTTPException(status_code=422, detail="password must be at least 12 characters")
+    _check_role(request.role)
+    exists = await db.conn.fetchval('SELECT 1 FROM "user" WHERE email = $1', email)
+    if exists:
+        raise HTTPException(status_code=409, detail="user with this email already exists")
+    from ulid import ULID
+
+    user_id = str(ULID())
+    async with db.conn.transaction():
+        await db.conn.execute(
+            'INSERT INTO "user" (id, email, hashed_password, is_verified, is_admin, is_active, created_at, updated_at) '
+            "VALUES ($1, $2, $3, TRUE, FALSE, $4, now(), now())",
+            user_id,
+            email,
+            hash_password(request.password),
+            request.is_active,
+        )
+        await db.conn.execute(
+            "INSERT INTO user_account_membership (id, user_id, account_id, role, is_default, created_at) "
+            "VALUES ($1, $2, $3, $4, FALSE, now())",
+            str(ULID()),
+            user_id,
+            account_id,
+            request.role,
+        )
+    return {"created": user_id}
+
+
+@router.post("/users/update")
+async def api_update_user(
+    request: UserUpdateRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Update an account member's email / role / active state (admin only)."""
+    account_id = await _require_admin(db, user)
+    member = await db.conn.fetchval(
+        "SELECT 1 FROM user_account_membership WHERE user_id = $1 AND account_id = $2",
+        request.user_id,
+        account_id,
+    )
+    if not member:
+        raise HTTPException(status_code=404, detail="user not in account")
+    if request.email is not None:
+        await db.conn.execute(
+            'UPDATE "user" SET email = $1, updated_at = now() WHERE id = $2',
+            request.email.strip().lower(),
+            request.user_id,
+        )
+    if request.role is not None:
+        _check_role(request.role)
+        await db.conn.execute(
+            "UPDATE user_account_membership SET role = $1 WHERE user_id = $2 AND account_id = $3",
+            request.role,
+            request.user_id,
+            account_id,
+        )
+    if request.is_active is not None:
+        await db.conn.execute(
+            'UPDATE "user" SET is_active = $1, updated_at = now() WHERE id = $2',
+            request.is_active,
+            request.user_id,
+        )
+    return {"updated": True}
+
+
+@router.post("/users/reset_password")
+async def api_reset_user_password(
+    request: UserResetPasswordRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Admin sets a new password for an account member (admin only)."""
+    account_id = await _require_admin(db, user)
+    if len(request.password) < 12:
+        raise HTTPException(status_code=422, detail="password must be at least 12 characters")
+    member = await db.conn.fetchval(
+        "SELECT 1 FROM user_account_membership WHERE user_id = $1 AND account_id = $2",
+        request.user_id,
+        account_id,
+    )
+    if not member:
+        raise HTTPException(status_code=404, detail="user not in account")
+    await db.conn.execute(
+        'UPDATE "user" SET hashed_password = $1, updated_at = now() WHERE id = $2',
+        hash_password(request.password),
+        request.user_id,
+    )
+    return {"updated": True}
 
 
 class UpdateRoleRequest(BaseModel):

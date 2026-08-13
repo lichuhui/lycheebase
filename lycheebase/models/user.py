@@ -24,6 +24,9 @@ class User(UlidMixin, UserAuthMixin):
     created_at: datetime = timestamp_field()
     updated_at: datetime = timestamp_field()
 
+    # Admin can deactivate an account; login is rejected while False.
+    is_active: bool = True
+
     # Multi-tenancy: users can belong to multiple accounts. The auth plugin
     # keeps email/hashed_password/is_verified/is_admin from UserAuthMixin.
 

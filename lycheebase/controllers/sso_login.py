@@ -4,19 +4,27 @@ Subclasses the mountaineer-auth LoginController (inheriting its ``login``
 passthrough action and JWT session flow) and renders a LycheeBase-owned
 login page that also lists OAuth/SAML providers configured via
 ``OAUTH_PROVIDERS`` / ``SAML_PROVIDERS`` env.
+
+``login`` is overridden solely to reject deactivated accounts (is_active).
 """
 
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, Request
-from fastapi.responses import RedirectResponse
-from mountaineer import ManagedViewPath  # type: ignore[import]
+from fastapi import Depends, Request, status
+from fastapi.responses import JSONResponse, RedirectResponse
+from iceaxe import DBConnection, select  # type: ignore[import]
+from iceaxe.mountaineer import DatabaseDependencies  # type: ignore[import]
+from mountaineer import CoreDependencies, ManagedViewPath, passthrough  # type: ignore[import]
 from mountaineer.render import LinkAttribute, Metadata  # type: ignore[import]
 from mountaineer_auth import dependencies as AuthDependencies  # type: ignore[import]
+from mountaineer_auth.authorize import authorize_response  # type: ignore[import]
+from mountaineer_auth.config import AuthConfig  # type: ignore[import]
 from mountaineer_auth.controllers.login_controller import (  # type: ignore[import]
     LoginController as PluginLoginController,
+    LoginInvalid,
     LoginRender,
+    LoginRequest,
 )
 
 from lycheebase.services import oauth, saml
@@ -84,3 +92,38 @@ class LoginController(PluginLoginController):
                 ],
             ),
         )
+
+    @passthrough(exception_models=[LoginInvalid])
+    async def login(
+        self,
+        login_payload: LoginRequest,
+        auth_config: AuthConfig = Depends(
+            CoreDependencies.get_config_with_type(AuthConfig)
+        ),
+        db_connection: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+    ) -> JSONResponse:
+        user_model = auth_config.AUTH_USER
+        matched_users = select(user_model).where(
+            user_model.email == login_payload.username.strip().lower()
+        )
+        users = await db_connection.exec(matched_users)
+        user = users[0] if users else None
+        if user is None:
+            raise LoginInvalid(invalid_reason="User not found.")
+        if not getattr(user, "is_active", True):
+            raise LoginInvalid(invalid_reason="Account deactivated.")
+        if not user.verify_password(login_payload.password):
+            raise LoginInvalid(invalid_reason="Invalid password.")
+
+        response = JSONResponse(content=[], status_code=status.HTTP_200_OK)
+        response = authorize_response(
+            response,
+            user_id=user.id,
+            auth_config=auth_config,
+            token_expiration_minutes=self.token_expiration_minutes,
+        )
+
+        if self.login_callback:
+            await self.login_callback(login_payload)
+
+        return response
