@@ -464,7 +464,7 @@ export default function UsersPage() {
                 <label className="text-sm font-semibold">{t("Account")} <span className="text-error">*</span></label>
                 <select className={`select select-bordered rounded-xl w-full mt-2 ${mErrors.account ? "select-error" : ""}`} value={uAccount} onChange={(e) => { setUAccount(e.target.value); setMErrors((m) => ({ ...m, account: "" })); }} disabled={!!editing}>
                   {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>{a.name} ({a.id})</option>
+                    <option key={a.id} value={a.id}>{a.name}</option>
                   ))}
                 </select>
                 {errOf("account")}
