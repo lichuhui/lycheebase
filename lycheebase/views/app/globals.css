@@ -130,6 +130,10 @@ html[data-theme="dark"] {
   --color-base-200: #101014;
   --color-base-300: #26262c;
   --color-base-content: #d7d7dc;
+  /* daisyUI dark 主题的 neutral 仍是近黑，深色下 btn-neutral/badge-neutral
+     贴背景不可见；反转成浅色按钮（深字），与外壳风格一致 */
+  --color-neutral: #e8e8ec;
+  --color-neutral-content: #1a1a1f;
 }
 :root {
   --sidebar-w: 224px;
