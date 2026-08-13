@@ -167,7 +167,7 @@ export default function MacrosPage() {
   return (
     <ConsoleShell active="/macros">
       <ErrorNote message={error} />
-      <div className="max-w-6xl mx-auto px-8 py-8">
+      <div className="px-8 py-8">
         {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div>
