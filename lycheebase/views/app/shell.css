@@ -1,28 +1,5 @@
-html[data-theme="dark"] {
-  --color-base-100: #1a1a1f;
-  --color-base-200: #101014;
-  --color-base-300: #26262c;
-  --color-base-content: #d7d7dc;
-}
-:root {
-  --sidebar-w: 224px;
-  --sidebar-w-c: 68px;
-}
-* {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in oklab, currentColor 18%, transparent) transparent;
-}
-*::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-*::-webkit-scrollbar-thumb {
-  background: color-mix(in oklab, currentColor 18%, transparent);
-  border-radius: 4px;
-}
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
+/* LycheeBase shell 布局样式（sidebar/菜单/折叠）。
+   主题变量与 scrollbar 等见 lychee.css。 */
 
 #sidebar {
   transition: width .25s cubic-bezier(0.4, 0, 0.2, 1), transform .25s cubic-bezier(0.4, 0, 0.2, 1);
