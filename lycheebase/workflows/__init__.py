@@ -132,3 +132,117 @@ class ScheduledCleanupWorkflow(Workflow):
             retry=RetryPolicy(attempts=3, backoff_seconds=0.1),
         )
         return 0
+
+
+def _block_private_host(url: str) -> None:
+    """SSRF 防护：阻断私有/回环/链路本地 IP（含云 metadata 169.254.169.254）。"""
+    import ipaddress
+    import socket
+    from urllib.parse import urlparse
+
+    host = urlparse(url).hostname or ""
+    if host in ("169.254.169.254", "metadata.google.internal", "metadata"):
+        raise ValueError(f"blocked cloud metadata host: {host}")
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError as exc:
+        raise ValueError(f"cannot resolve host {host!r}: {exc}") from exc
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            raise ValueError(f"blocked private/reserved IP {ip} for host {host!r}")
+
+
+@action
+async def http_request(
+    url: str,
+    method: str = "GET",
+    headers: dict[str, str] | None = None,
+    body: dict | None = None,
+    timeout: float = 10.0,
+) -> dict[str, Any]:
+    """通用 HTTP 请求（SSRF 防护：阻断私有 IP 与云 metadata）。"""
+    _block_private_host(url)
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        response = await client.request(method.upper(), url, headers=headers or {}, json=body)
+        content_type = response.headers.get("content-type", "")
+        try:
+            payload = response.json() if "json" in content_type else response.text[:4000]
+        except Exception:
+            payload = response.text[:4000]
+        return {"status": response.status_code, "url": url, "payload": payload}
+
+
+def _validate_sql(sql: str, allowed_prefixes: tuple[str, ...]) -> None:
+    first = sql.lstrip().upper()
+    if not any(first.startswith(p) for p in allowed_prefixes):
+        raise ValueError(f"SQL must start with one of: {', '.join(allowed_prefixes)}")
+
+
+@action
+async def db_query(sql: str, params: list | dict | None = None) -> list[dict[str, Any]]:
+    """只读 SQL 查询（仅允许 SELECT/EXPLAIN）。返回行列表。"""
+    _validate_sql(sql, ("SELECT", "EXPLAIN"))
+    import asyncpg
+
+    from lycheebase.config import get_config
+    from lycheebase.services.db import dsn_from_config
+
+    conn = await asyncpg.connect(dsn_from_config(get_config()))
+    try:
+        rows = await conn.fetch(sql, *params) if isinstance(params, list) else await conn.fetch(sql, *(params or []))
+        return [dict(r) for r in rows]
+    finally:
+        await conn.close()
+
+
+@action
+async def db_execute(sql: str, params: list | dict | None = None) -> dict[str, Any]:
+    """受限写操作（仅允许 INSERT/UPDATE/DELETE；禁止 DDL）。"""
+    _validate_sql(sql, ("INSERT", "UPDATE", "DELETE"))
+    import asyncpg
+
+    from lycheebase.config import get_config
+    from lycheebase.services.db import dsn_from_config
+
+    conn = await asyncpg.connect(dsn_from_config(get_config()))
+    try:
+        result = await conn.execute(sql, *params) if isinstance(params, list) else await conn.execute(sql, *(params or []))
+        return {"status": result}
+    finally:
+        await conn.close()
+
+
+@action
+async def send_notification(user_email: str, title: str, message: str) -> dict[str, Any]:
+    """写入 notification 表（通知面板可消费）。"""
+    import asyncpg
+    from ulid import ULID
+
+    from lycheebase.config import get_config
+    from lycheebase.services.db import dsn_from_config
+
+    conn = await asyncpg.connect(dsn_from_config(get_config()))
+    try:
+        row = await conn.fetchrow("SELECT id FROM \"user\" WHERE email = $1", user_email)
+        if row is None:
+            raise ValueError(f"user not found: {user_email}")
+        await conn.execute(
+            "INSERT INTO notification (id, user_id, title, message, created_at) VALUES ($1, $2, $3, $4, now())",
+            str(ULID()),
+            row["id"],
+            title,
+            message,
+        )
+        return {"delivered": True, "user_email": user_email}
+    finally:
+        await conn.close()
+
+
+@action
+async def delay(seconds: float) -> dict[str, Any]:
+    """等待指定秒数（流程编排工具）。"""
+    import asyncio
+
+    await asyncio.sleep(seconds)
+    return {"delayed": seconds}

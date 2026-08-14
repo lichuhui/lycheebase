@@ -48,7 +48,7 @@ const slice = filtered.slice(start, start + pageSize);
   const [nSteps, setNSteps] = useState<{ action: string; args: string }[]>([
     { action: "log_event", args: '{"event": "event", "payload": {}}' },
   ]);
-  const ACTIONS = ["log_event", "deliver_webhook", "record_delivery_result"];
+  const ACTIONS = ["log_event", "http_request", "db_query", "db_execute", "send_notification", "delay", "deliver_webhook", "record_delivery_result"];
 
   const createWorkflow = async () => {
     if (!nName.trim()) return;
