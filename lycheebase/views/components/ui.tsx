@@ -38,6 +38,7 @@ import {
   Workflow,
   X,
   Zap,
+  SlidersHorizontal,
 } from "lucide-react";
 // @ts-nocheck
 // Shell components — Vben Admin clone (ui/vben-k3-复刻.html), daisyUI 5
@@ -514,15 +515,91 @@ export function ConsoleShell({
             <Search size={15} />
           </button>
 
-          <button
-            id="settingBtn"
-            type="button"
-            className="btn btn-ghost btn-sm btn-square icon-btn"
-            data-settings-open
-            title={t("settings")}
-          >
-            <Settings2 size={17} />
-          </button>
+
+          {/* Customization — ui/dashboard.html 复刻: Theme / Font Family / Direction (skill: Theme Customization Panel) */}
+          <div className="relative">
+            <button
+              id="customBtn"
+              type="button"
+              className="btn btn-ghost btn-sm btn-square"
+              data-custom-open
+              title={t("customization")}
+            >
+              <SlidersHorizontal size={17} />
+            </button>
+            <div
+              id="customPanel"
+              className="popover-panel hidden absolute end-0 top-full mt-2 card bg-base-100 w-80 shadow-xl border border-base-200 z-50"
+            >
+              <div className="card-body p-4">
+                <h4 className="card-title text-sm font-semibold">{t("customization")}</h4>
+                {/* Theme */}
+                <div className="form-control mt-2">
+                  <label className="label py-1">
+                    <span className="label-text font-medium text-xs opacity-60">{t("theme")}</span>
+                  </label>
+                  <div className="grid grid-cols-3 gap-2" id="themeGrid">
+                    {[
+                      ["light", "#167bff"],
+                      ["contrast", "#003ecb"],
+                      ["material", "#65558f"],
+                      ["dark", "#1d232a"],
+                      ["dim", "#2b323d"],
+                      ["material-dark", "#d0bcff"],
+                    ].map(([name, dot]) => (
+                      <button
+                        key={name}
+                        type="button"
+                        className="btn btn-sm btn-outline theme-btn"
+                        data-theme-set={name}
+                      >
+                        <span className="dot" style={{ background: dot }} />
+                        {name === "material-dark" ? "Mat. Dark" : name[0].toUpperCase() + name.slice(1)}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline theme-btn w-full mt-2"
+                    data-theme-set="system"
+                  >
+                    <span
+                      className="dot"
+                      style={{ background: "linear-gradient(135deg,#167bff 50%,#1d232a 50%)" }}
+                    />
+                    {t("system")}
+                  </button>
+                </div>
+                {/* Font Family */}
+                <div className="form-control mt-4">
+                  <label className="label py-1">
+                    <span className="label-text font-medium text-xs opacity-60">{t("fontFamily")}</span>
+                  </label>
+                  <select className="select select-bordered select-sm w-full" id="fontSelect">
+                    <option value="dmsans">DM Sans</option>
+                    <option value="wix">Wix</option>
+                    <option value="inclusive">Inclusive</option>
+                    <option value="arone">AR One</option>
+                  </select>
+                </div>
+                {/* Direction */}
+                <div className="form-control mt-4">
+                  <label className="label py-1">
+                    <span className="label-text font-medium text-xs opacity-60">{t("direction")}</span>
+                  </label>
+                  <div className="join w-full" id="dirJoin">
+                    <button type="button" className="join-item btn btn-sm flex-1" data-dir="ltr">
+                      LTR
+                    </button>
+                    <button type="button" className="join-item btn btn-sm flex-1" data-dir="rtl">
+                      RTL
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <button
             id="themeBtn"
             type="button"
@@ -788,73 +865,6 @@ export function ConsoleShell({
         </div>
       </div>
 
-      {/* ── settings drawer ── */}
-      <div id="settingWrap" className="fixed inset-0 z-[80] hidden">
-        <div className="absolute inset-0 bg-black/40" data-settings-close />
-        <aside
-          id="settingPanel"
-          className="absolute right-0 top-0 h-full w-[300px] max-w-[85vw] bg-base-100 border-l border-base-300 translate-x-full transition-transform duration-300 flex flex-col"
-        >
-          <div className="h-12 flex items-center justify-between px-4 border-b border-base-300 flex-none">
-            <span className="font-medium">{t("settings")}</span>
-            <button type="button" className="btn btn-ghost btn-sm btn-square" data-settings-close>
-              <X size={17} />
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-4 space-y-6 text-sm">
-            <section>
-              <h4 className="opacity-50 text-xs mb-3">{t("theme")}</h4>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline theme-mode-btn"
-                  data-theme-set="light"
-                >
-                  <Sun size={15} /> {t("light")}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline theme-mode-btn"
-                  data-theme-set="dark"
-                >
-                  <Moon size={15} /> {t("dark")}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline theme-mode-btn"
-                  data-theme-set="system"
-                >
-                  <Monitor size={15} /> {t("system")}
-                </button>
-              </div>
-            </section>
-            <section>
-              <h4 className="opacity-50 text-xs mb-3">主题色</h4>
-              <div id="colorPresets" className="flex flex-wrap gap-2.5" />
-            </section>
-            <section>
-              <h4 className="opacity-50 text-xs mb-2">界面功能</h4>
-              <div id="settingToggles" className="space-y-1" />
-            </section>
-            <button
-              id="resetSetting"
-              type="button"
-              className="btn btn-outline btn-error btn-sm w-full"
-              data-reset-config
-            >
-              重置配置
-            </button>
-            <button
-              id="copySetting"
-              type="button"
-              className="btn btn-primary btn-sm w-full"
-              data-copy-config
-            >
-              拷贝配置
-            </button>
-          </div>
-        </aside>
-      </div>
 
       {/* ── profile popover ── */}
       <div id="profileWrap" className="fixed inset-0 z-[88] hidden">

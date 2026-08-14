@@ -731,3 +731,34 @@ main button:not(.btn):hover {
 #customPanel.hidden {
   display: none;
 }
+
+/* ---- lychee.css 合并: layout tokens / surfaces / animations / misc ---- */
+:root {
+  --layout-sidebar-width: 256px;
+  --layout-topbar-height: 64px;
+  --layout-content-padding: 24px;
+  --layout-card-gap: 16px;
+  --layout-border-radius: 12px;
+  --ease-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+/* ponytail: 主题块的 --layout-* 用 fallback（--color-base-*），
+   与 lychee.css 显式值语义等价，省去 6 主题块 × 3 行重复 */
+.layout-bg { background: var(--layout-background, var(--color-base-200)); }
+.layout-topbar { background: var(--layout-topbar-background, var(--color-base-100)); }
+.layout-sidebar { background: var(--layout-sidebar-background, var(--color-base-100)); }
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.anim-fade-in { animation: fadeIn 200ms var(--ease-default); }
+.anim-scale-in { animation: scaleIn 200ms var(--ease-default); }
+.anim-slide-right { animation: slideInRight 300ms var(--ease-default); }
+.card-hover { transition: transform 200ms var(--ease-default), box-shadow 200ms var(--ease-default); }
+.card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1); }
+kbd.kbd-sm { font-size: 11px; }
+.motion-reduce *, .motion-reduce *::before, .motion-reduce *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}

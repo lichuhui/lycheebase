@@ -153,7 +153,6 @@ export const INTERACTIONS_JS = `
     theme: "dark",
     font: "dmsans",
     dir: "ltr",
-    color: "#2d8cf0",
     collapsed: false,
     accordion: false,
     showTabs: true,
@@ -269,9 +268,6 @@ export const INTERACTIONS_JS = `
           : icon.getAttribute("data-theme-icon") === (isDarkish() ? "dark" : "light");
       icon.style.display = show ? "" : "none";
     });
-    $$(".theme-mode-btn").forEach((b) =>
-      b.classList.toggle("btn-primary", b.dataset.themeSet === state.theme),
-    );
     $$("#themeGrid .theme-btn").forEach((b) =>
       b.classList.toggle("active", b.dataset.themeSet === state.theme),
     );
@@ -285,49 +281,6 @@ export const INTERACTIONS_JS = `
     document.dir = state.dir;
     $$("#dirJoin [data-dir]").forEach((b) =>
       b.classList.toggle("btn-active", b.dataset.dir === state.dir),
-    );
-  }
-  function applyColor() {
-    // 主题色 → 覆盖 daisyUI primary 变量（vben 行为）
-    document.documentElement.style.setProperty("--color-primary", state.color);
-    document.documentElement.style.setProperty("--p", state.color);
-    $$("#colorPresets .color-dot").forEach((d) => {
-      const on = d.dataset.color === state.color;
-      d.classList.toggle("ring-2", on);
-      d.classList.toggle("ring-base-content", on);
-    });
-  }
-  const PRESETS = ["#2d8cf0", "#5b8ff9", "#13c2c2", "#52c41a", "#fa8c16", "#f5222d", "#722ed1"];
-  function renderPresets() {
-    $("#colorPresets").innerHTML = PRESETS.map(
-      (c) =>
-        \`<button type="button" class="color-dot w-6 h-6 rounded-full transition hover:scale-110 \${c === state.color ? "ring-2 ring-base-content" : ""}" style="background:\${c}" data-color="\${c}"></button>\`,
-    ).join("");
-  }
-  const TOGGLES = [
-    { key: "collapsed", zh: "折叠菜单", en: "Collapse sidebar" },
-    { key: "accordion", zh: "手风琴模式", en: "Accordion menu" },
-    { key: "showTabs", zh: "显示多标签", en: "Show tabs" },
-    { key: "showCrumb", zh: "显示面包屑", en: "Show breadcrumb" },
-    { key: "showFooter", zh: "显示页脚", en: "Show footer" },
-    { key: "gray", zh: "灰色模式", en: "Gray mode" },
-    { key: "weak", zh: "色弱模式", en: "Color weak mode" },
-  ];
-  function renderToggles() {
-    $("#settingToggles").innerHTML = TOGGLES.map(
-      (g) => \`
-      <label class="flex items-center justify-between py-1.5 cursor-pointer">
-        <span>\${state.lang === "zh" ? g.zh : g.en}</span>
-        <input type="checkbox" class="toggle toggle-primary toggle-sm" data-key="\${g.key}" \${state[g.key] ? "checked" : ""}>
-      </label>\`,
-    ).join("");
-    $$("#settingToggles input").forEach(
-      (i) =>
-        (i.onchange = () => {
-          state[i.dataset.key] = i.checked;
-          saveConfig();
-          applyUiSwitches();
-        }),
     );
   }
   function applyUiSwitches() {
@@ -535,7 +488,6 @@ export const INTERACTIONS_JS = `
     }
     if (e.key === "Escape") {
       closeSearch();
-      closeSetting();
       closeCustom();
       if (state.contentFull) toggleContentFull();
     }
@@ -559,20 +511,6 @@ export const INTERACTIONS_JS = `
     }
   });
 
-  // ================= 设置抽屉 =================
-  let settingTimer = null;
-  function openSetting() {
-    clearTimeout(settingTimer);
-    renderPresets(); // React hydration wipes #colorPresets — refill on open
-    applyTheme(); // and .btn-primary active state
-    $("#settingWrap").classList.remove("hidden");
-    requestAnimationFrame(() => $("#settingPanel").classList.remove("translate-x-full"));
-  }
-  function closeSetting() {
-    $("#settingPanel").classList.add("translate-x-full");
-    clearTimeout(settingTimer);
-    settingTimer = setTimeout(() => $("#settingWrap").classList.add("hidden"), 300);
-  }
   function closeCustom() {
     const p = $("#customPanel");
     if (p && !p.classList.contains("hidden")) p.classList.add("hidden");
@@ -667,16 +605,15 @@ export const INTERACTIONS_JS = `
     }
     if (closeBtn) closeProfile();
   });
-  $$("#profilePanel [data-profile-act]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        const act = b.dataset.profileAct;
-        if (act === "settings") openSetting();
-        if (act === "lock") lockScreen();
-        if (act === "profile") window.location.href = "/profile";
-        closeProfile();
-      }),
-  );
+  document.addEventListener("click", (e) => {
+    const actBtn = e.target.closest?.("#profilePanel [data-profile-act]");
+    if (!actBtn) return;
+    const act = actBtn.dataset.profileAct;
+    if (act === "settings") { e.stopImmediatePropagation(); closeProfile(); $("#customPanel").classList.remove("hidden"); return; }
+    if (act === "lock") lockScreen();
+    if (act === "profile") window.location.href = "/profile";
+    closeProfile();
+  });
 
   // ================= 全屏 / 内容全屏 / 刷新 =================
   function applyFullIcon() {
@@ -713,17 +650,6 @@ export const INTERACTIONS_JS = `
     }
     if (e.target.closest("[data-lock]")) lockScreen();
     if (e.target.closest("[data-unlock]")) unlock();
-    if (e.target.closest("[data-reset-config]")) {
-      Object.keys(DEFAULTS).forEach((k) => (state[k] = DEFAULTS[k]));
-      saveConfig();
-      toast("配置已重置");
-      setTimeout(() => window.location.reload(), 400);
-    }
-    if (e.target.closest("[data-copy-config]")) {
-      const c = {};
-      Object.keys(DEFAULTS).forEach((k) => (c[k] = state[k]));
-      navigator.clipboard?.writeText(JSON.stringify(c)).then(() => toast("配置已拷贝"));
-    }
   });
 
   // ================= 主题 / 语言 / 搜索 / 设置按钮 =================
@@ -747,8 +673,6 @@ export const INTERACTIONS_JS = `
       }
       if (e.target.closest("[data-search-open]")) openSearch();
     if (e.target.closest("[data-search-close]")) closeSearch();
-    if (e.target.closest("[data-settings-open]")) openSetting();
-    if (e.target.closest("[data-settings-close]")) closeSetting();
     // Customization 面板（ui/dashboard.html 复刻）：开关 + 外部点击关闭
     const inPanel = e.target.closest("#customPanel");
     const onCustomBtn = e.target.closest("[data-custom-open]");
@@ -758,8 +682,8 @@ export const INTERACTIONS_JS = `
     } else if (!inPanel) {
       closeCustom();
     }
-    if (e.target.closest("[data-dir-set]")) {
-      state.dir = e.target.closest("[data-dir-set]").dataset.dir;
+    if (e.target.closest("#dirJoin [data-dir]")) {
+      state.dir = e.target.closest("#dirJoin [data-dir]").dataset.dir;
       saveConfig();
       applyDir();
     }
@@ -772,19 +696,11 @@ export const INTERACTIONS_JS = `
     }
   });
   document.addEventListener("change", (e) => {
-    if (e.target.matches?.("#colorPresets .color-dot")) return;
     if (e.target.id === "fontSelect") {
       state.font = e.target.value;
       saveConfig();
       applyFont();
     }
-  });
-  document.addEventListener("click", (e) => {
-    const dot = e.target.closest?.(".color-dot");
-    if (!dot) return;
-    state.color = dot.dataset.color;
-    saveConfig();
-    applyColor();
   });
 
   // ================= 移动端 / 初始化 =================
@@ -792,9 +708,6 @@ export const INTERACTIONS_JS = `
     applyTheme();
     applyFont();
     applyDir();
-    applyColor();
-    renderPresets();
-    renderToggles();
     applyUiSwitches();
     renderNotices();
     // 首次进入：当前页作为第一个标签
