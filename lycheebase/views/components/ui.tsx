@@ -667,7 +667,7 @@ export function ConsoleShell({
             </svg>
           </button>
 
-          <div className="dropdown dropdown-end">
+          <div className="relative">
             <button
               type="button"
               className="btn btn-ghost btn-sm btn-square indicator"
@@ -675,22 +675,32 @@ export function ConsoleShell({
               title={t("notifications")}
             >
               <span
-                id="noticeDot"
-                className="indicator-item status status-error status-xs translate-x-[-2px] translate-y-[2px]"
-              />
+                id="noticeBadge"
+                className="indicator-item badge badge-primary badge-xs px-1 min-w-4 h-4"
+              >
+                5
+              </span>
               <Bell size={17} />
             </button>
-            <div className="dropdown-content bg-base-100 border border-base-300 rounded-box z-50 w-80 shadow-xl">
-              <div className="flex items-center justify-between px-4 py-2.5 border-b border-base-300">
-                <span className="font-medium text-sm">{t("notifications")}</span>
-                <button id="clearNotice" type="button" className="btn btn-ghost btn-xs">
-                  {t("settings")}
-                </button>
+            <div
+              id="noticePanel"
+              className="popover-panel hidden absolute end-0 top-full mt-2 card bg-base-100 w-80 shadow-xl border border-base-200 z-50"
+            >
+              <div className="card-body p-0">
+                <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-base-200">
+                  <h4 className="font-semibold text-sm flex-none">{t("notifications")}</h4>
+                  <div className="tabs tabs-boxed tabs-sm" id="noticeTabs">
+                    <a className="tab tab-active" data-cat="all">{t("catAll")}</a>
+                    <a className="tab" data-cat="team">{t("catTeam")}</a>
+                    <a className="tab" data-cat="ai">AI</a>
+                    <a className="tab" data-cat="mention">@mention</a>
+                  </div>
+                </div>
+                <div className="max-h-96 overflow-y-auto" id="noticeList"></div>
+                <div className="border-t border-base-200 px-4 py-2 flex justify-end">
+                  <button className="btn btn-ghost btn-xs" id="clearNotice">{t("clearAll")}</button>
+                </div>
               </div>
-              <ul
-                id="noticeList"
-                className="menu menu-sm p-1.5 max-h-72 overflow-auto text-[13px]"
-              />
             </div>
           </div>
 

@@ -515,22 +515,66 @@ export const INTERACTIONS_JS = `
     const p = $("#customPanel");
     if (p && !p.classList.contains("hidden")) p.classList.add("hidden");
   }
-  // ================= 通知 =================
-  const NOTICES = [
-    { title: "系统更新", time: "5 分钟前" },
-    { title: "新的审计事件", time: "1 小时前" },
-    { title: "工作流执行完成", time: "3 小时前" },
+  // ================= 通知（ui/dashboard.html 复刻） =================
+  let NOTICES = [
+    { cat: "team", seed: "Lena", text: "Lena 提交了一份草稿待审核", time: "15 分钟前" },
+    { cat: "ai", seed: "AI", text: "AI 助手已完成报告生成", time: "32 分钟前" },
+    { cat: "mention", seed: "Marco", text: "Marco 在 #schema-design 中提到了你", time: "1 小时前" },
+    { cat: "team", seed: "Sophia", text: "Sophia 邀请你加入 Acme 工作区", time: "3 小时前" },
+    { cat: "ai", seed: "AI", text: "基于近期查询的新宏建议", time: "昨天" },
   ];
+  let noticeCat = "all";
   function renderNotices() {
-    const box = $("#noticeList");
-    if (!box) return;
-    box.innerHTML = NOTICES.length
-      ? NOTICES.map(
-          (n) =>
-            \`<li><a class="flex items-start gap-2"><span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-primary flex-none"></span><span class="flex-1"><span class="block text-[13px]">\${n.title}</span><span class="block text-xs opacity-50">\${n.time}</span></span></a></li>\`,
-        ).join("")
-      : \`<li class="px-3 py-4 text-center text-sm opacity-50">暂无通知</li>\`;
+    const list = $("#noticeList");
+    if (!list) return;
+    const items = NOTICES.filter((n) => noticeCat === "all" || n.cat === noticeCat);
+    list.innerHTML = items.length
+      ? items
+          .map(
+            (n) => \`<div class="flex gap-3 p-4 hover:bg-base-200 transition-colors cursor-pointer border-b border-base-200/60 last:border-0">
+        <div class="avatar flex-none"><div class="w-10 rounded-full ring-1 ring-base-300">
+          <img src="https://api.dicebear.com/9.x/big-smile/svg?seed=\${n.seed}" alt="" />
+        </div></div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-medium leading-snug">\${n.text}</p>
+          <p class="text-xs text-base-content/60 mt-1">\${n.time}</p>
+        </div>
+        \${n.cat === "ai" ? '<span class="badge badge-primary badge-xs mt-1">AI</span>' : ""}
+      </div>\`,
+          )
+          .join("")
+      : \`<div class="py-12 text-center text-sm text-base-content/40">暂无通知</div>\`;
+    const badge = $("#noticeBadge");
+    if (badge) {
+      badge.textContent = NOTICES.length;
+      badge.style.display = NOTICES.length ? "" : "none";
+    }
   }
+  document.addEventListener("click", (e) => {
+    const tab = e.target.closest?.("#noticeTabs .tab");
+    if (tab) {
+      e.preventDefault();
+      e.stopPropagation();
+      noticeCat = tab.dataset.cat;
+      $$("#noticeTabs .tab").forEach((x) => x.classList.toggle("tab-active", x === tab));
+      renderNotices();
+      return;
+    }
+    if (e.target.closest?.("#clearNotice")) {
+      NOTICES = [];
+      renderNotices();
+      return;
+    }
+    const inNotice = e.target.closest?.("#noticePanel");
+    const onNoticeBtn = e.target.closest?.("[data-notice-open]");
+    if (onNoticeBtn) {
+      e.stopPropagation();
+      $("#noticePanel").classList.toggle("hidden");
+    } else if (!inNotice) {
+      const p = $("#noticePanel");
+      if (p && !p.classList.contains("hidden")) p.classList.add("hidden");
+    }
+  });
 
   // ================= 锁屏 =================
   let lockTimer = null;
@@ -621,6 +665,7 @@ export const INTERACTIONS_JS = `
       ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>'
       : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
   }
+  document.addEventListener("fullscreenchange", applyFullIcon);
   function toggleContentFull() {
     const m = $("#main");
     state.contentFull = !state.contentFull;
@@ -635,8 +680,10 @@ export const INTERACTIONS_JS = `
   }
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-fullscreen]")) {
-      if (document.fullscreenElement) document.exitFullscreen?.();
-      else document.documentElement.requestFullscreen?.();
+      const p = document.fullscreenElement
+        ? document.exitFullscreen?.()
+        : document.documentElement.requestFullscreen?.();
+      Promise.resolve(p).catch(() => toast("全屏不可用（需用户手势或浏览器限制）", "warning"));
     }
     if (e.target.closest("[data-content-full]")) toggleContentFull();
     if (e.target.closest("[data-refresh]")) {

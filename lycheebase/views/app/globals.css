@@ -726,9 +726,11 @@ main button:not(.btn) {
 main button:not(.btn):hover {
   background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
 }
-/* customPanel: daisyUI .card 的 display:flex 在 layer 序上覆盖 tailwind .hidden，
-   导致面板 hidden 失效（始终显示、切页弹窗不消失）。用 ID 特异性兜底。 */
-#customPanel.hidden {
+/* customPanel/noticePanel: daisyUI .card 的 display:flex 在 layer 序上覆盖
+   tailwind .hidden，导致面板 hidden 失效（始终显示、切页弹窗不消失）。
+   用 ID 特异性兜底。 */
+#customPanel.hidden,
+#noticePanel.hidden {
   display: none;
 }
 
