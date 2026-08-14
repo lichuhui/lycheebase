@@ -12,6 +12,11 @@ export default function GroupsPage() {
   const { t } = useI18n();
   const serverState = useServer();
   const [groups, setGroups] = useState<Group[]>([]);
+  const [curPage, setCurPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const totalPages = Math.max(1, Math.ceil(groups.length / pageSize));
+  const start = (curPage - 1) * pageSize;
+  const slice = groups.slice(start, start + pageSize);
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -82,7 +87,7 @@ export default function GroupsPage() {
         <div className="flex-1 min-h-0 overflow-y-auto p-6">
           <Card title={`${groups.length} ${t("group(s)")}`}>
             <div className="space-y-4">
-              {groups.map((group) => (
+              {slice.map((group) => (
                 <div key={group.id} className="rounded-2xl border border-base-300 p-4">
                   <div className="flex items-center justify-between">
                     <div className="min-w-0">
@@ -131,6 +136,31 @@ export default function GroupsPage() {
               {groups.length === 0 ? (
                 <p className="text-base-content/50">{t("No groups yet.")}</p>
               ) : null}
+              {/* Pagination */}
+              <div className="flex flex-wrap items-center justify-between gap-4 mt-4">
+                <div className="flex items-center gap-3">
+                  <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
+                  <select className="select select-bordered select-sm rounded-lg" style={{ width: "4.5rem" }} value={pageSize} onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setCurPage(1); }}>
+                    {[10, 25, 50, 100].map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                  <span className="text-sm text-base-content/50 ml-2 whitespace-nowrap">
+                    {groups.length
+                      ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, groups.length)} ${t("of")} ${groups.length} ${t("entries")}`
+                      : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
+                  </span>
+                </div>
+                <div className="join">
+                  <button type="button" className="join-item btn btn-sm" disabled={curPage <= 1} onClick={() => setCurPage(curPage - 1)}>‹ {t("Previous")}</button>
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                    <button key={p} type="button" className={`join-item btn btn-sm ${p === curPage ? "btn-active btn-neutral" : ""}`} onClick={() => setCurPage(p)}>
+                      {p}
+                    </button>
+                  ))}
+                  <button type="button" className="join-item btn btn-sm" disabled={curPage >= totalPages} onClick={() => setCurPage(curPage + 1)}>{t("Next")} ›</button>
+                </div>
+              </div>
             </div>
           </Card>
         </div>

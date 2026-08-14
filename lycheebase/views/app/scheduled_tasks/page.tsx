@@ -17,6 +17,11 @@ export default function ScheduledTasksPage() {
   const { t } = useI18n();
   const serverState = useServer();
   const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [curPage, setCurPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const totalPages = Math.max(1, Math.ceil(schedules.length / pageSize));
+  const start = (curPage - 1) * pageSize;
+  const slice = schedules.slice(start, start + pageSize);
   const [error, setError] = useState("");
 
   const load = () => {
@@ -86,7 +91,7 @@ export default function ScheduledTasksPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {schedules.map((s) => (
+                  {slice.map((s) => (
                     <tr key={s.id}>
                       <td>
                         <code className="font-mono text-sm">{s.workflow_name}</code>
@@ -135,6 +140,32 @@ export default function ScheduledTasksPage() {
                 </tbody>
               </table>
             </div>
+                        {/* Pagination */}
+                        <div className="flex flex-wrap items-center justify-between gap-4 mt-4">
+                          <div className="flex items-center gap-3">
+                            <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
+                            <select className="select select-bordered select-sm rounded-lg" style={{ width: "4.5rem" }} value={pageSize} onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setCurPage(1); }}>
+                              {[10, 25, 50, 100].map((s) => (
+                                <option key={s}>{s}</option>
+                              ))}
+                            </select>
+                            <span className="text-sm text-base-content/50 ml-2 whitespace-nowrap">
+                              {schedules.length
+                                ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, schedules.length)} ${t("of")} ${schedules.length} ${t("entries")}`
+                                : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
+                            </span>
+                          </div>
+                          <div className="join">
+                            <button type="button" className="join-item btn btn-sm" disabled={curPage <= 1} onClick={() => setCurPage(curPage - 1)}>‹ {t("Previous")}</button>
+                            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                              <button key={p} type="button" className={`join-item btn btn-sm ${p === curPage ? "btn-active btn-neutral" : ""}`} onClick={() => setCurPage(p)}>
+                                {p}
+                              </button>
+                            ))}
+                            <button type="button" className="join-item btn btn-sm" disabled={curPage >= totalPages} onClick={() => setCurPage(curPage + 1)}>{t("Next")} ›</button>
+                          </div>
+                        </div>
+
           </Card>
         </div>
       </div>
