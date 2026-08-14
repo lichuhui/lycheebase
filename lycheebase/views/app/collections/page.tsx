@@ -723,7 +723,7 @@ export default function CollectionsPage() {
             </div>
           )}
           {sidebarHidden ? (
-            <div className="flex-1 overflow-y-auto flex flex-col items-center gap-1 py-2">
+            <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center gap-1 py-2">
               <button
                 ref={colBtnRef}
                 type="button"
@@ -739,7 +739,7 @@ export default function CollectionsPage() {
               </button>
             </div>
           ) : (
-            <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+            <div className="flex-1 min-h-0 overflow-y-auto px-3 py-4 space-y-1">
               {filtered.length === 0 ? (
                 <div className="flex flex-col items-center justify-center pt-16 text-center">
                   {dbSvg("w-14 h-14 text-base-300")}
@@ -819,7 +819,7 @@ export default function CollectionsPage() {
             <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: "none" }} onChange={(e) => e.target.files?.[0] && importJSON(e.target.files[0])} />
           </div>
 
-          <div className="flex-1 overflow-y-auto overflow-x-hidden">
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
             {!selected ? (
               <div className="flex flex-col items-center justify-center h-full text-center">
                 {dbSvg("w-16 h-16 text-base-300")}

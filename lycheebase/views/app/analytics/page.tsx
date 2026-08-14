@@ -1,6 +1,6 @@
 // Analytics: group-by aggregation explorer over collections (PRD M5).
 import { useEffect, useState } from "react";
-import { Card, ConsoleShell, ErrorNote, PageHeader } from "../../components/ui";
+import { Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -56,8 +56,8 @@ export default function AnalyticsPage() {
     <ConsoleShell active="/analytics">
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
-        <PageHeader title={t("Analytics")} subtitle={serverState.app_name} />
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        
+        <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6">
           <Card title={t("Aggregation query")}>
             <div className="space-y-4">
               <div className="flex items-center gap-3">

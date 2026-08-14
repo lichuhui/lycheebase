@@ -1,6 +1,6 @@
 // API Keys: issue (plaintext shown once), list, revoke (PRD M5/M10).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal, PageHeader } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -63,19 +63,16 @@ export default function ApiKeysPage() {
     <ConsoleShell active="/api_keys">
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
-        <PageHeader
-          title={t("API Keys")}
-          subtitle={serverState.app_name}
-          actions={
-            <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setIssueOpen(true)}>
+                <div className="flex items-center justify-end">
+          <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setIssueOpen(true)}>
               <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
               </svg>
               {t("Issue new key")}
             </button>
-          }
-        />
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6">
           {issued ? (
             <div className="rounded-2xl border border-warning/40 bg-warning/10 p-5">
               <h3 className="font-bold text-sm">{t("Key issued — copy it now (not shown again)")}</h3>

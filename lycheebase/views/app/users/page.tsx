@@ -207,7 +207,7 @@ export default function UsersPage() {
     <ConsoleShell active="/users">
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6">
 
         {/* User Management card */}
         <div className="card bg-base-100 border border-base-300 rounded-2xl">
@@ -357,7 +357,7 @@ export default function UsersPage() {
             <div className="flex flex-wrap items-center justify-between gap-4 mt-4">
               <div className="flex items-center gap-3">
                 <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
-                <select className="select select-bordered select-sm rounded-lg w-20" value={pageSize} onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setPage(1); }}>
+                <select className="select select-bordered select-sm rounded-lg" style={{ width: "4.5rem" }} value={pageSize} onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setPage(1); }}>
                   {PAGE_SIZES.map((s) => (
                     <option key={s}>{s}</option>
                   ))}

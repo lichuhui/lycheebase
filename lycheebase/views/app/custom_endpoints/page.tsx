@@ -1,6 +1,6 @@
 // Custom endpoints: slug -> workflow dispatch (PRD M4/M5).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal, PageHeader } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -61,19 +61,16 @@ export default function CustomEndpointsPage() {
     <ConsoleShell active="/custom_endpoints">
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
-        <PageHeader
-          title={t("Custom Endpoints")}
-          subtitle={serverState.app_name}
-          actions={
-            <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setCreateOpen(true)}>
+                <div className="flex items-center justify-end">
+          <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setCreateOpen(true)}>
               <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
               </svg>
               {t("New endpoint")}
             </button>
-          }
-        />
-        <div className="flex-1 overflow-y-auto p-6">
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto p-6">
           <Card title={`${t("Endpoints")} (${endpoints.length})`}>
             <div className="overflow-x-auto">
               <table className="table">

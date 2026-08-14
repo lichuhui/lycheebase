@@ -1,6 +1,6 @@
 // Migrations Viewer: Iceaxe revision history (PRD M5).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote, PageHeader } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -30,11 +30,8 @@ export default function MigrationsPage() {
     <ConsoleShell active="/migrations">
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
-        <PageHeader
-          title={t("Migrations")}
-          subtitle={`${serverState.app_name} · active revision: ${activeRevision ?? "none"}`}
-        />
-        <div className="flex-1 overflow-y-auto p-6">
+        
+        <div className="flex-1 min-h-0 overflow-y-auto p-6">
           <Card title={`${migrations.length} ${t("revision(s)")}`}>
             <div className="overflow-x-auto">
               <table className="table">

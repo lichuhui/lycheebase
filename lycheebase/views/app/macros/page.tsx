@@ -174,7 +174,7 @@ export default function MacrosPage() {
     <ConsoleShell active="/macros">
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6">
 
         {/* Macro Library card */}
         <div className="card bg-base-100 border border-base-300 rounded-2xl">

@@ -1,6 +1,6 @@
 // Audit Logs viewer (PRD M5, GxP entries with checksums).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote, PageHeader } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -38,8 +38,8 @@ export default function AuditPage() {
     <ConsoleShell active="/audit">
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
-        <PageHeader title={t("Audit Logs")} subtitle={serverState.app_name} />
-        <div className="flex-1 overflow-y-auto p-6">
+        
+        <div className="flex-1 min-h-0 overflow-y-auto p-6">
           <Card title={`${t("Audit trail")} (${entries.length} ${t("entries")})`}>
             <div className="mb-4 flex items-center gap-3">
               <label className="text-sm font-medium">{t("Action")}</label>

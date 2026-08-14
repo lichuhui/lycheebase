@@ -1,6 +1,6 @@
 // Security overview: SQL macros + audit activity (PRD M3/M5).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote, PageHeader } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -28,8 +28,8 @@ export default function SecurityPage() {
     <ConsoleShell active="/security">
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
-        <PageHeader title={t("Security")} subtitle={serverState.app_name} />
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        
+        <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6">
           {stats ? (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {Object.entries(stats.by_action).map(([action, n]) => (

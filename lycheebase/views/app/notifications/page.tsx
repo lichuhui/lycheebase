@@ -1,6 +1,6 @@
 // Notifications: live record-event stream over SSE (PRD M6/M7).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote, PageHeader } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
 
@@ -36,20 +36,8 @@ export default function NotificationsPage() {
     <ConsoleShell active="/notifications">
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
-        <PageHeader
-          title={t("Notifications")}
-          subtitle={
-            <span className="flex items-center gap-2">
-              {connected ? (
-                <Badge kind="ok">{t("live")}</Badge>
-              ) : (
-                <Badge kind="warn">{t("connecting")}</Badge>
-              )}
-              {t("realtime record events")}
-            </span>
-          }
-        />
-        <div className="flex-1 overflow-y-auto p-6">
+        
+        <div className="flex-1 min-h-0 overflow-y-auto p-6">
           <Card title={`${t("Recent events")} (${events.length})`}>
             <div className="overflow-x-auto">
               <table className="table">

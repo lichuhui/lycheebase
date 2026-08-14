@@ -1,6 +1,6 @@
 // Scheduled tasks: Waymark cron schedules (PRD M4/M5).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote, PageHeader } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -71,8 +71,8 @@ export default function ScheduledTasksPage() {
     <ConsoleShell active="/scheduled_tasks">
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
-        <PageHeader title={t("Scheduled Tasks")} subtitle={serverState.app_name} />
-        <div className="flex-1 overflow-y-auto p-6">
+        
+        <div className="flex-1 min-h-0 overflow-y-auto p-6">
           <Card title={`${t("Cron schedules")} (${schedules.length})`}>
             <div className="overflow-x-auto">
               <table className="table">

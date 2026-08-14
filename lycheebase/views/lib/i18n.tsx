@@ -485,7 +485,7 @@ const DICT_ZH: Record<string, string> = {
   "Create group": "创建用户组",
   "Create macro": "创建宏",
   "Create template": "创建模板",
-  "Create role": "创建角色",
+  "Create role": "创建角色", "Roles group permissions granted to account members.": "角色分组，授予账户成员一组权限。",
   "Fragments are inlined into rule WHERE clauses; DML/\`;\` rejected.": "片段内联到规则 WHERE 子句；拒绝 DML/\`;\`。",
   "Invocations": "调用记录",
   "Cron schedules": "Cron 计划",
