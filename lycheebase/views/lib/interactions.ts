@@ -532,9 +532,7 @@ export const INTERACTIONS_JS = `
       ? items
           .map(
             (n) => \`<div class="flex gap-3 p-4 hover:bg-base-200 transition-colors cursor-pointer border-b border-base-200/60 last:border-0">
-        <div class="avatar flex-none"><div class="w-10 rounded-full ring-1 ring-base-300">
-          <img src="https://api.dicebear.com/9.x/big-smile/svg?seed=\${n.seed}" alt="" />
-        </div></div>
+        <div class="avatar placeholder flex-none"><div class="w-10 rounded-full bg-primary/15 text-primary text-sm font-semibold flex items-center justify-center">\${(n.seed[0] || "?").toUpperCase()}</div></div>
         <div class="flex-1 min-w-0">
           <p class="text-sm font-medium leading-snug">\${n.text}</p>
           <p class="text-xs text-base-content/60 mt-1">\${n.time}</p>

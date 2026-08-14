@@ -696,7 +696,7 @@ export function ConsoleShell({
                     <a className="tab" data-cat="mention">@mention</a>
                   </div>
                 </div>
-                <div className="max-h-96 overflow-y-auto" id="noticeList"></div>
+                <div className="max-h-[30rem] overflow-y-auto" id="noticeList"></div>
                 <div className="border-t border-base-200 px-4 py-2 flex justify-end">
                   <button className="btn btn-ghost btn-xs" id="clearNotice">{t("clearAll")}</button>
                 </div>
