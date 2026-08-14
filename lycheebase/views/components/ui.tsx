@@ -84,14 +84,16 @@ export function Button({
 // ---------------------------------------------------------------------------
 export function Card({
   title,
+  actions,
   children,
   className,
-}: { title?: React.ReactNode; children: React.ReactNode; className?: string }) {
+}: { title?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("card border border-base-300 bg-base-100", className)}>
       {title ? (
         <div className="flex items-center justify-between border-b border-base-200 px-5 py-3">
           <h3 className="card-title text-sm">{title}</h3>
+          {actions ? <div className="flex items-center gap-2 flex-none">{actions}</div> : null}
         </div>
       ) : null}
       <div className="card-body">{children}</div>

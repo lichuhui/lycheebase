@@ -1,6 +1,6 @@
 // Scheduled tasks: Waymark cron schedules (PRD M4/M5).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -19,10 +19,45 @@ export default function ScheduledTasksPage() {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [curPage, setCurPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const totalPages = Math.max(1, Math.ceil(schedules.length / pageSize));
+    const [search, setSearch] = useState("");
+  const [spinning, setSpinning] = useState(false);
+  const filtered = schedules.filter((schedule_) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (schedule_.schedule_name ?? "").toLowerCase().includes(q) || (schedule_.workflow_name ?? "").toLowerCase().includes(q);
+  });
+const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const start = (curPage - 1) * pageSize;
-  const slice = schedules.slice(start, start + pageSize);
+const slice = filtered.slice(start, start + pageSize);
+  const refresh = () => {
+    setSpinning(true);
+    load();
+    setTimeout(() => setSpinning(false), 600);
+  };
   const [error, setError] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [workflowNames, setWorkflowNames] = useState<string[]>([]);
+  const [nWorkflow, setNWorkflow] = useState("");
+  const [nName, setNName] = useState("");
+  const [nCron, setNCron] = useState("0 * * * *");
+
+  const createSchedule = async () => {
+    if (!nWorkflow || !nName.trim()) return;
+    try {
+      await apiPost("/api/v1/schedules/create", { workflow: nWorkflow, schedule_name: nName.trim(), schedule: nCron });
+      setCreateOpen(false);
+      setNName("");
+      load();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  useEffect(() => {
+    apiPost<{ workflows: string[] }>("/api/v1/workflows/list", {})
+      .then((r) => setWorkflowNames(r.workflows ?? []))
+      .catch(() => {});
+  }, []);
 
   const load = () => {
     apiPost<{ schedules: Schedule[] }>("/api/v1/schedules/list_detailed", {})
@@ -78,7 +113,29 @@ export default function ScheduledTasksPage() {
       <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
         
         <div className="flex-1 min-h-0 overflow-y-auto p-6">
-          <Card title={`${t("Cron schedules")} (${schedules.length})`}>
+          <Card title={`${t("Cron schedules")} (${schedules.length})`} actions={
+            <>
+              <button type="button" className="btn btn-outline btn-square rounded-xl" title={t("Refresh")} onClick={refresh}>
+                <svg className={`w-4 h-4 ${spinning ? "spin-once" : ""}`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                </svg>
+              </button>
+              <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setCreateOpen(true)}>
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                {t("Create schedule")}
+              </button>
+            </>
+          }>
+            <div className="mb-4 flex items-center gap-2">
+              <label className="input input-bordered rounded-xl flex-1 max-w-sm flex items-center gap-2.5">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                </svg>
+                <input type="text" className="grow" placeholder={t("Search schedules...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
+              </label>
+            </div>
             <div className="overflow-x-auto">
               <table className="table">
                 <thead>
@@ -151,7 +208,7 @@ export default function ScheduledTasksPage() {
                             </select>
                             <span className="text-sm text-base-content/50 ml-2 whitespace-nowrap">
                               {schedules.length
-                                ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, schedules.length)} ${t("of")} ${schedules.length} ${t("entries")}`
+                                ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, filtered.length)} ${t("of")} ${schedules.length} ${t("entries")}`
                                 : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
                             </span>
                           </div>
@@ -169,6 +226,41 @@ export default function ScheduledTasksPage() {
           </Card>
         </div>
       </div>
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={t("Create schedule")}
+        footer={
+          <>
+            <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setCreateOpen(false)}>
+              {t("Cancel")}
+            </button>
+            <button type="button" className="btn btn-neutral rounded-xl" onClick={createSchedule} disabled={!nWorkflow || !nName.trim()}>
+              {t("Create")}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <Label htmlFor="sch-workflow">{t("Workflow")}</Label>
+            <select id="sch-workflow" className="select select-bordered rounded-xl w-full mt-1" value={nWorkflow} onChange={(e) => setNWorkflow(e.target.value)}>
+              <option value="">{t("Select workflow...")}</option>
+              {workflowNames.map((w) => (
+                <option key={w} value={w}>{w}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="sch-name">{t("Schedule name")}</Label>
+            <Input id="sch-name" className="input-bordered rounded-xl" value={nName} onChange={(e) => setNName(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="sch-cron">{t("Cron expression")}</Label>
+            <Input id="sch-cron" className="input-bordered rounded-xl font-mono" placeholder="0 * * * *" value={nCron} onChange={(e) => setNCron(e.target.value)} />
+          </div>
+        </div>
+      </Modal>
     </ConsoleShell>
   );
 }

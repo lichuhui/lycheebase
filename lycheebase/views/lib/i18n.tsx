@@ -485,7 +485,7 @@ const DICT_ZH: Record<string, string> = {
   "Create group": "创建用户组",
   "Create macro": "创建宏",
   "Create template": "创建模板",
-  "Create role": "创建角色", "Roles group permissions granted to account members.": "角色分组，授予账户成员一组权限。",
+  "Create role": "创建角色", "New webhook": "新建 Webhook", "Cron expression": "Cron 表达式", "Select workflow...": "选择工作流...", "Select collection...": "选择集合...", "Pending": "待处理", "Applied": "已应用", "Search migrations...": "搜索迁移...", "Search audit...": "搜索审计...", "Search workflows...": "搜索工作流...", "Search groups...": "搜索用户组...", "Search schedules...": "搜索计划...", "Search hooks...": "搜索钩子...", "Search permissions...": "搜索权限...", "Search roles...": "搜索角色...", "Create hook": "创建钩子", "Create permission": "创建权限", "Roles group permissions granted to account members.": "角色分组，授予账户成员一组权限。",
   "Fragments are inlined into rule WHERE clauses; DML/\`;\` rejected.": "片段内联到规则 WHERE 子句；拒绝 DML/\`;\`。",
   "Invocations": "调用记录",
   "Cron schedules": "Cron 计划",

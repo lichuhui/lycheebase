@@ -24,9 +24,21 @@ export default function WorkflowsPage() {
   const [workflows, setWorkflows] = useState<string[]>([]);
   const [curPage, setCurPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const totalPages = Math.max(1, Math.ceil(workflows.length / pageSize));
+    const [search, setSearch] = useState("");
+  const [spinning, setSpinning] = useState(false);
+  const filtered = workflows.filter((wf) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return wf.toLowerCase().includes(q);
+  });
+const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const start = (curPage - 1) * pageSize;
-  const slice = workflows.slice(start, start + pageSize);
+const slice = filtered.slice(start, start + pageSize);
+  const refresh = () => {
+    setSpinning(true);
+    load();
+    setTimeout(() => setSpinning(false), 600);
+  };
   const [instances, setInstances] = useState<Instance[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("");
@@ -47,10 +59,15 @@ export default function WorkflowsPage() {
       .catch((err: Error) => setError(err.message));
   };
 
-  useEffect(() => {
+  const load = () => {
     apiPost<{ workflows: string[] }>("/api/v1/workflows/list", {})
       .then((r) => setWorkflows(r.workflows))
       .catch((err: Error) => setError(err.message));
+  };
+
+  useEffect(() => {
+    load();
+    loadInstances();
     loadInstances();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -125,7 +142,15 @@ export default function WorkflowsPage() {
         
         <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6">
           <Card title={`${t("Workflows")} (${workflows.length})`}>
-            <div className="space-y-2">
+            <div className="mb-4 flex items-center gap-2">
+              <label className="input input-bordered rounded-xl flex-1 max-w-sm flex items-center gap-2.5">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                </svg>
+                <input type="text" className="grow" placeholder={t("Search workflows...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
+              </label>
+            </div>
+                        <div className="space-y-2">
               {slice.map((name) => (
                 <div className="flex items-center justify-between rounded-xl border border-base-300 px-3 py-2" key={name}>
                   <code className="font-mono text-sm">{name}</code>
@@ -230,7 +255,7 @@ export default function WorkflowsPage() {
                             </select>
                             <span className="text-sm text-base-content/50 ml-2 whitespace-nowrap">
                               {workflows.length
-                                ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, workflows.length)} ${t("of")} ${workflows.length} ${t("entries")}`
+                                ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, filtered.length)} ${t("of")} ${workflows.length} ${t("entries")}`
                                 : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
                             </span>
                           </div>

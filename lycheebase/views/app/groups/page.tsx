@@ -14,9 +14,21 @@ export default function GroupsPage() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [curPage, setCurPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const totalPages = Math.max(1, Math.ceil(groups.length / pageSize));
+    const [search, setSearch] = useState("");
+  const [spinning, setSpinning] = useState(false);
+  const filtered = groups.filter((group_) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (group_.name ?? "").toLowerCase().includes(q);
+  });
+const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const start = (curPage - 1) * pageSize;
-  const slice = groups.slice(start, start + pageSize);
+const slice = filtered.slice(start, start + pageSize);
+  const refresh = () => {
+    setSpinning(true);
+    load();
+    setTimeout(() => setSpinning(false), 600);
+  };
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -75,17 +87,33 @@ export default function GroupsPage() {
     <ConsoleShell active="/groups">
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
-                <div className="flex items-center justify-end">
-          <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setCreateOpen(true)}>
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-              </svg>
-              {t("Create group")}
-            </button>
-        </div>
+                
 
         <div className="flex-1 min-h-0 overflow-y-auto p-6">
-          <Card title={`${groups.length} ${t("group(s)")}`}>
+          <Card title={`${groups.length} ${t("group(s)")}`} actions={
+            <>
+              <button type="button" className="btn btn-outline btn-square rounded-xl" title={t("Refresh")} onClick={refresh}>
+                <svg className={`w-4 h-4 ${spinning ? "spin-once" : ""}`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                </svg>
+              </button>
+              <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setCreateOpen(true)}>
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                {t("Create group")}
+              </button>
+            </>
+          }>
+            <div className="mb-4 flex items-center gap-2">
+                <label className="input input-bordered rounded-xl flex-1 max-w-sm flex items-center gap-2.5">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                  </svg>
+                  <input type="text" className="grow" placeholder={t("Search groups...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
+                </label>
+              </div>
+              
             <div className="space-y-4">
               {slice.map((group) => (
                 <div key={group.id} className="rounded-2xl border border-base-300 p-4">
@@ -147,7 +175,7 @@ export default function GroupsPage() {
                   </select>
                   <span className="text-sm text-base-content/50 ml-2 whitespace-nowrap">
                     {groups.length
-                      ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, groups.length)} ${t("of")} ${groups.length} ${t("entries")}`
+                      ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, filtered.length)} ${t("of")} ${groups.length} ${t("entries")}`
                       : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
                   </span>
                 </div>
