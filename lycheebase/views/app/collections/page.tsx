@@ -819,7 +819,7 @@ export default function CollectionsPage() {
             <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: "none" }} onChange={(e) => e.target.files?.[0] && importJSON(e.target.files[0])} />
           </div>
 
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden">
             {!selected ? (
               <div className="flex flex-col items-center justify-center h-full text-center">
                 {dbSvg("w-16 h-16 text-base-300")}
