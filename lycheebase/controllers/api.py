@@ -980,6 +980,42 @@ async def api_list_accounts(
     return {"accounts": [dict(row) for row in rows]}
 
 
+class CreateAccountRequest(BaseModel):
+    name: str
+    account_code: str | None = None
+
+
+@router.post("/accounts/create")
+async def api_create_account(
+    request: CreateAccountRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Create a new account; the caller becomes its admin member."""
+    name = request.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="name is required")
+    from lycheebase.models import Account, UserAccountMembership
+    from lycheebase.services.account_code import AccountCodeGenerator
+    from lycheebase.services.tenant import generate_account_code
+
+    if request.account_code:
+        code = request.account_code.upper().strip()
+        if not AccountCodeGenerator.validate(code):
+            raise HTTPException(status_code=422, detail="account_code must be XX#### format")
+        existing = await db.conn.fetchrow("SELECT id FROM account WHERE code = $1", code)
+        if existing:
+            raise HTTPException(status_code=409, detail="account_code already in use")
+    else:
+        code = await generate_account_code(db)
+    account = Account(code=code, name=name, is_single_tenant=False)
+    await db.insert([account])
+    await db.insert([
+        UserAccountMembership(user_id=user.id, account_id=account.id, role="admin", is_default=False)
+    ])
+    return {"account": {"id": str(account.id), "code": account.code, "name": account.name}}
+
+
 @router.post("/accounts/switch")
 async def api_switch_account(
     request: DeleteIdRequest,
@@ -1523,7 +1559,54 @@ async def api_list_workflows(
     _require_account(await _default_account_id(db, user.id))
     from lycheebase.services.automation import WORKFLOW_NAMES
 
-    return {"workflows": sorted(WORKFLOW_NAMES)}
+    from lycheebase.services.automation import WORKFLOW_NAMES, load_user_workflows
+    await load_user_workflows(db)
+
+    rows = await db.conn.fetch("SELECT name FROM workflow_def ORDER BY name")
+    custom = [row["name"] for row in rows]
+    return {"workflows": sorted(set(WORKFLOW_NAMES) | set(custom))}
+
+
+class CreateWorkflowRequest(BaseModel):
+    name: str
+    description: str | None = None
+    steps: list[dict[str, Any]] = PydanticField(default_factory=list)
+
+@router.post("/workflows/create")
+async def api_create_workflow(
+    request: CreateWorkflowRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Register a user-defined workflow (name + description).
+
+    Run-time execution still requires a matching Python Workflow class in
+    lycheebase.workflows; def-only workflows report "requires code
+    implementation" when run.
+    """
+    name = request.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="name is required")
+    _require_account(await _default_account_id(db, user.id))
+    from lycheebase.services.automation import WORKFLOW_NAMES
+    if name in WORKFLOW_NAMES:
+        raise HTTPException(status_code=409, detail="workflow already registered")
+    import json
+    from ulid import ULID
+    from datetime import datetime, timezone
+
+    try:
+        await db.conn.execute(
+            "INSERT INTO workflow_def (id, name, description, steps, created_at) VALUES ($1, $2, $3, $4, $5)",
+            str(ULID()),
+            name,
+            request.description or None,
+            json.dumps(request.steps),
+            datetime.now(timezone.utc),
+        )
+    except Exception:
+        raise HTTPException(status_code=409, detail="workflow name already exists")
+    return {"workflow": {"name": name, "description": request.description or None, "steps": request.steps}}
 
 
 class RunWorkflowRequest(BaseModel):
@@ -1540,6 +1623,10 @@ async def api_run_workflow(
     """Run a workflow once with the given inputs (verifies the execution loop)."""
     _require_account(await _default_account_id(db, user.id))
     from lycheebase.services.automation import _workflow_class
+
+    # 用户自定义工作流：惰性从 workflow_def 加载动态类
+    from lycheebase.services.automation import _workflow_class, load_user_workflows
+    await load_user_workflows(db)
 
     workflow_cls = _workflow_class(name)
     if workflow_cls is None:

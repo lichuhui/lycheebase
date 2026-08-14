@@ -1,6 +1,6 @@
 // Accounts: membership + switch default (ui/accounts.html 设计语言复刻 — 卡片头 + 搜索 + 表格 + 分页).
 import { useEffect, useMemo, useState } from "react";
-import { Badge, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Badge, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -25,6 +25,22 @@ export default function AccountsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [error, setError] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [nName, setNName] = useState("");
+  const [nCode, setNCode] = useState("");
+
+  const createAccount = async () => {
+    if (!nName.trim()) return;
+    try {
+      await apiPost("/api/v1/accounts/create", { name: nName.trim(), account_code: nCode.trim() || null });
+      setCreateOpen(false);
+      setNName("");
+      setNCode("");
+      load();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
 
   const load = () => {
     apiPost<{ accounts: Account[] }>("/api/v1/accounts/list", {})
@@ -172,6 +188,33 @@ export default function AccountsPage() {
         </div>
       </div>
     </div>
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={t("Create account")}
+        footer={
+          <>
+            <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setCreateOpen(false)}>
+              {t("Cancel")}
+            </button>
+            <button type="button" className="btn btn-neutral rounded-xl" onClick={createAccount} disabled={!nName.trim()}>
+              {t("Create")}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <Label htmlFor="acc-name">{t("Account name")}</Label>
+            <Input id="acc-name" className="input-bordered rounded-xl" value={nName} onChange={(e) => setNName(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="acc-code">{t("Account code")}</Label>
+            <Input id="acc-code" className="input-bordered rounded-xl font-mono" placeholder="XX####" value={nCode} onChange={(e) => setNCode(e.target.value)} />
+            <p className="text-xs text-base-content/50 mt-1">{t("Leave empty to auto-generate")}</p>
+          </div>
+        </div>
+      </Modal>
     </ConsoleShell>
   );
 }

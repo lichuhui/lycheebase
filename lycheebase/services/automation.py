@@ -25,10 +25,80 @@ WORKFLOW_NAMES = {
 }
 
 
+# 用户动态注册的工作流（方案 A）：workflow_def.steps → exec 生成的 Workflow 类。
+# 键 = 工作流名，值 = 类。由 load_user_workflows(db) 填充（worker 启动 / API 惰性）。
+_USER_WORKFLOWS: dict[str, type] = {}
+_USER_WORKFLOWS_LOADED = False
+
+
+def build_workflow_source(name: str, steps: list[dict]) -> str:
+    """把 steps（[{action, args}]）生成 Workflow 子类源码。
+
+    run 方法体 = 一串 ``await self.run_action(...)`` 调用（Waymark AST 编译）。
+    """
+    used_actions = sorted({s.get("action", "") for s in steps if s.get("action")})
+    lines = [
+        "from waymark import RetryPolicy, Workflow",
+        "from lycheebase.workflows import " + ", ".join(used_actions) if used_actions else "pass",
+        "",
+        f"class {name}(Workflow):",
+        f'    name = "{name}"',
+        "",
+        "    async def run(self, **inputs):",
+        "        results = []",
+    ]
+    for step in steps:
+        action = step.get("action", "")
+        args = step.get("args") or {}
+        arg_text = ", ".join(f"{k}={v!r}" for k, v in args.items())
+        lines.append(
+            f'        results.append(await self.run_action({action}({arg_text}), '
+            'retry=RetryPolicy(attempts=2, backoff_seconds=0.1)))'
+        )
+    lines.append("        return results")
+    return "\n".join(lines) + "\n"
+
+
+async def load_user_workflows(db: DBConnection) -> dict[str, type]:
+    """从 workflow_def 表读自定义工作流 → exec 动态生成 Workflow 类 → 注册。
+
+    每次全量重载（数据量小）：保证 /workflows/create 后立即生效。
+    """
+    global _USER_WORKFLOWS_LOADED
+    _USER_WORKFLOWS.clear()
+    import json
+    import linecache
+    import sys
+    import types
+
+    rows = await db.conn.fetch("SELECT name, steps FROM workflow_def")
+    for row in rows:
+        name = row["name"]
+        steps = json.loads(row["steps"]) if isinstance(row["steps"], str) else (row["steps"] or [])
+        if not steps:
+            continue
+        source = build_workflow_source(name, steps)
+        filename = f"lycheebase_userwf_{name}.py"
+        mod = types.ModuleType(f"lycheebase_userwf_{name}")
+        mod.__file__ = filename
+        sys.modules[mod.__name__] = mod
+        try:
+            exec(compile(source, filename, "exec"), mod.__dict__)
+            linecache.cache[filename] = (len(source), None, source.splitlines(keepends=True), filename)
+            _USER_WORKFLOWS[name] = mod.__dict__[name]
+        except Exception:
+            logger.warning("failed to compile user workflow %s", name, exc_info=True)
+    _USER_WORKFLOWS_LOADED = True
+    return _USER_WORKFLOWS
+
+
 def _workflow_class(name: str):
     """Resolve a workflow class by registered name (None if unknown)."""
     import importlib
 
+    cls = _USER_WORKFLOWS.get(name)
+    if cls is not None:
+        return cls
     module_path = WORKFLOW_NAMES.get(name)
     if module_path is None:
         return None

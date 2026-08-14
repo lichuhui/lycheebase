@@ -82,3 +82,18 @@ class WebhookDelivery(UlidMixin):
     error: str | None = None
     created_at: datetime = timestamp_field()
     updated_at: datetime = timestamp_field()
+
+
+class WorkflowDef(UlidMixin):
+    """User-registered workflow definition (name + description).
+
+    Runs against a workflow require a matching Python Workflow class; a
+    def-only workflow reports "requires code implementation" at run time.
+    """
+
+    table_name = "workflow_def"
+
+    name: str = Field(unique=True)
+    description: str | None = None
+    steps: list[dict[str, Any]] | None = jsonb_field(default=None)
+    created_at: datetime = timestamp_field()

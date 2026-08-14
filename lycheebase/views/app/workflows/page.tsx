@@ -1,7 +1,7 @@
 // Workflows: DAG list + invocation list (M9.5 console: search/status/paging,
 // detail, JSON export, requeue).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote, Modal } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -42,6 +42,38 @@ const slice = filtered.slice(start, start + pageSize);
   const [instances, setInstances] = useState<Instance[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [nName, setNName] = useState("");
+  const [nDesc, setNDesc] = useState("");
+  const [nSteps, setNSteps] = useState<{ action: string; args: string }[]>([
+    { action: "log_event", args: '{"event": "event", "payload": {}}' },
+  ]);
+  const ACTIONS = ["log_event", "deliver_webhook", "record_delivery_result"];
+
+  const createWorkflow = async () => {
+    if (!nName.trim()) return;
+    try {
+      const steps = nSteps
+        .filter((s) => s.action)
+        .map((s) => {
+          let args: Record<string, unknown> = {};
+          try {
+            args = JSON.parse(s.args || "{}");
+          } catch {
+            args = {};
+          }
+          return { action: s.action, args };
+        });
+      await apiPost("/api/v1/workflows/create", { name: nName.trim(), description: nDesc.trim() || null, steps });
+      setCreateOpen(false);
+      setNName("");
+      setNDesc("");
+      load();
+      loadInstances();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
   const [selected, setSelected] = useState<Instance | null>(null);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
   const [result, setResult] = useState<string | null>(null);
@@ -141,7 +173,21 @@ const slice = filtered.slice(start, start + pageSize);
       <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
         
         <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6">
-          <Card title={`${t("Workflows")} (${workflows.length})`}>
+          <Card title={`${t("Workflows")} (${workflows.length})`} actions={
+            <>
+              <button type="button" className="btn btn-outline btn-square rounded-xl" title={t("Refresh")} onClick={refresh}>
+                <svg className={`w-4 h-4 ${spinning ? "spin-once" : ""}`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                </svg>
+              </button>
+              <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setCreateOpen(true)}>
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                {t("Create workflow")}
+              </button>
+            </>
+          }>
             <div className="mb-4 flex items-center gap-2">
               <label className="input input-bordered rounded-xl flex-1 max-w-sm flex items-center gap-2.5">
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
@@ -304,6 +350,58 @@ const slice = filtered.slice(start, start + pageSize);
                 : null}
             </tbody>
           </table>
+        </div>
+      </Modal>
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={t("Create workflow")}
+        subtitle={t("Compose a workflow from built-in actions (Waymark DAG).")}
+        footer={
+          <>
+            <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setCreateOpen(false)}>
+              {t("Cancel")}
+            </button>
+            <button type="button" className="btn btn-neutral rounded-xl" onClick={createWorkflow} disabled={!nName.trim()}>
+              {t("Create")}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <Label htmlFor="wf-name">{t("Workflow name")}</Label>
+            <Input id="wf-name" className="input-bordered rounded-xl font-mono" placeholder="MyWorkflow" value={nName} onChange={(e) => setNName(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="wf-desc">{t("Description")}</Label>
+            <Input id="wf-desc" className="input-bordered rounded-xl" value={nDesc} onChange={(e) => setNDesc(e.target.value)} />
+          </div>
+          <div>
+            <div className="flex items-center justify-between">
+              <Label>{t("Steps")}</Label>
+              <button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setNSteps([...nSteps, { action: "log_event", args: '{}' }])}>
+                + {t("Add step")}
+              </button>
+            </div>
+            <div className="space-y-2 mt-1">
+              {nSteps.map((s, i) => (
+                <div className="flex items-start gap-2" key={i}>
+                  <select className="select select-bordered select-sm rounded-lg w-44 flex-none" value={s.action} onChange={(e) => setNSteps(nSteps.map((x, j) => (j === i ? { ...x, action: e.target.value } : x)))}>
+                    {ACTIONS.map((a) => (
+                      <option key={a} value={a}>{a}</option>
+                    ))}
+                  </select>
+                  <Input className="input-bordered input-sm rounded-lg flex-1 font-mono text-xs" placeholder='{"event": "create", "payload": {}}' value={s.args} onChange={(e) => setNSteps(nSteps.map((x, j) => (j === i ? { ...x, args: e.target.value } : x)))} />
+                  <button type="button" className="btn btn-ghost btn-square btn-sm" title={t("Remove")} onClick={() => setNSteps(nSteps.filter((_, j) => j !== i))}>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </Modal>
     </ConsoleShell>

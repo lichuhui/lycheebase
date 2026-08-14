@@ -191,6 +191,25 @@ def workflow_worker(worker_id: int, bridge: str) -> None:
     from lycheebase.services.db import ensure_waymark_env
 
     ensure_waymark_env(get_config())
+
+    # 预加载用户自定义工作流（workflow_def.steps → exec 动态类）：
+    # worker 进程独立，需在派发前把动态 DAG 编译进本进程。
+    import asyncio
+    import asyncpg
+    from iceaxe import DBConnection
+    from lycheebase.services.automation import load_user_workflows
+    from lycheebase.services.db import dsn_from_config
+
+    async def _preload_user_workflows() -> None:
+        conn = await asyncpg.connect(dsn_from_config(get_config()))
+        db = DBConnection(conn)
+        try:
+            await db.initialize_types()
+            await load_user_workflows(db)
+        finally:
+            await db.close()
+
+    asyncio.run(_preload_user_workflows())
     from waymark.worker import main as waymark_worker_main
 
     waymark_worker_main(
