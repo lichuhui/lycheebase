@@ -41,7 +41,7 @@ export default function HooksPage() {
   return (
     <ConsoleShell active="/hooks">
       <ErrorNote message={error} />
-      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+      <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
         <PageHeader title={t("Hooks")} subtitle={serverState.app_name} />
         <div className="flex-1 overflow-y-auto p-6">
           <Card title={`${t("Record hooks")} (${hooks.length})`}>

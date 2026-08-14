@@ -116,7 +116,7 @@ export default function WorkflowsPage() {
           {result}
         </div>
       ) : null}
-      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+      <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
         <PageHeader title={t("Workflows")} subtitle={serverState.app_name} />
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           <Card title={`${t("Workflows")} (${workflows.length})`}>

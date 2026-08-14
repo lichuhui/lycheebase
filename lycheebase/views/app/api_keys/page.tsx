@@ -62,7 +62,7 @@ export default function ApiKeysPage() {
   return (
     <ConsoleShell active="/api_keys">
       <ErrorNote message={error} />
-      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+      <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
         <PageHeader
           title={t("API Keys")}
           subtitle={serverState.app_name}

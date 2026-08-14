@@ -29,7 +29,7 @@ export default function MigrationsPage() {
   return (
     <ConsoleShell active="/migrations">
       <ErrorNote message={error} />
-      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+      <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
         <PageHeader
           title={t("Migrations")}
           subtitle={`${serverState.app_name} · active revision: ${activeRevision ?? "none"}`}

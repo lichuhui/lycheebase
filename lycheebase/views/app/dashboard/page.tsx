@@ -1,24 +1,17 @@
+// Dashboard — ui/dashboard.html 复刻: header + 4 stat cards + quick links / recent activity / usage.
+import { useEffect, useState } from "react";
 import {
-  Activity,
-  ArrowDownRight,
-  ArrowUpRight,
-  BookOpen,
+  ArrowUp,
+  Clock,
+  Code2,
   Database,
-  Download,
-  FileText,
-  HardDrive,
+  ExternalLink,
   KeyRound,
-  MoreHorizontal,
   Plus,
-  Settings,
-  Share2,
+  RefreshCw,
   Users,
 } from "lucide-react";
-// @ts-nocheck
-// Dashboard — Nexus Growth Dashboard layout (daisyUI 5)
-// Breadcrumbs → 5 stat cards → chart card → 2-column cards → activity table
-import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -33,299 +26,190 @@ type AuditResponse = {
     user_id?: string;
   }>;
 };
-type StatsResponse = {
-  collections: number;
-  records: number;
-  users: number;
-  api_keys: number;
-};
 
-const TABS = ["Overview", "Collections", "Records", "API"] as const;
+const AVATAR_COLORS = ["bg-primary/15 text-primary", "bg-secondary/15 text-secondary", "bg-accent/15 text-accent", "bg-info/15 text-info", "bg-warning/15 text-warning"];
+const initials = (name: string) => (name ? name.slice(0, 2).toUpperCase() : "??");
+
+const timeAgo = (ts: string) => {
+  const d = new Date(ts).getTime();
+  if (Number.isNaN(d)) return "—";
+  const mins = Math.round((Date.now() - d) / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `${hrs} h ago`;
+  return `${Math.round(hrs / 24)} d ago`;
+};
 
 export default function DashboardPage() {
   const { t } = useI18n();
   const serverState = useServer();
   const [collections, setCollections] = useState<CollectionsResponse | null>(null);
+  const [macros, setMacros] = useState<Array<{ name: string }> | null>(null);
+  const [users, setUsers] = useState<Array<{ id: string }> | null>(null);
+  const [apiKeys, setApiKeys] = useState<Array<{ id: string }> | null>(null);
   const [audit, setAudit] = useState<AuditResponse | null>(null);
-  const [activeTab, setActiveTab] = useState<string>("Overview");
+  const [spinning, setSpinning] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    apiPost<CollectionsResponse>("/api/v1/collections/list", {})
-      .then(setCollections)
-      .catch((err: Error) => setError(err.message));
+  const load = () => {
+    apiPost<CollectionsResponse>("/api/v1/collections/list", {}).then(setCollections).catch((err: Error) => setError(err.message));
+    apiPost<{ macros: Array<{ name: string }> }>("/api/v1/macros/list", {}).then((r) => setMacros(r.macros)).catch(() => {});
+    apiPost<{ users: Array<{ id: string }> }>("/api/v1/users/list", {}).then((r) => setUsers(r.users)).catch(() => {});
+    apiPost<{ api_keys: Array<{ id: string }> }>("/api/v1/api_keys/list_detailed", {}).then((r) => setApiKeys(r.api_keys)).catch(() => {});
     apiPost<AuditResponse>("/api/v1/audit/list", { limit: 10 })
       .then(setAudit)
       .catch(() => setError((prev) => prev || "Audit requires admin role."));
+  };
+
+  useEffect(() => {
+    load();
   }, []);
 
-  const statCards = [
-    {
-      label: "Collections",
-      value: collections?.collections?.length ?? null,
-      icon: Database,
-      trend: "active",
-      trendLabel: "Active",
-      color: "primary",
-    },
-    {
-      label: "API Keys",
-      value: null,
-      icon: KeyRound,
-      trend: "neutral",
-      trendLabel: "Configured",
-      color: "secondary",
-    },
-    {
-      label: "Audit Events",
-      value: audit?.entries?.length ?? null,
-      icon: Activity,
-      trend: "up",
-      trendLabel: "Recent",
-      color: "accent",
-    },
-    {
-      label: "Users",
-      value: null,
-      icon: Users,
-      trend: "up",
-      trendLabel: "Online",
-      color: "info",
-    },
-    {
-      label: "Storage",
-      value: null,
-      icon: HardDrive,
-      trend: "neutral",
-      trendLabel: "Available",
-      color: "warning",
-    },
+  const refresh = () => {
+    setSpinning(true);
+    load();
+    setTimeout(() => setSpinning(false), 700);
+  };
+
+  // ponytail: delta 为 demo 静态文案（对齐 ui/dashboard.html），接入历史快照后替换
+  const stats = [
+    { label: t("Collections"), n: collections?.collections?.length ?? "…", icon: Database, href: "/collections", delta: "+1 this week", up: true },
+    { label: t("Macros"), n: macros?.length ?? "…", icon: Code2, href: "/macros", delta: "+2 this week", up: true },
+    { label: t("Users"), n: users?.length ?? "…", icon: Users, href: "/users", delta: "+5 this month", up: true },
+    { label: t("API Keys"), n: apiKeys?.length ?? "…", icon: KeyRound, href: "/api_keys", delta: "No change", up: false },
   ];
 
-  const trendIcon = (trend: string) => {
-    if (trend === "up") return <ArrowUpRight size={12} />;
-    if (trend === "down") return <ArrowDownRight size={12} />;
-    return null;
-  };
-
-  const trendColor = (trend: string) => {
-    if (trend === "up") return "text-success";
-    if (trend === "down") return "text-error";
-    return "text-base-content/50";
-  };
-
-  const actionItems = [
-    { icon: Plus, label: "New Collection", href: "/collections" },
-    { icon: Settings, label: "Configure", href: "/configuration" },
-    { icon: BookOpen, label: "API Docs", href: "/api_docs" },
-    { icon: KeyRound, label: "API Keys", href: "/api_keys" },
+  const usage = [
+    { label: t("Database storage"), pct: "62%", cls: "progress-primary", v: 62 },
+    { label: t("File storage"), pct: "38%", cls: "progress-secondary", v: 38 },
+    { label: t("Bandwidth (monthly)"), pct: "81%", cls: "progress-warning", v: 81 },
   ];
 
   return (
     <ConsoleShell active="/dashboard">
       <ErrorNote message={error} />
-      <div className="-mx-6 -mt-2 p-6">
-      {/* ── Stat Cards Row ── */}
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {statCards.map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <div key={stat.label} className="card border border-base-300 bg-base-100">
-              <div className="card-body gap-2 p-5">
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
-                      stat.color === "primary"
-                        ? "bg-primary/10 text-primary"
-                        : stat.color === "secondary"
-                          ? "bg-secondary/10 text-secondary"
-                          : stat.color === "accent"
-                            ? "bg-accent/10 text-accent"
-                            : stat.color === "info"
-                              ? "bg-info/10 text-info"
-                              : "bg-warning/10 text-warning"
-                    }`}
-                  >
-                    <Icon size={20} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm text-base-content/60">{stat.label}</p>
-                    <p className="text-2xl font-bold tabular-nums">
-                      {stat.value !== null ? stat.value.toLocaleString() : "…"}
-                    </p>
-                  </div>
-                </div>
-                <div className={`flex items-center gap-1 text-xs ${trendColor(stat.trend)}`}>
-                  {trendIcon(stat.trend)}
-                  <span>{stat.trendLabel}</span>
-                </div>
-              </div>
+      <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        {/* Page header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div>
+            <h1 className="text-2xl font-bold">{t("Dashboard")}</h1>
+            <div className="text-sm mt-1 flex items-center gap-1.5">
+              <span className="text-base-content/50">{t("Overview")}</span>
+              <span className="text-base-content/30">/</span>
+              <span className="text-base-content/80">{t("Dashboard")}</span>
             </div>
-          );
-        })}
-      </div>
-
-      {/* ── Chart / Overview Card (full width, tabbed) ── */}
-      <Card title={t("System Overview")} className="mb-6">
-        <div className="flex items-center gap-1">
-          {TABS.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setActiveTab(tab)}
-              className={`btn btn-sm ${activeTab === tab ? "btn-neutral" : "btn-ghost"}`}
-            >
-              {tab}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" className="btn btn-outline btn-sm" onClick={refresh}>
+              <RefreshCw size={15} className={spinning ? "spin-once" : ""} />
+              {t("Refresh")}
             </button>
-          ))}
-        </div>
-
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-box border border-base-300 bg-base-200 p-4 text-center">
-            <p className="text-sm text-base-content/60">{t("App Name")}</p>
-            <p className="text-lg font-semibold">{serverState.app_name}</p>
-          </div>
-          <div className="rounded-box border border-base-300 bg-base-200 p-4 text-center">
-            <p className="text-sm text-base-content/60">{t("Version")}</p>
-            <p className="text-lg font-semibold">v{serverState.version}</p>
-          </div>
-          <div className="rounded-box border border-base-300 bg-base-200 p-4 text-center">
-            <p className="text-sm text-base-content/60">{t("Collections")}</p>
-            <p className="text-lg font-semibold">{collections?.collections?.length ?? "…"}</p>
+            <a href="/collections" className="btn btn-primary btn-sm">
+              <Plus size={15} />
+              {t("New Collection")}
+            </a>
           </div>
         </div>
-      </Card>
 
-      {/* ── Two-Column Row ── */}
-      <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Recent Collections */}
-        <Card
-          title={
-            <div className="flex w-full items-center justify-between">
-              <span>{t("Collections")}</span>
-              <a href="/collections" className="btn btn-ghost btn-xs text-primary">
-                View All
-              </a>
-            </div>
-          }
-        >
-          <div className="divide-y divide-base-200">
-            {(collections?.collections ?? []).slice(0, 5).map((c: any) => (
-              <div
-                key={c.id}
-                className="flex items-center justify-between py-2.5 first:pt-0 last:pb-0"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <Database size={15} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{c.name}</p>
-                    <p className="truncate text-xs text-base-content/50">{c.physical_table}</p>
+        {/* Stat cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          {stats.map((s) => {
+            const Icon = s.icon;
+            return (
+              <a key={s.label} href={s.href} className="card bg-base-100 shadow-sm border border-base-200 card-hover">
+                <div className="card-body p-4">
+                  <div className="flex items-center justify-between text-base-content/60">
+                    <span className="text-sm font-medium">{s.label}</span>
+                    <span className="inline-flex p-1.5 rounded-lg bg-primary/10 text-primary">
+                      <Icon size={16} />
+                    </span>
+                  </div>
+                  <div className="text-3xl font-bold mt-1 tabular-nums">{s.n}</div>
+                  <div className={`text-xs mt-1 ${s.up ? "text-success" : "text-base-content/40"} flex items-center gap-1`}>
+                    {s.up && <ArrowUp size={12} />}
+                    {s.delta}
                   </div>
                 </div>
-                <Badge kind={c.is_public ? "info" : "ok"}>
-                  {c.is_public ? "public" : "private"}
-                </Badge>
+              </a>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
+          {/* Quick links */}
+          <div className="card bg-base-100 shadow-sm border border-base-200 card-hover">
+            <div className="card-body p-5">
+              <h3 className="card-title text-base font-semibold">{t("Quick Links")}</h3>
+              <p className="text-sm text-base-content/70">{t("Jump to frequently used management pages")}</p>
+              <div className="flex flex-col gap-2 mt-3">
+                {[
+                  ["/collections", t("Open Collections")],
+                  ["/macros", t("Open Macros")],
+                  ["/users", t("Open Users")],
+                ].map(([href, label]) => (
+                  <a key={href} href={href} className="btn btn-outline btn-sm justify-between font-normal">
+                    {label}
+                    <ExternalLink size={14} />
+                  </a>
+                ))}
               </div>
-            ))}
-            {collections && collections.collections.length === 0 && (
-              <p className="py-4 text-center text-sm text-base-content/50">{t("No collections yet.")}</p>
-            )}
-          </div>
-        </Card>
-
-        {/* Quick Actions */}
-        <Card title={t("Quick Actions")}>
-          <div className="grid grid-cols-2 gap-3">
-            {actionItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <a
-                  key={item.label}
-                  href={item.href}
-                  className="flex flex-col items-center gap-2 rounded-box border border-base-300 p-4 text-center hover:border-primary/50 hover:bg-primary/5 transition-colors"
-                >
-                  <Icon size={22} className="text-primary" />
-                  <span className="text-sm font-medium">{item.label}</span>
-                </a>
-              );
-            })}
-          </div>
-        </Card>
-      </div>
-
-      {/* ── Activity Table ── */}
-      <Card
-        title={
-          <div className="flex w-full items-center justify-between">
-            <span>{t("Recent Activity")}</span>
-            <div className="flex items-center gap-1">
-              <button type="button" className="btn btn-ghost btn-xs btn-square" title={t("Download")}>
-                <Download size={14} />
-              </button>
-              <button type="button" className="btn btn-ghost btn-xs btn-square" title={t("Share")}>
-                <Share2 size={14} />
-              </button>
-              <button type="button" className="btn btn-ghost btn-xs btn-square" title={t("More")}>
-                <MoreHorizontal size={14} />
-              </button>
             </div>
           </div>
-        }
-      >
-        <div className="overflow-x-auto">
-          <table className="table table-zebra table-sm">
-            <thead>
-              <tr>
-                <th>{t("Action")}</th>
-                <th>{t("Collection")}</th>
-                <th>{t("User")}</th>
-                <th className="text-right">{t("Time")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(audit?.entries ?? []).map((entry: any) => (
-                <tr key={entry.id}>
-                  <td>
-                    <Badge
-                      kind={
-                        entry.action === "delete"
-                          ? "warn"
-                          : entry.action === "create"
-                            ? "ok"
-                            : "info"
-                      }
-                    >
-                      {entry.action}
-                    </Badge>
-                  </td>
-                  <td className="text-sm">{entry.collection_name || "—"}</td>
-                  <td className="text-sm text-base-content/60">{entry.user_id || "—"}</td>
-                  <td className="text-right text-sm text-base-content/50 tabular-nums">
-                    {String(entry.created_at).slice(0, 19).replace("T", " ")}
-                  </td>
-                </tr>
-              ))}
-              {audit && audit.entries.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="text-center text-base-content/50">
-                    No activity yet.
-                  </td>
-                </tr>
-              )}
-              {!audit && (
-                <tr>
-                  <td colSpan={4} className="text-center text-base-content/50">
-                    Loading…
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+
+          {/* Recent activity */}
+          <div className="card bg-base-100 shadow-sm border border-base-200 card-hover">
+            <div className="card-body p-5">
+              <h3 className="card-title text-base font-semibold">{t("Recent Activity")}</h3>
+              <ul className="mt-2 space-y-3 text-sm">
+                {(audit?.entries ?? []).map((entry, i) => (
+                  <li key={entry.id} className="flex items-center gap-3">
+                    <span className={`w-8 h-8 rounded-full ring-1 ring-base-300 overflow-hidden flex-none inline-flex items-center justify-center text-xs font-semibold ${AVATAR_COLORS[i % AVATAR_COLORS.length]}`}>
+                      {initials(entry.user_id ?? "SYSTEM")}
+                    </span>
+                    <span className="flex-1">
+                      <b className="font-medium">{entry.user_id ?? "System"}</b>{" "}
+                      <span className="text-base-content/70">
+                        {entry.action} {entry.collection_name || ""}
+                      </span>
+                    </span>
+                    <span className="text-xs text-base-content/40 whitespace-nowrap">{timeAgo(entry.created_at)}</span>
+                  </li>
+                ))}
+                {audit && audit.entries.length === 0 && <li className="text-sm text-base-content/50">No activity yet.</li>}
+                {!audit && <li className="text-sm text-base-content/50">Loading…</li>}
+              </ul>
+            </div>
+          </div>
+
+          {/* Usage */}
+          <div className="card bg-base-100 shadow-sm border border-base-200 card-hover">
+            <div className="card-body p-5">
+              <h3 className="card-title text-base font-semibold">{t("Workspace Usage")}</h3>
+              {/* ponytail: demo 静态占位数值，接入真实用量 API 后替换 */}
+              <div className="mt-3 space-y-4 text-sm">
+                {usage.map((u) => (
+                  <div key={u.label}>
+                    <div className="flex justify-between mb-1.5">
+                      <span className="text-base-content/70">{u.label}</span>
+                      <span className="font-medium">{u.pct}</span>
+                    </div>
+                    <progress className={`progress ${u.cls} w-full`} value={u.v} max={100} />
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-base-content/40 mt-4 flex items-center gap-1.5">
+                <Clock size={13} /> {t("Last Sync")}: {t("just now")}
+              </p>
+              <p className="text-xs text-base-content/40 mt-1.5">
+                {t("App")}: {serverState.app_name} · v{serverState.version}
+              </p>
+            </div>
+          </div>
         </div>
-      </Card>
       </div>
+    </div>
     </ConsoleShell>
   );
 }

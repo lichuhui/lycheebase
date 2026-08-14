@@ -35,7 +35,7 @@ export default function NotificationsPage() {
   return (
     <ConsoleShell active="/notifications">
       <ErrorNote message={error} />
-      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+      <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
         <PageHeader
           title={t("Notifications")}
           subtitle={

@@ -103,7 +103,14 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([class]
   border-radius: 99px;
   flex: none;
 }
-.theme-btn.active {
+/* 当前主题高亮：用 html[data-theme] 属性选择器（不依赖 JS class——
+    hydration 会重置 initShell 添加的 active class，CSS 选择器免疫） */
+html[data-theme="light"] #themeGrid [data-theme-set="light"],
+html[data-theme="contrast"] #themeGrid [data-theme-set="contrast"],
+html[data-theme="material"] #themeGrid [data-theme-set="material"],
+html[data-theme="dark"] #themeGrid [data-theme-set="dark"],
+html[data-theme="dim"] #themeGrid [data-theme-set="dim"],
+html[data-theme="material-dark"] #themeGrid [data-theme-set="material-dark"] {
   background: var(--color-primary);
   color: var(--color-primary-content);
   border-color: var(--color-primary);

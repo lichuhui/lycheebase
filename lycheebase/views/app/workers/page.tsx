@@ -44,7 +44,7 @@ export default function WorkersPage() {
   return (
     <ConsoleShell active="/workers">
       <ErrorNote message={error} />
-      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+      <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
         <PageHeader title={t("Workers & Queue")} subtitle={serverState.app_name} />
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

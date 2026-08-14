@@ -835,7 +835,7 @@ export default function CollectionsPage() {
                 </div>
               </div>
             ) : (
-              <div className="max-w-4xl mx-auto px-10 py-10 space-y-8">
+              <div className="mx-auto px-10 py-10 space-y-8">
                 {/* header */}
                 <div className="flex items-start justify-between">
                   <div>

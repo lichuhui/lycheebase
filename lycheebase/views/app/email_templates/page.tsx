@@ -75,7 +75,7 @@ export default function EmailTemplatesPage() {
   return (
     <ConsoleShell active="/email_templates">
       <ErrorNote message={error} />
-      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+      <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
         <PageHeader
           title={t("Email Templates")}
           subtitle={serverState.app_name}

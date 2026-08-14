@@ -206,36 +206,32 @@ export default function UsersPage() {
   return (
     <ConsoleShell active="/users">
       <ErrorNote message={error} />
-      <div className="px-8 py-8">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-4xl font-bold tracking-tight">{t("Users")}</h1>
-            <p className="text-base-content/50 mt-1.5">{t("Manage users across all accounts")}</p>
-          </div>
-          <div className="flex items-center gap-3 mt-1">
-            <button type="button" className="btn btn-neutral rounded-xl" onClick={openCreate}>
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-              </svg>
-              {t("Create User")}
-            </button>
-          </div>
-        </div>
+      <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
 
         {/* User Management card */}
-        <div className="card bg-base-100 border border-base-300 rounded-2xl mt-8">
-          <div className="card-body p-7">
-            <h2 className="card-title text-xl font-bold">
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
-              </svg>
-              {t("User Management")}
-            </h2>
-            <p className="text-base-content/50 -mt-1">{t("View and manage users, reset passwords, and deactivate accounts")}</p>
+        <div className="card bg-base-100 border border-base-300 rounded-2xl">
+          <div className="card-body p-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="card-title text-xl font-bold">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
+                  </svg>
+                  {t("User Management")}
+                </h2>
+                <p className="text-base-content/50 mt-1">{t("View and manage users, reset passwords, and deactivate accounts")}</p>
+              </div>
+              <button type="button" className="btn btn-primary rounded-xl" onClick={openCreate}>
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                {t("Create User")}
+              </button>
+            </div>
 
             {/* Filters */}
-            <div className="grid grid-cols-12 gap-5 mt-5 items-end">
+            <div className="grid grid-cols-12 gap-4 mt-4 items-end">
               <div className="col-span-12 md:col-span-4">
                 <label className="text-sm font-semibold">{t("Search")}</label>
                 <label className="input input-bordered rounded-xl w-full mt-2 flex items-center gap-2.5">
@@ -278,7 +274,7 @@ export default function UsersPage() {
             </div>
 
             {/* Table */}
-            <div className="overflow-x-auto border border-base-300 rounded-xl mt-5 min-h-64">
+            <div className="overflow-x-auto border border-base-300 rounded-xl mt-4 min-h-64">
               <table className="table">
                 <thead>
                   <tr className="border-base-300">
@@ -358,10 +354,10 @@ export default function UsersPage() {
             </div>
 
             {/* Pagination */}
-            <div className="flex flex-wrap items-center justify-between gap-4 mt-5">
+            <div className="flex flex-wrap items-center justify-between gap-4 mt-4">
               <div className="flex items-center gap-3">
                 <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
-                <select className="select select-bordered select-sm rounded-lg" style={{ width: "4.5rem" }} value={pageSize} onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setPage(1); }}>
+                <select className="select select-bordered select-sm rounded-lg w-20" value={pageSize} onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setPage(1); }}>
                   {PAGE_SIZES.map((s) => (
                     <option key={s}>{s}</option>
                   ))}
@@ -488,7 +484,7 @@ export default function UsersPage() {
 
           <div className="modal-action mt-8 -mb-2 -mx-2 px-2 pt-5 border-t border-base-200">
             <button type="button" className="btn btn-outline rounded-xl" onClick={() => setModalOpen(false)}>{t("Cancel")}</button>
-            <button type="button" className="btn btn-neutral rounded-xl px-6" onClick={save}>{editing ? t("Save Changes") : t("Create User")}</button>
+            <button type="button" className="btn btn-primary rounded-xl px-6" onClick={save}>{editing ? t("Save Changes") : t("Create User")}</button>
           </div>
         </div>
         <form method="dialog" className="modal-backdrop">
@@ -525,14 +521,14 @@ export default function UsersPage() {
           </div>
           <div className="modal-action mt-8 -mb-2 -mx-2 px-2 pt-5 border-t border-base-200">
             <button type="button" className="btn btn-outline rounded-xl" onClick={() => setResetUser(null)}>{t("Cancel")}</button>
-            <button type="button" className="btn btn-neutral rounded-xl px-6" onClick={submitReset}>{t("Reset Password")}</button>
+            <button type="button" className="btn btn-primary rounded-xl px-6" onClick={submitReset}>{t("Reset Password")}</button>
           </div>
         </div>
         <form method="dialog" className="modal-backdrop">
           <button onClick={() => setResetUser(null)}>close</button>
         </form>
       </dialog>
-
+      </div>
       {/* Toasts */}
       <div className="toast toast-top toast-end z-50">
         {toasts.map((x) => (

@@ -173,48 +173,46 @@ export default function MacrosPage() {
   return (
     <ConsoleShell active="/macros">
       <ErrorNote message={error} />
-      <div className="px-8 py-8">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-4xl font-bold tracking-tight">{t("Macros")}</h1>
-            <p className="text-base-content/50 mt-1.5">{t("Manage SQL macros for custom permission logic")}</p>
-          </div>
-          <div className="flex items-center gap-3 mt-1">
-            <button type="button" className="btn btn-outline rounded-xl" onClick={refresh}>
-              <svg
-                className={`w-4 h-4 ${spinning ? "spin-once" : ""}`}
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-                stroke="currentColor"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
-              </svg>
-              {t("Refresh")}
-            </button>
-            <button type="button" className="btn btn-neutral rounded-xl" onClick={openCreate}>
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-              </svg>
-              {t("Create Macro")}
-            </button>
-          </div>
-        </div>
+      <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
 
         {/* Macro Library card */}
-        <div className="card bg-base-100 border border-base-300 rounded-2xl mt-8">
-          <div className="card-body p-7">
-            <h2 className="card-title text-xl font-bold">
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" />
-              </svg>
-              {t("Macro Library")}
-            </h2>
-            <p className="text-base-content/50 -mt-1">
-              {t("Custom SQL snippets that can be referenced as")} <span className="font-mono">@macro_name</span> {t("in permission rules")}
-            </p>
+        <div className="card bg-base-100 border border-base-300 rounded-2xl">
+          <div className="card-body p-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="card-title text-xl font-bold">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" />
+                  </svg>
+                  {t("Macro Library")}
+                </h2>
+                <p className="text-base-content/50 mt-1">
+                  {t("Custom SQL snippets that can be referenced as")} <span className="font-mono">@macro_name</span> {t("in permission rules")}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <button type="button" className="btn btn-outline rounded-xl" onClick={refresh}>
+                  <svg
+                    className={`w-4 h-4 ${spinning ? "spin-once" : ""}`}
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    strokeWidth="2"
+                    stroke="currentColor"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                  </svg>
+                  {t("Refresh")}
+                </button>
+                <button type="button" className="btn btn-primary rounded-xl" onClick={openCreate}>
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                  </svg>
+                  {t("Create Macro")}
+                </button>
+              </div>
+            </div>
 
             <label className="input input-bordered rounded-xl w-full mt-4 flex items-center gap-2.5">
               <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
@@ -449,9 +447,7 @@ export default function MacrosPage() {
             <button type="button" className="btn btn-outline rounded-xl" onClick={() => setModalOpen(false)}>
               {t("Cancel")}
             </button>
-            <button type="button" className="btn btn-neutral rounded-xl px-6" onClick={save}>
-              {editing ? t("Save Changes") : t("Create Macro")}
-            </button>
+            <button type="button" className="btn btn-primary rounded-xl px-6" onClick={save}>{editing ? t("Save Changes") : t("Create Macro")}</button>
           </div>
         </div>
         <form method="dialog" className="modal-backdrop">
@@ -509,9 +505,7 @@ export default function MacrosPage() {
             <button type="button" className="btn btn-outline rounded-xl" onClick={() => setTest(null)}>
               {t("Close")}
             </button>
-            <button type="button" className="btn btn-neutral rounded-xl px-6" onClick={runTest}>
-              {t("Run test")}
-            </button>
+            <button type="button" className="btn btn-primary rounded-xl px-6" onClick={runTest}>{t("Run test")}</button>
           </div>
         </div>
         <form method="dialog" className="modal-backdrop">
@@ -527,6 +521,7 @@ export default function MacrosPage() {
           </div>
         ))}
       </div>
+    </div>
     </ConsoleShell>
   );
 }

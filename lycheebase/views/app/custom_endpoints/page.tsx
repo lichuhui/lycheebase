@@ -60,7 +60,7 @@ export default function CustomEndpointsPage() {
   return (
     <ConsoleShell active="/custom_endpoints">
       <ErrorNote message={error} />
-      <div className="flex h-[calc(100vh-120px)] flex-col -mx-6 -mt-2">
+      <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
         <PageHeader
           title={t("Custom Endpoints")}
           subtitle={serverState.app_name}

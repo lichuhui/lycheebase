@@ -266,9 +266,7 @@
           : icon.getAttribute("data-theme-icon") === (isDarkish() ? "dark" : "light");
       icon.style.display = show ? "" : "none";
     });
-    $$("#themeGrid .theme-btn").forEach((b) =>
-      b.classList.toggle("active", b.dataset.themeSet === state.theme),
-    );
+    // 主题高亮由 CSS html[data-theme] 属性选择器负责（hydration 会重置 JS class）
   }
   function applyFont() {
     document.documentElement.setAttribute("data-font", state.font);
@@ -565,6 +563,7 @@
     const onNoticeBtn = e.target.closest?.("[data-notice-open]");
     if (onNoticeBtn) {
       e.stopPropagation();
+      renderNotices();
       $("#noticePanel").classList.toggle("hidden");
     } else if (!inNotice) {
       const p = $("#noticePanel");
@@ -1116,7 +1115,8 @@ const TRANSLATE = {
       // 折叠状态与子菜单 maxHeight 同样被 hydration 覆盖——一并恢复
       if (state.collapsed) applyCollapsed(true);
       syncSubmenus();
-      renderNotices();
+      // renderNotices 不在此处：重写列表会产生 childList → 再次触发本 observer，
+      // 形成"hover → 列表重写 → 闪烁"的自循环。列表只在打开面板时渲染。
       translateContent();
     }, 120);
   };
