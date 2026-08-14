@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Wix+Madefor+Display:wght@400..700&family=Inclusive+Sans:wght@400..700&family=AR+One+Sans:wght@400..700&display=swap");
 @import "tailwindcss/index.css";
 @plugin "daisyui";
 
@@ -73,68 +74,257 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([class]
   @apply input input-sm;
   background-color: var(--color-base-100);
 }
-select:not([class]) {
-  @apply select select-sm;
-  background-color: var(--color-base-100);
+/* ---- Themes (skill: light/contrast/material/dark/dim/material-dark + system) ----
+ * daisyUI 组件消费 --color-* 变量，按 data-theme 覆盖即完成全站换肤。
+ * 色值取自 ui/assets/lychee.css（与 ui/dashboard.html 一致）。 */
+[data-theme="light"] {
+  color-scheme: light;
+  --color-primary: #167bff;
+  --color-primary-content: #ffffff;
+  --color-secondary: #8b5cf6;
+  --color-secondary-content: #ffffff;
+  --color-accent: #f59e0b;
+  --color-accent-content: #1f2937;
+  --color-neutral: #3d4451;
+  --color-neutral-content: #ffffff;
+  --color-base-100: #ffffff;
+  --color-base-200: #f2f2f2;
+  --color-base-300: #e5e6e6;
+  --color-base-content: #1f2937;
+  --color-info: #3abff8;
+  --color-info-content: #002b3d;
+  --color-success: #36d399;
+  --color-success-content: #003320;
+  --color-warning: #fbbd23;
+  --color-warning-content: #382800;
+  --color-error: #f87272;
+  --color-error-content: #470000;
 }
-textarea:not([class]) {
-  @apply textarea textarea-sm;
-  background-color: var(--color-base-100);
+[data-theme="contrast"] {
+  color-scheme: light;
+  --color-primary: #003ecb;
+  --color-primary-content: #ffffff;
+  --color-secondary: #6d28d9;
+  --color-secondary-content: #ffffff;
+  --color-accent: #b45309;
+  --color-accent-content: #ffffff;
+  --color-neutral: #111827;
+  --color-neutral-content: #ffffff;
+  --color-base-100: #ffffff;
+  --color-base-200: #ededed;
+  --color-base-300: #d4d4d4;
+  --color-base-content: #000000;
+  --color-info: #0369a1;
+  --color-info-content: #ffffff;
+  --color-success: #047857;
+  --color-success-content: #ffffff;
+  --color-warning: #b45309;
+  --color-warning-content: #ffffff;
+  --color-error: #dc2626;
+  --color-error-content: #ffffff;
 }
-.muted {
-  @apply text-sm opacity-60;
+[data-theme="material"] {
+  color-scheme: light;
+  --color-primary: #65558f;
+  --color-primary-content: #ffffff;
+  --color-secondary: #625b71;
+  --color-secondary-content: #ffffff;
+  --color-accent: #7d5260;
+  --color-accent-content: #ffffff;
+  --color-neutral: #49454f;
+  --color-neutral-content: #ffffff;
+  --color-base-100: #fef7ff;
+  --color-base-200: #f3edf7;
+  --color-base-300: #e6e0e9;
+  --color-base-content: #1d1b20;
+  --color-info: #006a6a;
+  --color-info-content: #ffffff;
+  --color-success: #006d3b;
+  --color-success-content: #ffffff;
+  --color-warning: #7a5900;
+  --color-warning-content: #ffffff;
+  --color-error: #ba1a1a;
+  --color-error-content: #ffffff;
+  --radius-box: 16px;
+  --radius-field: 12px;
+  --radius-selector: 12px;
 }
-.error {
-  @apply mb-4 rounded-box border border-error/40 bg-error/10 px-4 py-2 text-sm text-error;
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-primary: #167bff;
+  --color-primary-content: #ffffff;
+  --color-secondary: #a78bfa;
+  --color-secondary-content: #1b1233;
+  --color-accent: #fbbf24;
+  --color-accent-content: #2a1a00;
+  /* daisyUI dark 的 neutral 近黑，深色下 btn-neutral/badge-neutral 贴背景不可见；
+     反转成浅色（深字），与外壳风格一致 */
+  --color-neutral: #a6adbb;
+  --color-neutral-content: #16191d;
+  --color-base-100: #1d232a;
+  --color-base-200: #191e24;
+  --color-base-300: #15191e;
+  --color-base-content: #a6adbb;
+  --color-info: #3abff8;
+  --color-info-content: #002b3d;
+  --color-success: #36d399;
+  --color-success-content: #003320;
+  --color-warning: #fbbd23;
+  --color-warning-content: #382800;
+  --color-error: #f87272;
+  --color-error-content: #470000;
 }
-.tabs {
-  @apply mb-4 flex gap-1 border-b border-base-300;
+[data-theme="dim"] {
+  color-scheme: dark;
+  --color-primary: #4f8ef7;
+  --color-primary-content: #0a1526;
+  --color-secondary: #a78bfa;
+  --color-secondary-content: #1b1233;
+  --color-accent: #fbbf24;
+  --color-accent-content: #2a1a00;
+  --color-neutral: #9ca3af;
+  --color-neutral-content: #1f242e;
+  --color-base-100: #2b323d;
+  --color-base-200: #252b34;
+  --color-base-300: #1e242c;
+  --color-base-content: #b8c0cc;
+  --color-info: #38bdf8;
+  --color-info-content: #082f45;
+  --color-success: #34d399;
+  --color-success-content: #022c22;
+  --color-warning: #fbbf24;
+  --color-warning-content: #2a1a00;
+  --color-error: #fb7185;
+  --color-error-content: #4c0519;
 }
-.tabs a,
-.tabs button {
-  @apply -mb-px border-b-2 border-transparent px-3 py-2 text-sm opacity-70 hover:opacity-100;
+[data-theme="material-dark"] {
+  color-scheme: dark;
+  --color-primary: #d0bcff;
+  --color-primary-content: #381e72;
+  --color-secondary: #ccc2dc;
+  --color-secondary-content: #332d41;
+  --color-accent: #efb8c8;
+  --color-accent-content: #492532;
+  --color-neutral: #938f99;
+  --color-neutral-content: #141218;
+  --color-base-100: #1d1b20;
+  --color-base-200: #17161b;
+  --color-base-300: #141218;
+  --color-base-content: #e6e0e9;
+  --color-info: #9cd6d6;
+  --color-info-content: #003737;
+  --color-success: #7bdcb5;
+  --color-success-content: #00391f;
+  --color-warning: #f2c94c;
+  --color-warning-content: #3d2e00;
+  --color-error: #f2b8b5;
+  --color-error-content: #601410;
+  --radius-box: 16px;
+  --radius-field: 12px;
+  --radius-selector: 12px;
 }
-.tabs a.active,
-.tabs button.active {
-  @apply border-primary font-medium opacity-100;
+/* system 跟随 OS（浅色默认 + 深色媒体查询） */
+[data-theme="system"] {
+  color-scheme: light;
+  --color-primary: #167bff;
+  --color-primary-content: #ffffff;
+  --color-secondary: #8b5cf6;
+  --color-secondary-content: #ffffff;
+  --color-accent: #f59e0b;
+  --color-accent-content: #1f2937;
+  --color-neutral: #3d4451;
+  --color-neutral-content: #ffffff;
+  --color-base-100: #ffffff;
+  --color-base-200: #f2f2f2;
+  --color-base-300: #e5e6e6;
+  --color-base-content: #1f2937;
+  --color-info: #3abff8;
+  --color-info-content: #002b3d;
+  --color-success: #36d399;
+  --color-success-content: #003320;
+  --color-warning: #fbbd23;
+  --color-warning-content: #382800;
+  --color-error: #f87272;
+  --color-error-content: #470000;
 }
-.stat-grid {
-  @apply mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4;
-}
-.stat {
-  @apply card bg-base-100 border border-base-300 p-4;
-}
-.stat strong {
-  @apply block text-2xl font-semibold;
-}
-.stat span {
-  @apply text-xs opacity-60;
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    color-scheme: dark;
+    --color-primary: #167bff;
+    --color-primary-content: #ffffff;
+    --color-secondary: #a78bfa;
+    --color-secondary-content: #1b1233;
+    --color-accent: #fbbf24;
+    --color-accent-content: #2a1a00;
+    --color-neutral: #a6adbb;
+    --color-neutral-content: #16191d;
+    --color-base-100: #1d232a;
+    --color-base-200: #191e24;
+    --color-base-300: #15191e;
+    --color-base-content: #a6adbb;
+    --color-info: #3abff8;
+    --color-info-content: #002b3d;
+    --color-success: #36d399;
+    --color-success-content: #003320;
+    --color-warning: #fbbd23;
+    --color-warning-content: #382800;
+    --color-error: #f87272;
+    --color-error-content: #470000;
+  }
 }
 
-/* Tables: daisyUI data table */
-table {
-  @apply table table-sm w-full;
+/* ---- Fonts (skill: DM Sans / Wix / Inclusive / AR One) ---- */
+:root {
+  --font-body: "DM Sans", ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
-thead th {
-  @apply text-xs uppercase tracking-wide opacity-60;
+html[data-font="wix"] {
+  --font-body: "Wix Madefor Display", "DM Sans", ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
-tbody tr {
-  @apply hover:bg-base-200/50;
+html[data-font="inclusive"] {
+  --font-body: "Inclusive Sans", "DM Sans", ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
-code {
-  @apply rounded bg-base-200 px-1.5 py-0.5 text-[13px];
+html[data-font="arone"] {
+  --font-body: "AR One Sans", "DM Sans", ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+body {
+  font-family: var(--font-body);
 }
 
-html[data-theme="dark"] {
-  --color-base-100: #1a1a1f;
-  --color-base-200: #101014;
-  --color-base-300: #26262c;
-  --color-base-content: #d7d7dc;
-  /* daisyUI dark 主题的 neutral 仍是近黑，深色下 btn-neutral/badge-neutral
-     贴背景不可见；反转成浅色按钮（深字），与外壳风格一致 */
-  --color-neutral: #e8e8ec;
-  --color-neutral-content: #1a1a1f;
+/* ---- Customization panel (skill: Theme Customization Panel) ---- */
+.popover-panel {
+  animation: scaleIn 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  transform-origin: top right;
 }
+@keyframes scaleIn {
+  from {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.theme-btn {
+  justify-content: flex-start;
+  gap: 6px;
+  font-weight: 500;
+  white-space: nowrap;
+  padding-inline: 8px;
+}
+.theme-btn .dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 99px;
+  flex: none;
+}
+.theme-btn.active {
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  border-color: var(--color-primary);
+}
+
+/* ---- 灰色 / 色弱模式 ---- */
 :root {
   --sidebar-w: 224px;
   --sidebar-w-c: 68px;
@@ -407,6 +597,14 @@ html.lb-pre-collapsed #sidebar #sidebarUserBtn {
 .fade-in {
   animation: fadeIn .25s ease;
 }
+/* Card hover lift — skill: shadow-sm → shadow-md + translateY(-2px), 200ms ease-default */
+.card-hover {
+  transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+}
 @keyframes shimmer {
   0% {
     background-position: -400px 0;
@@ -528,4 +726,8 @@ main button:not(.btn) {
 main button:not(.btn):hover {
   background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
 }
-/* css-hot-test */
+/* customPanel: daisyUI .card 的 display:flex 在 layer 序上覆盖 tailwind .hidden，
+   导致面板 hidden 失效（始终显示、切页弹窗不消失）。用 ID 特异性兜底。 */
+#customPanel.hidden {
+  display: none;
+}

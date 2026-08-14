@@ -1,3 +1,4 @@
+
 // @ts-nocheck
 // Native interactivity layer — Vben Admin clone (ui/vben-k3-复刻.html).
 // Mountaineer's SSR hydration is broken in this dependency combo, so React
@@ -18,6 +19,8 @@
       th = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     }
     document.documentElement.setAttribute("data-theme", th);
+    if (lbC.font) document.documentElement.setAttribute("data-font", lbC.font);
+    if (lbC.dir === "rtl") document.dir = "rtl";
     if (lbC.color) {
       document.documentElement.style.setProperty("--color-primary", lbC.color);
       document.documentElement.style.setProperty("--p", lbC.color);
@@ -146,6 +149,8 @@
   // ================= 状态 / 配置持久化 =================
   const DEFAULTS = {
     theme: "dark",
+    font: "dmsans",
+    dir: "ltr",
     color: "#2d8cf0",
     collapsed: false,
     accordion: false,
@@ -241,20 +246,43 @@
   };
 
   // ================= 主题 =================
+  // 6 主题 + system（skill: light/contrast/material/dark/dim/material-dark）
+  const DARK_THEMES = ["dark", "dim", "material-dark"];
+  function isDarkish() {
+    return (
+      DARK_THEMES.includes(state.theme) ||
+      (state.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)
+    );
+  }
   function resolveTheme(mode) {
-    if (mode === "system") {
-      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    }
+    if (mode === "system") return isDarkish() ? "dark" : "light";
     return mode;
   }
   function applyTheme() {
-    const mode = state.theme;
-    document.documentElement.setAttribute("data-theme", resolveTheme(mode));
+    document.documentElement.setAttribute("data-theme", resolveTheme(state.theme));
     $all("[data-theme-icon]").forEach((icon) => {
-      icon.style.display = icon.getAttribute("data-theme-icon") === mode ? "" : "none";
+      const show =
+        state.theme === "system"
+          ? icon.getAttribute("data-theme-icon") === "system"
+          : icon.getAttribute("data-theme-icon") === (isDarkish() ? "dark" : "light");
+      icon.style.display = show ? "" : "none";
     });
     $$(".theme-mode-btn").forEach((b) =>
-      b.classList.toggle("btn-primary", b.dataset.themeSet === mode),
+      b.classList.toggle("btn-primary", b.dataset.themeSet === state.theme),
+    );
+    $$("#themeGrid .theme-btn").forEach((b) =>
+      b.classList.toggle("active", b.dataset.themeSet === state.theme),
+    );
+  }
+  function applyFont() {
+    document.documentElement.setAttribute("data-font", state.font);
+    const sel = $("#fontSelect");
+    if (sel) sel.value = state.font;
+  }
+  function applyDir() {
+    document.dir = state.dir;
+    $$("#dirJoin [data-dir]").forEach((b) =>
+      b.classList.toggle("btn-active", b.dataset.dir === state.dir),
     );
   }
   function applyColor() {
@@ -445,7 +473,7 @@
   });
   window.addEventListener("load", () => navBar(false));
 
-  // ================= 面包屑 =================
+  // tabs 滚动按钮可用状态（无溢出/到边界时禁用）
   function updateScrollBtns() {
     const box = $("#tabsScroll");
     const L = $("#tabScrollL");
@@ -465,6 +493,7 @@
       behavior: "smooth",
     });
   });
+
   // ================= 搜索（⌘K） =================
   let searchIdx = 0;
   function searchResults() {
@@ -505,6 +534,7 @@
     if (e.key === "Escape") {
       closeSearch();
       closeSetting();
+      closeCustom();
       if (state.contentFull) toggleContentFull();
     }
   });
@@ -541,7 +571,10 @@
     clearTimeout(settingTimer);
     settingTimer = setTimeout(() => $("#settingWrap").classList.add("hidden"), 300);
   }
-
+  function closeCustom() {
+    const p = $("#customPanel");
+    if (p && !p.classList.contains("hidden")) p.classList.add("hidden");
+  }
   // ================= 通知 =================
   const NOTICES = [
     { title: "系统更新", time: "5 分钟前" },
@@ -714,6 +747,20 @@
     if (e.target.closest("[data-search-close]")) closeSearch();
     if (e.target.closest("[data-settings-open]")) openSetting();
     if (e.target.closest("[data-settings-close]")) closeSetting();
+    // Customization 面板（ui/dashboard.html 复刻）：开关 + 外部点击关闭
+    const inPanel = e.target.closest("#customPanel");
+    const onCustomBtn = e.target.closest("[data-custom-open]");
+    if (onCustomBtn) {
+      e.stopPropagation();
+      $("#customPanel").classList.toggle("hidden");
+    } else if (!inPanel) {
+      closeCustom();
+    }
+    if (e.target.closest("[data-dir-set]")) {
+      state.dir = e.target.closest("[data-dir-set]").dataset.dir;
+      saveConfig();
+      applyDir();
+    }
     if (e.target.closest("[data-lang]")) {
       const lang = e.target.closest("[data-lang]").dataset.lang;
       state.lang = lang;
@@ -724,6 +771,11 @@
   });
   document.addEventListener("change", (e) => {
     if (e.target.matches?.("#colorPresets .color-dot")) return;
+    if (e.target.id === "fontSelect") {
+      state.font = e.target.value;
+      saveConfig();
+      applyFont();
+    }
   });
   document.addEventListener("click", (e) => {
     const dot = e.target.closest?.(".color-dot");
@@ -736,12 +788,15 @@
   // ================= 移动端 / 初始化 =================
   function initShell() {
     applyTheme();
+    applyFont();
+    applyDir();
     applyColor();
     renderPresets();
     renderToggles();
     applyUiSwitches();
     renderNotices();
-        syncSubmenus();
+    // 首次进入：当前页作为第一个标签
+    syncSubmenus();
     const tsBox = $("#tabsScroll");
     if (tsBox) {
       tsBox.addEventListener("scroll", updateScrollBtns);
@@ -789,287 +844,292 @@
   // MutationObserver 在 React 替换 DOM 后重新填充（防抖 120ms，天然防循环——
   // 填充改 innerHTML 不触发 childList）；load 兜底。
 const TRANSLATE = {
-  "Name": "\u540d\u79f0",
-  "Status": "\u72b6\u6001",
-  "active": "\u542f\u7528",
-  "Delete": "\u5220\u9664",
-  "Create": "\u521b\u5efa",
-  "Workflow": "\u5de5\u4f5c\u6d41",
-  "Collection": "\u96c6\u5408",
-  "Actions": "\u64cd\u4f5c",
-  "Loading\u2026": "\u52a0\u8f7d\u4e2d\u2026",
-  "inactive": "\u505c\u7528",
-  "paused": "\u5df2\u6682\u505c",
-  "Event": "\u4e8b\u4ef6",
-  "Subject": "\u4e3b\u9898",
-  "Collections": "\u96c6\u5408",
-  "Action": "\u64cd\u4f5c",
-  "Description": "\u63cf\u8ff0",
-  "Created": "\u521b\u5efa\u65f6\u95f4",
-  "Fields": "\u5b57\u6bb5",
-  "Email": "\u90ae\u7bb1",
-  "Role": "\u89d2\u8272",
-  "Record": "\u8bb0\u5f55",
-  "URL": "URL",
-  "Events": "\u4e8b\u4ef6",
-  "all": "\u5168\u90e8",
-  "Body": "\u5185\u5bb9",
-  "Slug": "\u6807\u8bc6",
-  "No collections yet.": "\u6682\u65e0\u96c6\u5408\u3002",
-  "Time": "\u65f6\u95f4",
-  "Visibility": "\u53ef\u89c1\u6027",
-  "public": "\u516c\u5f00",
-  "private": "\u79c1\u6709",
-  "API Keys": "API \u5bc6\u94a5",
-  "Only the SHA-256 hash is stored. Prefix: lb_sk_": "\u4ec5\u5b58\u50a8 SHA-256 \u54c8\u5e0c\u3002\u524d\u7f00\uff1alb_sk_",
-  "Issue": "\u7b7e\u53d1",
-  "Scopes": "\u6743\u9650\u8303\u56f4",
-  "revoked": "\u5df2\u540a\u9500",
-  "Revoke": "\u540a\u9500",
-  "No API keys yet.": "\u6682\u65e0 API \u5bc6\u94a5\u3002",
-  "Collection Builder": "\u96c6\u5408\u6784\u5efa\u5668",
-  "+ Field": "+ \u5b57\u6bb5",
-  "Create collection": "\u521b\u5efa\u96c6\u5408",
-  "Workers & Queue": "\u5de5\u4f5c\u8282\u70b9\u4e0e\u961f\u5217",
-  "Queue depth": "\u961f\u5217\u6df1\u5ea6",
-  "Workers": "\u5de5\u4f5c\u8282\u70b9",
-  "Instances": "\u5b9e\u4f8b",
-  "Schedules": "\u8ba1\u5212\u4efb\u52a1",
-  "No workers connected (start `lycheebase workflow-worker`).": "\u65e0\u5de5\u4f5c\u8282\u70b9\u8fde\u63a5\uff08\u8fd0\u884c `lycheebase workflow-worker` \u542f\u52a8\uff09\u3002",
-  "Worker": "\u5de5\u4f5c\u8282\u70b9",
-  "Throughput/min": "\u541e\u5410\u91cf/\u5206\u949f",
-  "Completed": "\u5df2\u5b8c\u6210",
-  "Dequeue ms": "\u51fa\u961f\u8017\u65f6(ms)",
-  "Handling ms": "\u5904\u7406\u8017\u65f6(ms)",
-  "No workflow instances yet.": "\u6682\u65e0\u5de5\u4f5c\u6d41\u5b9e\u4f8b\u3002",
-  "Count": "\u6570\u91cf",
-  "Scheduled Tasks": "\u5b9a\u65f6\u4efb\u52a1",
-  "Schedule": "\u8ba1\u5212",
-  "Cron": "Cron",
-  "enabled": "\u5df2\u542f\u7528",
-  "No schedules yet.": "\u6682\u65e0\u8ba1\u5212\u4efb\u52a1\u3002",
-  "Profile": "\u4e2a\u4eba\u8d44\u6599",
-  "User ID": "\u7528\u6237 ID",
-  "Account": "\u8d26\u6237",
-  "Update password": "\u66f4\u65b0\u5bc6\u7801",
-  "Accounts": "\u8d26\u6237",
-  "Code": "\u7f16\u7801",
-  "Mode": "\u6a21\u5f0f",
-  "Default": "\u9ed8\u8ba4",
-  "default": "\u9ed8\u8ba4",
-  "Make default": "\u8bbe\u4e3a\u9ed8\u8ba4",
-  "No memberships.": "\u6682\u65e0\u6210\u5458\u5173\u7cfb\u3002",
-  "Roles & Permissions": "\u89d2\u8272\u4e0e\u6743\u9650",
-  "Permission": "\u6743\u9650",
-  "Granted": "\u5df2\u6388\u4e88",
-  "No roles yet.": "\u6682\u65e0\u89d2\u8272\u3002",
-  "Notifications": "\u901a\u77e5",
-  "live": "\u5b9e\u65f6",
-  "connecting": "\u8fde\u63a5\u4e2d",
-  "Webhooks": "Webhooks",
-  "No webhooks yet.": "\u6682\u65e0 Webhooks\u3002",
-  "Email Templates": "\u90ae\u4ef6\u6a21\u677f",
-  "Edit": "\u7f16\u8f91",
-  "No templates yet.": "\u6682\u65e0\u6a21\u677f\u3002",
-  "Save": "\u4fdd\u5b58",
-  "Cancel": "\u53d6\u6d88",
-  "Custom Endpoints": "\u81ea\u5b9a\u4e49\u7aef\u70b9",
-  "off": "\u5173\u95ed",
-  "No endpoints yet.": "\u6682\u65e0\u7aef\u70b9\u3002",
-  "App Name": "\u5e94\u7528\u540d\u79f0",
-  "Version": "\u7248\u672c",
-  "View All": "\u67e5\u770b\u5168\u90e8",
-  "Recent Activity": "\u6700\u8fd1\u6d3b\u52a8",
-  "User": "\u7528\u6237",
-  "No activity yet.": "\u6682\u65e0\u6d3b\u52a8\u3002",
-  "Groups": "\u7528\u6237\u7ec4",
-  "Add member": "\u6dfb\u52a0\u6210\u5458",
-  "\u2014 select user \u2014": "\u2014 \u9009\u62e9\u7528\u6237 \u2014",
-  "Add": "\u6dfb\u52a0",
-  "No groups yet.": "\u6682\u65e0\u7528\u6237\u7ec4\u3002",
-  "Automation": "\u81ea\u52a8\u5316",
-  "Schedule name": "\u8ba1\u5212\u540d\u79f0",
-  "Expression": "\u8868\u8fbe\u5f0f",
-  "Migrations": "\u8fc1\u79fb",
-  "Revision": "\u4fee\u8ba2\u53f7",
-  "File": "\u6587\u4ef6",
-  "applied": "\u5df2\u5e94\u7528",
-  "pending": "\u5f85\u5904\u7406",
-  "No migrations found.": "\u672a\u627e\u5230\u8fc1\u79fb\u3002",
-  "Records Browser": "\u8bb0\u5f55\u6d4f\u89c8\u5668",
-  "This collection has no user-defined fields.": "\u8be5\u96c6\u5408\u6ca1\u6709\u81ea\u5b9a\u4e49\u5b57\u6bb5\u3002",
-  "No records.": "\u6682\u65e0\u8bb0\u5f55\u3002",
-  "Next page \u2192": "\u4e0b\u4e00\u9875 \u2192",
-  "Analytics": "\u5206\u6790",
-  "Aggregate": "\u805a\u5408",
-  "Group by": "\u5206\u7ec4\u4f9d\u636e",
-  "\u2014 none \u2014": "\u2014 \u65e0 \u2014",
-  "Run": "\u8fd0\u884c",
-  "No rows.": "\u65e0\u7ed3\u679c\u884c\u3002",
-  "API Reference": "API \u53c2\u8003",
-  "collections": "\u96c6\u5408",
-  "users": "\u7528\u6237",
-  "api version": "API \u7248\u672c",
-  "Method": "\u65b9\u6cd5",
-  "Path": "\u8def\u5f84",
-  "Purpose": "\u7528\u9014",
-  "Workflows": "\u5de5\u4f5c\u6d41",
-  "Run once": "\u8fd0\u884c\u4e00\u6b21",
-  "No workflows registered.": "\u672a\u6ce8\u518c\u5de5\u4f5c\u6d41\u3002",
-  "all statuses": "\u5168\u90e8\u72b6\u6001",
-  "Refresh": "\u5237\u65b0",
-  "Export JSON": "\u5bfc\u51fa JSON",
-  "Error": "\u9519\u8bef",
-  "error": "\u9519\u8bef",
-  "Detail": "\u8be6\u60c5",
-  "Requeue": "\u91cd\u65b0\u6392\u961f",
-  "No invocations yet.": "\u6682\u65e0\u8c03\u7528\u8bb0\u5f55\u3002",
-  "Load more": "\u52a0\u8f7d\u66f4\u591a",
-  "Hooks": "\u94a9\u5b50",
-  "No hooks yet.": "\u6682\u65e0\u94a9\u5b50\u3002",
-  "Welcome to the LycheeBase admin console (M0 scaffold).": "\u6b22\u8fce\u4f7f\u7528 LycheeBase \u7ba1\u7406\u63a7\u5236\u53f0\u3002",
-  "SQL Macros": "SQL \u5b8f",
-  "SQL fragment": "SQL \u7247\u6bb5",
-  "No macros yet.": "\u6682\u65e0\u5b8f\u3002",
-  "Users": "\u7528\u6237",
-  "No members.": "\u6682\u65e0\u6210\u5458\u3002",
-  "Data Export": "\u6570\u636e\u5bfc\u51fa",
-  "No collections.": "\u6682\u65e0\u96c6\u5408\u3002",
-  "Security": "\u5b89\u5168",
-  "disabled": "\u5df2\u7981\u7528",
-  "No macros defined.": "\u672a\u5b9a\u4e49\u5b8f\u3002",
-  "Permissions": "\u6743\u9650",
-  "Roles granting": "\u6388\u4e88\u89d2\u8272",
-  "Configuration": "\u914d\u7f6e",
-  "Audit Logs": "\u5ba1\u8ba1\u65e5\u5fd7",
-  "create": "\u521b\u5efa",
-  "update": "\u66f4\u65b0",
-  "delete": "\u5220\u9664",
-  "No entries (audit requires the admin role).": "\u6682\u65e0\u8bb0\u5f55\uff08\u5ba1\u8ba1\u9700\u8981\u7ba1\u7406\u5458\u89d2\u8272\uff09\u3002",
-  "Checksum": "\u6821\u9a8c\u548c",
-  "+ Add field": "+ \u6dfb\u52a0\u5b57\u6bb5",
-    "authentication required": "\u9700\u8981\u8eab\u4efd\u9a8c\u8bc1",
-  "Unauthorized": "\u672a\u6388\u6743",
-  "Forbidden": "\u7981\u6b62\u8bbf\u95ee",
-  "Not found": "\u672a\u627e\u5230",
-  "Bad request": "\u8bf7\u6c42\u65e0\u6548",
-"Table": "\u8868",
-  "Active": "\u6d3b\u8dc3",
-  "Online": "\u5728\u7ebf",
-  "System Overview": "\u7cfb\u7edf\u6982\u89c8",
-  "Configured": "\u5df2\u914d\u7f6e",
-  "Audit Events": "\u5ba1\u8ba1\u4e8b\u4ef6",
-  "Recent Users": "\u6700\u8fd1\u7528\u6237",
-  "Available": "\u53ef\u7528",
-  "Download": "\u4e0b\u8f7d",
-  "More": "\u66f4\u591a",
-  "New Collection": "\u65b0\u5efa\u96c6\u5408",
-  "Configure": "\u914d\u7f6e",
-  "Overview": "\u6982\u89c8",
-  "API Docs": "API \u6587\u6863",
-  "trend": "\u8d8b\u52bf",
-  "up": "\u4e0a\u5347",
-  "down": "\u4e0b\u964d",
-  "Recent": "\u6700\u8fd1",
-  "Storage": "\u5b58\u50a8",
-  "Quick Actions": "\u5feb\u6377\u64cd\u4f5c",
-  "View Details": "\u67e5\u770b\u8be6\u60c5",
-  "View": "\u67e5\u770b",
-  "Details": "\u8be6\u60c5",
-  "Records": "\u8bb0\u5f55",
-  "Members": "\u6210\u5458",
-  "Templates": "\u6a21\u677f",
-  "Schedules": "\u8ba1\u5212",
-  "Workflows": "\u5de5\u4f5c\u6d41",
-  "Hooks": "\u94a9\u5b50",
-  "Endpoints": "\u7aef\u70b9",
-  "Macros": "\u5b8f",
-  "Entries": "\u8bb0\u5f55",
-  "New collection": "\u65b0\u5efa\u96c6\u5408",
-  "New endpoint": "\u65b0\u5efa\u7aef\u70b9",
-  "Aggregation query": "\u805a\u5408\u67e5\u8be2",
-  "Issue new key": "\u7b7e\u53d1\u65b0\u5bc6\u94a5",
-  "Create group": "\u521b\u5efa\u7528\u6237\u7ec4",
-  "Create macro": "\u521b\u5efa\u5b8f",
-  "Create template": "\u521b\u5efa\u6a21\u677f",
-  "Create role": "\u521b\u5efa\u89d2\u8272",
-  "Fragments are inlined into rule WHERE clauses; DML/`;` rejected.": "\u7247\u6bb5\u5185\u8054\u5230\u89c4\u5219 WHERE \u5b50\u53e5\uff1b\u62d2\u7edd DML/`;`\u3002",
-  "Invocations": "\u8c03\u7528\u8bb0\u5f55",
-  "Cron schedules": "Cron \u8ba1\u5212",
-  "Resume": "\u6062\u590d",
-  "Pause": "\u6682\u505c",
-  "Audit trail": "\u5ba1\u8ba1\u8f68\u8ff9",
-  "No permissions registered in the registry.": "\u6ce8\u518c\u8868\u4e2d\u672a\u6ce8\u518c\u6743\u9650\u3002",
-  "SQL macros": "SQL \u5b8f",
-  "Identity": "\u8eab\u4efd",
-  "Change password": "\u4fee\u6539\u5bc6\u7801",
-  "Hooks \u2014 fire workflows on record events": "\u94a9\u5b50 \u2014 \u5728\u8bb0\u5f55\u4e8b\u4ef6\u65f6\u89e6\u53d1\u5de5\u4f5c\u6d41",
-  "Record hooks": "\u8bb0\u5f55\u94a9\u5b50",
-  "realtime record events": "\u5b9e\u65f6\u8bb0\u5f55\u4e8b\u4ef6",
-  "Recent events": "\u6700\u8fd1\u4e8b\u4ef6",
-  "Waiting for record mutations\u2026": "\u7b49\u5f85\u8bb0\u5f55\u53d8\u66f4\u2026",
-  "Instances by status": "\u6309\u72b6\u6001\u7edf\u8ba1\u5b9e\u4f8b",
-  "Common endpoints": "\u901a\u7528\u7aef\u70b9",
-  "Application": "\u5e94\u7528",
-  "App name": "\u5e94\u7528\u540d\u79f0",
-  "Tenancy": "\u79df\u6237\u6a21\u5f0f",
-  "Package": "\u5305",
-  "Database host": "\u6570\u636e\u5e93\u4e3b\u673a",
-  "Database port": "\u6570\u636e\u5e93\u7aef\u53e3",
-  "Database name": "\u6570\u636e\u5e93\u540d\u79f0",
-  "account member": "\u8d26\u6237\u6210\u5458",
-  "permission matrix": "\u6743\u9650\u77e9\u9635",
-  "trend": "\u8d8b\u52bf",
-  "collection": "\u96c6\u5408",
-  "key": "\u5bc6\u94a5",
-  "group": "\u7528\u6237\u7ec4",
-  "member": "\u6210\u5458",
-  "macro": "\u5b8f",
-  "template": "\u6a21\u677f",
-  "endpoint": "\u7aef\u70b9",
-  "role": "\u89d2\u8272",
-  "workflow": "\u5de5\u4f5c\u6d41",
-  "hook": "\u94a9\u5b50",
-  "schedule": "\u8ba1\u5212",
-  "entry": "\u8bb0\u5f55",
-  "permission": "\u6743\u9650",
-  "invocation": "\u8c03\u7528",
-  "worker": "\u5de5\u4f5c\u8282\u70b9",
-  "instance": "\u5b9e\u4f8b",
-  "user": "\u7528\u6237",
-  "account member": "\u8d26\u6237\u6210\u5458",
-  "record": "\u8bb0\u5f55",
-  "field": "\u5b57\u6bb5",
-  "New collection": "\u65b0\u5efa\u96c6\u5408",
-  "Create endpoint": "\u521b\u5efa\u7aef\u70b9",
-  "Create schedule": "\u521b\u5efa\u8ba1\u5212",
-  "New endpoint": "\u65b0\u5efa\u7aef\u70b9",
-  "Select": "\u9009\u62e9",
-  "None": "\u65e0",
-  "active revision": "\u5f53\u524d\u4fee\u8ba2\u53f7",
-  "revision": "\u4fee\u8ba2\u53f7",
-  "entries": "\u8bb0\u5f55",
-  "schedule name": "\u8ba1\u5212\u540d\u79f0",
-  "visibility": "\u53ef\u89c1\u6027",
-  "workflow name": "\u5de5\u4f5c\u6d41\u540d\u79f0",
+    "Name": "名称",
+    "Status": "状态",
+    "active": "启用",
+    "Delete": "删除",
+    "Create": "创建",
+    "Workflow": "工作流",
+    "Collection": "集合",
+    "Actions": "操作",
+    "Loading…": "加载中…",
+    "inactive": "停用",
+    "paused": "已暂停",
+    "Event": "事件",
+    "Subject": "主题",
+    "Collections": "集合",
+    "Action": "操作",
+    "Description": "描述",
+    "Created": "创建时间",
+    "Fields": "字段",
+    "Email": "邮箱",
+    "Role": "角色",
+    "Record": "记录",
+    "URL": "URL",
+    "Events": "事件",
+    "all": "全部",
+    "Body": "内容",
+    "Slug": "标识",
+    "No collections yet.": "暂无集合。",
+    "Time": "时间",
+    "Visibility": "可见性",
+    "public": "公开",
+    "private": "私有",
+    "API Keys": "API 密钥",
+    "Only the SHA-256 hash is stored. Prefix: lb_sk_": "仅存储 SHA-256 哈希。前缀：lb_sk_",
+    "Issue": "签发",
+    "Scopes": "权限范围",
+    "revoked": "已吊销",
+    "Revoke": "吊销",
+    "No API keys yet.": "暂无 API 密钥。",
+    "Collection Builder": "集合构建器",
+    "+ Field": "+ 字段",
+    "Create collection": "创建集合",
+    "Workers & Queue": "工作节点与队列",
+    "Queue depth": "队列深度",
+    "Workers": "工作节点",
+    "Instances": "实例",
+    "Schedules": "计划任务",
+    "No workers connected (start `lycheebase workflow-worker`).": "无工作节点连接（运行 `lycheebase workflow-worker` 启动）。",
+    "Worker": "工作节点",
+    "Throughput/min": "吞吐量/分钟",
+    "Completed": "已完成",
+    "Dequeue ms": "出队耗时(ms)",
+    "Handling ms": "处理耗时(ms)",
+    "No workflow instances yet.": "暂无工作流实例。",
+    "Count": "数量",
+    "Scheduled Tasks": "定时任务",
+    "Schedule": "计划",
+    "Cron": "Cron",
+    "enabled": "已启用",
+    "No schedules yet.": "暂无计划任务。",
+    "Profile": "个人资料",
+    "User ID": "用户 ID",
+    "Account": "账户",
+    "Update password": "更新密码",
+    "Accounts": "账户",
+    "Code": "编码",
+    "Mode": "模式",
+    "Default": "默认",
+    "default": "默认",
+    "Make default": "设为默认",
+    "No memberships.": "暂无成员关系。",
+    "Roles & Permissions": "角色与权限",
+    "Permission": "权限",
+    "Granted": "已授予",
+    "No roles yet.": "暂无角色。",
+    "Notifications": "通知",
+    "live": "实时",
+    "connecting": "连接中",
+    "Webhooks": "Webhooks",
+    "No webhooks yet.": "暂无 Webhooks。",
+    "Email Templates": "邮件模板",
+    "Edit": "编辑",
+    "No templates yet.": "暂无模板。",
+    "Save": "保存",
+    "Cancel": "取消",
+    "Custom Endpoints": "自定义端点",
+    "off": "关闭",
+    "No endpoints yet.": "暂无端点。",
+    "App Name": "应用名称",
+    "Version": "版本",
+    "View All": "查看全部",
+    "Recent Activity": "最近活动",
+    "User": "用户",
+    "No activity yet.": "暂无活动。",
+    "Groups": "用户组",
+    "Add member": "添加成员",
+    "— select user —": "— 选择用户 —",
+    "Add": "添加",
+    "No groups yet.": "暂无用户组。",
+    "Automation": "自动化",
+    "Schedule name": "计划名称",
+    "Expression": "表达式",
+    "Migrations": "迁移",
+    "Revision": "修订号",
+    "File": "文件",
+    "applied": "已应用",
+    "pending": "待处理",
+    "No migrations found.": "未找到迁移。",
+    "Records Browser": "记录浏览器",
+    "This collection has no user-defined fields.": "该集合没有自定义字段。",
+    "No records.": "暂无记录。",
+    "Next page →": "下一页 →",
+    "Analytics": "分析",
+    "Aggregate": "聚合",
+    "Group by": "分组依据",
+    "— none —": "— 无 —",
+    "Run": "运行",
+    "No rows.": "无结果行。",
+    "API Reference": "API 参考",
+    "collections": "集合",
+    "users": "用户",
+    "api version": "API 版本",
+    "Method": "方法",
+    "Path": "路径",
+    "Purpose": "用途",
+    "Workflows": "工作流",
+    "Run once": "运行一次",
+    "No workflows registered.": "未注册工作流。",
+    "all statuses": "全部状态",
+    "Refresh": "刷新",
+    "Export JSON": "导出 JSON",
+    "Error": "错误",
+    "error": "错误",
+    "Detail": "详情",
+    "Requeue": "重新排队",
+    "No invocations yet.": "暂无调用记录。",
+    "Load more": "加载更多",
+    "Hooks": "钩子",
+    "No hooks yet.": "暂无钩子。",
+    "Welcome to the LycheeBase admin console (M0 scaffold).": "欢迎使用 LycheeBase 管理控制台。",
+    "SQL Macros": "SQL 宏",
+    "SQL fragment": "SQL 片段",
+    "No macros yet.": "暂无宏。",
+    "Users": "用户",
+    "No members.": "暂无成员。",
+    "Data Export": "数据导出",
+    "No collections.": "暂无集合。",
+    "Security": "安全",
+    "disabled": "已禁用",
+    "No macros defined.": "未定义宏。",
+    "Permissions": "权限",
+    "Roles granting": "授予角色",
+    "Configuration": "配置",
+    "Audit Logs": "审计日志",
+    "create": "创建",
+    "update": "更新",
+    "delete": "删除",
+    "No entries (audit requires the admin role).": "暂无记录（审计需要管理员角色）。",
+    "Checksum": "校验和",
+    "+ Add field": "+ 添加字段",
+      "authentication required": "需要身份验证",
+  "Unauthorized": "未授权",
+  "Forbidden": "禁止访问",
+  "Not found": "未找到",
+  "Bad request": "请求无效",
+"Table": "表",
+    "Active": "活跃",
+  "Online": "在线",
+  "System Overview": "系统概览",
+  "Configured": "已配置",
+  "Audit Events": "审计事件",
+  "Recent Users": "最近用户",
+  "Available": "可用",
+  "Download": "下载",
+  "More": "更多",
+  "New Collection": "新建集合",
+  "Configure": "配置",
+  "Overview": "概览",
+  "API Docs": "API 文档",
+  "trend": "趋势",
+  "up": "上升",
+  "down": "下降",
+  "Recent": "最近",
+  "Storage": "存储",
+  "Quick Actions": "快捷操作",
+  "View Details": "查看详情",
+  "View": "查看",
+  "Details": "详情",
+  "Records": "记录",
+  "Members": "成员",
+  "Templates": "模板",
+  "Schedules": "计划",
+  "Workflows": "工作流",
+  "Hooks": "钩子",
+  "Endpoints": "端点",
+  "Macros": "宏",
+  "Entries": "记录",
+  "New collection": "新建集合",
+  "New endpoint": "新建端点",
+  "Aggregation query": "聚合查询",
+  "Issue new key": "签发新密钥",
+  "Create group": "创建用户组",
+  "Create macro": "创建宏",
+  "Create template": "创建模板",
+  "Create role": "创建角色",
+  "Fragments are inlined into rule WHERE clauses; DML/`;` rejected.": "片段内联到规则 WHERE 子句；拒绝 DML/`;`。",
+  "Invocations": "调用记录",
+  "Cron schedules": "Cron 计划",
+  "Resume": "恢复",
+  "Pause": "暂停",
+  "Audit trail": "审计轨迹",
+  "No permissions registered in the registry.": "注册表中未注册权限。",
+  "SQL macros": "SQL 宏",
+  "Identity": "身份",
+  "Change password": "修改密码",
+  "Hooks — fire workflows on record events": "钩子 — 在记录事件时触发工作流",
+  "Record hooks": "记录钩子",
+  "realtime record events": "实时记录事件",
+  "Recent events": "最近事件",
+  "Waiting for record mutations…": "等待记录变更…",
+  "Instances by status": "按状态统计实例",
+  "Common endpoints": "通用端点",
+  "Application": "应用",
+  "App name": "应用名称",
+  "Tenancy": "租户模式",
+  "Package": "包",
+  "Database host": "数据库主机",
+  "Database port": "数据库端口",
+  "Database name": "数据库名称",
+  "account member": "账户成员",
+  "permission matrix": "权限矩阵",
+  "trend": "趋势",
+  "collection": "集合",
+  "key": "密钥",
+  "group": "用户组",
+  "member": "成员",
+  "macro": "宏",
+  "template": "模板",
+  "endpoint": "端点",
+  "role": "角色",
+  "workflow": "工作流",
+  "hook": "钩子",
+  "schedule": "计划",
+  "entry": "记录",
+  "permission": "权限",
+  "invocation": "调用",
+  "worker": "工作节点",
+  "instance": "实例",
+  "user": "用户",
+  "account member": "账户成员",
+  "record": "记录",
+  "field": "字段",
+  "New collection": "新建集合",
+  "Create endpoint": "创建端点",
+  "Create schedule": "创建计划",
+  "New endpoint": "新建端点",
+  "Select": "选择",
+  "None": "无",
+  "active revision": "当前修订号",
+  "revision": "修订号",
+  "entries": "记录",
+  "schedule name": "计划名称",
+  "visibility": "可见性",
+  "workflow name": "工作流名称",
   "cron": "Cron",
-  "expression": "\u8868\u8fbe\u5f0f",
+  "expression": "表达式",
+  "authentication required": "需要身份验证",
+  "Unauthorized": "未授权",
+  "Forbidden": "禁止访问",
+  "Not found": "未找到",
+  "Bad request": "请求无效",
 };
 
-// ================= 内容区 i18n（zh 模式 DOM 级翻译） =================
-// 页面正文为英文硬编码（SSR/React），切换 zh 时按精确词替换文本节点。
-// 只匹配独立文本节点（整词），跳过表单/代码/脚本元素，避免误翻数据。
-// 改 textContent 不触发 childList observer（characterData），无循环。
-function translateContent() {
-  if (state.lang !== "zh") return;
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  const nodes = [];
-  while (walker.nextNode()) {
-    const n = walker.currentNode;
-    const parent = n.parentElement;
-    if (!parent) continue;
-    if (parent.closest("input, textarea, select, option, code, script, style, pre, kbd")) continue;
-    const v = n.nodeValue.trim();
+  // ================= 内容区 i18n（zh 模式 DOM 级翻译） =================
+  // 页面正文为英文硬编码（SSR/React），切换 zh 时按精确词替换文本节点。
+  // 只匹配独立文本节点（整词），跳过表单/代码/脚本元素，避免误翻数据。
+  // 改 textContent 不触发 childList observer（characterData），无循环。
+  function translateContent() {
+    if (state.lang !== "zh") return;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+      const n = walker.currentNode;
+      const parent = n.parentElement;
+      if (!parent) continue;
+      if (parent.closest("input, textarea, select, option, code, script, style, pre, kbd")) continue;
+      const v = n.nodeValue.trim();
     if (!v) continue;
     if (TRANSLATE[v] && n.nodeValue !== TRANSLATE[v]) {
       nodes.push([n, TRANSLATE[v]]);
@@ -1086,10 +1146,10 @@ function translateContent() {
       const ew = v.match(/^(.*?)\s*\((\d+)\s+\w+\)$/);
       if (ew && TRANSLATE[ew[1]]) nodes.push([n, TRANSLATE[ew[1]] + " (" + ew[2] + ")"]);
     }
+    }
+    for (const [n, v] of nodes) n.nodeValue = v;
   }
-  for (const [n, v] of nodes) n.nodeValue = v;
-}
-
+  
   let fillTimer = null;
   const refill = () => {
     if (fillTimer) return;

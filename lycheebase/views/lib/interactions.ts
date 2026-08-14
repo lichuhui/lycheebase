@@ -21,6 +21,8 @@ export const INTERACTIONS_JS = `
       th = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     }
     document.documentElement.setAttribute("data-theme", th);
+    if (lbC.font) document.documentElement.setAttribute("data-font", lbC.font);
+    if (lbC.dir === "rtl") document.dir = "rtl";
     if (lbC.color) {
       document.documentElement.style.setProperty("--color-primary", lbC.color);
       document.documentElement.style.setProperty("--p", lbC.color);
@@ -149,6 +151,8 @@ export const INTERACTIONS_JS = `
   // ================= 状态 / 配置持久化 =================
   const DEFAULTS = {
     theme: "dark",
+    font: "dmsans",
+    dir: "ltr",
     color: "#2d8cf0",
     collapsed: false,
     accordion: false,
@@ -244,20 +248,43 @@ export const INTERACTIONS_JS = `
   };
 
   // ================= 主题 =================
+  // 6 主题 + system（skill: light/contrast/material/dark/dim/material-dark）
+  const DARK_THEMES = ["dark", "dim", "material-dark"];
+  function isDarkish() {
+    return (
+      DARK_THEMES.includes(state.theme) ||
+      (state.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)
+    );
+  }
   function resolveTheme(mode) {
-    if (mode === "system") {
-      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    }
+    if (mode === "system") return isDarkish() ? "dark" : "light";
     return mode;
   }
   function applyTheme() {
-    const mode = state.theme;
-    document.documentElement.setAttribute("data-theme", resolveTheme(mode));
+    document.documentElement.setAttribute("data-theme", resolveTheme(state.theme));
     $all("[data-theme-icon]").forEach((icon) => {
-      icon.style.display = icon.getAttribute("data-theme-icon") === mode ? "" : "none";
+      const show =
+        state.theme === "system"
+          ? icon.getAttribute("data-theme-icon") === "system"
+          : icon.getAttribute("data-theme-icon") === (isDarkish() ? "dark" : "light");
+      icon.style.display = show ? "" : "none";
     });
     $$(".theme-mode-btn").forEach((b) =>
-      b.classList.toggle("btn-primary", b.dataset.themeSet === mode),
+      b.classList.toggle("btn-primary", b.dataset.themeSet === state.theme),
+    );
+    $$("#themeGrid .theme-btn").forEach((b) =>
+      b.classList.toggle("active", b.dataset.themeSet === state.theme),
+    );
+  }
+  function applyFont() {
+    document.documentElement.setAttribute("data-font", state.font);
+    const sel = $("#fontSelect");
+    if (sel) sel.value = state.font;
+  }
+  function applyDir() {
+    document.dir = state.dir;
+    $$("#dirJoin [data-dir]").forEach((b) =>
+      b.classList.toggle("btn-active", b.dataset.dir === state.dir),
     );
   }
   function applyColor() {
@@ -509,6 +536,7 @@ export const INTERACTIONS_JS = `
     if (e.key === "Escape") {
       closeSearch();
       closeSetting();
+      closeCustom();
       if (state.contentFull) toggleContentFull();
     }
   });
@@ -545,7 +573,10 @@ export const INTERACTIONS_JS = `
     clearTimeout(settingTimer);
     settingTimer = setTimeout(() => $("#settingWrap").classList.add("hidden"), 300);
   }
-
+  function closeCustom() {
+    const p = $("#customPanel");
+    if (p && !p.classList.contains("hidden")) p.classList.add("hidden");
+  }
   // ================= 通知 =================
   const NOTICES = [
     { title: "系统更新", time: "5 分钟前" },
@@ -718,6 +749,20 @@ export const INTERACTIONS_JS = `
     if (e.target.closest("[data-search-close]")) closeSearch();
     if (e.target.closest("[data-settings-open]")) openSetting();
     if (e.target.closest("[data-settings-close]")) closeSetting();
+    // Customization 面板（ui/dashboard.html 复刻）：开关 + 外部点击关闭
+    const inPanel = e.target.closest("#customPanel");
+    const onCustomBtn = e.target.closest("[data-custom-open]");
+    if (onCustomBtn) {
+      e.stopPropagation();
+      $("#customPanel").classList.toggle("hidden");
+    } else if (!inPanel) {
+      closeCustom();
+    }
+    if (e.target.closest("[data-dir-set]")) {
+      state.dir = e.target.closest("[data-dir-set]").dataset.dir;
+      saveConfig();
+      applyDir();
+    }
     if (e.target.closest("[data-lang]")) {
       const lang = e.target.closest("[data-lang]").dataset.lang;
       state.lang = lang;
@@ -728,6 +773,11 @@ export const INTERACTIONS_JS = `
   });
   document.addEventListener("change", (e) => {
     if (e.target.matches?.("#colorPresets .color-dot")) return;
+    if (e.target.id === "fontSelect") {
+      state.font = e.target.value;
+      saveConfig();
+      applyFont();
+    }
   });
   document.addEventListener("click", (e) => {
     const dot = e.target.closest?.(".color-dot");
@@ -740,6 +790,8 @@ export const INTERACTIONS_JS = `
   // ================= 移动端 / 初始化 =================
   function initShell() {
     applyTheme();
+    applyFont();
+    applyDir();
     applyColor();
     renderPresets();
     renderToggles();
