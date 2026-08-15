@@ -210,6 +210,7 @@ export default function CollectionsPage() {
         defaultValue: f.options?.default_value != null ? String(f.options.default_value) : "",
         refCollection: f.options?.collection ? String(f.options.collection) : "",
         expression: f.options?.expression ? String(f.options.expression) : "",
+        supportDefaultSearch: (f.options as { support_default_search?: boolean } | undefined)?.support_default_search === true,
       }))
     );
     setExpandedIds(new Set());
@@ -336,7 +337,8 @@ export default function CollectionsPage() {
         }
         for (const f of fields) {
           const old = oldFields.find((o) => o.name === f.name.trim());
-          if (old && (old.required !== f.required || old.unique !== f.unique || !!old.supportDefaultSearch !== !!f.supportDefaultSearch)) {
+          const oldSds = (old?.options as { support_default_search?: boolean } | undefined)?.support_default_search === true;
+          if (old && (old.required !== f.required || old.unique !== f.unique || oldSds !== !!f.supportDefaultSearch)) {
             await apiPost(`/api/v1/collections/${editingId}/fields/update`, {
               field_name: f.name.trim(),
               required: f.required,
