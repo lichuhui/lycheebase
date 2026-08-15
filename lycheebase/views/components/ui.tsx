@@ -286,21 +286,38 @@ export function Sidebar({ active }: { active: string }) {
       setCollapsed(true);
     }
     // 左侧菜单二级：category → display_name（按登录用户可见集合）
+    // 缓存到 sessionStorage：跨页 SSR 导航后首帧即可渲染完整分组，
+    // 避免「集合管理 → 完整分组」的跳变（重新渲染闪烁）
+    const cacheKey = "lb_collections";
+    if (typeof window !== "undefined") {
+      const cached = sessionStorage.getItem(cacheKey);
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached) as Array<{
+            name: string;
+            category: string;
+            display_name: string;
+          }>;
+          if (parsed.length) setCollectionsList(parsed);
+        } catch {
+          /* ignore stale cache */
+        }
+      }
+    }
     apiPost<{ collections?: Array<{ name: string; category?: string; display_name?: string | null }> }>(
       "/api/v1/collections/list",
       {},
     )
       .then((d) => {
-        const cols = d.collections ?? [];
-        setCollectionsList(
-          cols
-            .filter((c) => c && c.name)
-            .map((c) => ({
-              name: c.name,
-              category: c.category || "General",
-              display_name: c.display_name || c.name,
-            })),
-        );
+        const cols = (d.collections ?? [])
+          .filter((c) => c && c.name)
+          .map((c) => ({
+            name: c.name,
+            category: c.category || "General",
+            display_name: c.display_name || c.name,
+          }));
+        setCollectionsList(cols);
+        if (typeof window !== "undefined") sessionStorage.setItem(cacheKey, JSON.stringify(cols));
         (window as unknown as Record<string, unknown> & { __lbSyncActive?: () => void }).__lbSyncActive?.();
       })
       .catch(() => {});
