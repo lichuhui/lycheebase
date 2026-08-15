@@ -87,6 +87,7 @@ class UpdateFieldRequest(BaseModel):
     field_name: str
     required: bool | None = None
     unique: bool | None = None
+    support_default_search: bool | None = None
 
 
 class DeleteCollectionRequest(BaseModel):

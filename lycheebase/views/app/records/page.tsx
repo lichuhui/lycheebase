@@ -496,7 +496,6 @@ export default function RecordsPage() {
                 {selected ? (
                   <div className="flex items-baseline gap-2 shrink-0">
                     <h2 className="text-base font-bold">{selected.display_name || selected.name}</h2>
-                    <span className="badge badge-ghost badge-sm text-base-content/50 font-mono">{selected.name}</span>
                     {selected.data_source === "system" ? (
                       <span className="badge badge-sm badge-info">System</span>
                     ) : null}
@@ -514,12 +513,14 @@ export default function RecordsPage() {
                   onChange={(e) => setSearch(e.target.value)}
                 />
                 <div className="flex-1" />
+                {selected?.data_source === "system" ? null : (
                 <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={openCreate}>
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                   </svg>
                   {t("Create record")}
                 </button>
+                )}
               </div>
             }
           >
