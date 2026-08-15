@@ -370,7 +370,7 @@ export const INTERACTIONS_JS = `
       items
         .map(
           (it) =>
-            \`<a href="\${it}" class="menu-item" data-flyout-nav="\${it}"><span class="mi-text">\${t(it)}</span></a>\`,
+            \`<a href="\${it.href}" class="menu-item" data-flyout-nav="\${it.href}"><span class="mi-text">\${it.text}</span></a>\`,
         )
         .join("");
     const r = anchorEl.getBoundingClientRect();
@@ -393,7 +393,10 @@ export const INTERACTIONS_JS = `
     if (!li) return;
     const sub = li.nextElementSibling;
     if (!sub || !sub.classList.contains("submenu")) return;
-    const items = [...sub.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    const items = [...sub.querySelectorAll("a")].map((a) => ({
+      href: a.getAttribute("href"),
+      text: a.textContent.trim() || a.getAttribute("href"),
+    }));
     showFlyout(li, items, li.querySelector(".mi-text").textContent.trim());
   });
   document.addEventListener("mouseover", (e) => {

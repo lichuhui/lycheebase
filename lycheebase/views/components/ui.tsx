@@ -404,9 +404,9 @@ export function Sidebar({ active }: { active: string }) {
                               {cols.map((c) => (
                                 <a
                                   key={c.name}
-                                  href={`/collections?name=${encodeURIComponent(c.name)}`}
-                                  className={clsx("menu-item", active === `/collections?name=${c.name}` && "active")}
-                                  data-nav={`/collections?name=${c.name}`}
+                                  href={`/records?name=${encodeURIComponent(c.name)}`}
+                                  className={clsx("menu-item", active === `/records?name=${c.name}` && "active")}
+                                  data-nav={`/records?name=${c.name}`}
                                 >
                                   <span className="mi-text fade-item">{c.display_name}</span>
                                 </a>

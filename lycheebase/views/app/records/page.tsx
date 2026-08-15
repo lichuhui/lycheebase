@@ -1,5 +1,5 @@
-// Records Browser: pick a collection, browse/create/delete records (M5).
-import { useEffect, useState } from "react";
+// Records Browser: pick a collection, search/browse/create/edit/delete records (M5).
+import { useEffect, useRef, useState } from "react";
 import { Card, ConsoleShell, ErrorNote, Label, Modal } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
@@ -9,10 +9,14 @@ type Collection = {
   id: string;
   name: string;
   physical_table: string;
+  category?: string;
+  display_name?: string | null;
   fields: Array<{ name: string; type: string; label?: string | null; tips?: string | null; required?: boolean; options?: Record<string, unknown> }>;
 };
 
 type RecordRow = Record<string, unknown> & { id: string };
+
+const SEARCHABLE_TYPES = new Set(["text", "varchar", "email", "url", "reference", "xml", "tsvector"]);
 
 export default function RecordsPage() {
   const { t } = useI18n();
@@ -22,8 +26,11 @@ export default function RecordsPage() {
   const [records, setRecords] = useState<RecordRow[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const selected = collections.find((c) => c.id === collectionId);
 
@@ -36,11 +43,22 @@ export default function RecordsPage() {
     return key;
   };
 
-  const loadRecords = (cursor?: string) => {
+  const buildFilters = (kw: string) => {
+    const trimmed = kw.trim();
+    if (!trimmed || !selected) return undefined;
+    const children = (selected.fields ?? [])
+      .filter((f) => SEARCHABLE_TYPES.has(f.type))
+      .map((f) => ({ field: f.name, op: "ilike", value: `%${trimmed}%` }));
+    if (children.length === 0) return undefined;
+    return children.length === 1 ? children[0] : { op: "or", children };
+  };
+
+  const loadRecords = (cursor?: string, kw?: string) => {
     if (!collectionId) return;
+    const filters = buildFilters(kw ?? search);
     apiPost<{ records: RecordRow[]; next_cursor: string | null }>(
       `/api/v1/collections/${collectionId}/records/list`,
-      { limit: 20, cursor },
+      { limit: 20, cursor, filters },
     )
       .then((r) => {
         setRecords(cursor ? [...records, ...r.records] : r.records);
@@ -53,16 +71,64 @@ export default function RecordsPage() {
     apiPost<{ collections: Collection[] }>("/api/v1/collections/list", {})
       .then((r) => {
         setCollections(r.collections);
-        if (r.collections.length) setCollectionId(r.collections[0].id);
+        const nameParam = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("name") : null;
+        const target = nameParam ? r.collections.find((c) => c.name === nameParam) : null;
+        setCollectionId(target?.id ?? r.collections[0]?.id ?? "");
       })
       .catch((err: Error) => setError(err.message));
   }, []);
 
   useEffect(() => {
-    if (collectionId) loadRecords();
+    if (collectionId) {
+      setRecords([]);
+      setNextCursor(null);
+      loadRecords(undefined, "");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [collectionId]);
 
+  useEffect(() => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      if (collectionId) {
+        setRecords([]);
+        setNextCursor(null);
+        loadRecords(undefined, search);
+      }
+    }, 300);
+    return () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
+
   const jsonTypes = new Set(["json", "jsonb", "file"]);
+
+  const openCreate = () => {
+    setEditId(null);
+    setForm({});
+    setError("");
+    setModalOpen(true);
+  };
+
+  const openEdit = (record: RecordRow) => {
+    const f: Record<string, string> = {};
+    for (const field of selected?.fields ?? []) {
+      const v = record[field.name];
+      if (v === null || v === undefined) {
+        f[field.name] = "";
+      } else if (typeof v === "object") {
+        f[field.name] = JSON.stringify(v);
+      } else {
+        f[field.name] = String(v);
+      }
+    }
+    setEditId(record.id);
+    setForm(f);
+    setError("");
+    setModalOpen(true);
+  };
+
   const submit = async () => {
     const data: Record<string, unknown> = {};
     for (const field of selected?.fields ?? []) {
@@ -102,11 +168,17 @@ export default function RecordsPage() {
       }
     }
     try {
-      await apiPost(`/api/v1/collections/${collectionId}/records/create`, { data });
+      if (editId) {
+        await apiPost(`/api/v1/collections/${collectionId}/records/update`, {
+          data: { id: editId, ...data },
+        });
+      } else {
+        await apiPost(`/api/v1/collections/${collectionId}/records/create`, { data });
+      }
       setForm({});
-      setCreateOpen(false);
+      setModalOpen(false);
       setError("");
-      loadRecords();
+      loadRecords(undefined, search);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -123,11 +195,49 @@ export default function RecordsPage() {
     }
   };
 
+  const formatCell = (value: unknown) => {
+    if (typeof value === "object" && value !== null) return JSON.stringify(value);
+    return String(value).slice(0, 60);
+  };
+
   return (
     <ConsoleShell active="/records">
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-156px)] flex-col overflow-hidden -mx-4 -mt-2">
-        
+
+        <div className="flex-none flex items-center gap-3 px-6 py-4 border-b border-base-300">
+          <div className="w-64 shrink-0">
+            <select
+              className="select select-bordered select-sm rounded-xl w-full"
+              value={collectionId}
+              onChange={(e) => {
+                setCollectionId(e.target.value);
+                setSearch("");
+              }}
+            >
+              {collections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.display_name || c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <input
+            type="text"
+            className="input input-bordered input-sm rounded-xl flex-1 max-w-md"
+            placeholder={t("Search records…")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <div className="flex-1" />
+          <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={openCreate}>
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            {t("Create record")}
+          </button>
+        </div>
+
         <div className="flex-1 min-h-0 overflow-y-auto p-6">
           <Card title={t("Records ({n})", { n: records.length })}>
             {records.length === 0 ? <p className="text-base-content/50">{t("No records.")}</p> : null}
@@ -139,7 +249,7 @@ export default function RecordsPage() {
                       {Object.keys(records[0]).map((key) => (
                         <th key={key}>{headerLabel(key)}</th>
                       ))}
-                      <th className="w-20">{t("Actions")}</th>
+                      <th className="w-24">{t("Actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -147,12 +257,20 @@ export default function RecordsPage() {
                       <tr key={record.id}>
                         {Object.entries(record).map(([key, value]) => (
                           <td key={key} className="font-mono text-sm text-base-content/70">
-                            {typeof value === "object" && value !== null
-                              ? JSON.stringify(value)
-                              : String(value).slice(0, 40)}
+                            {formatCell(value)}
                           </td>
                         ))}
-                        <td>
+                        <td className="whitespace-nowrap">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs btn-square"
+                            title={t("Edit")}
+                            onClick={() => openEdit(record)}
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" />
+                            </svg>
+                          </button>
                           <button
                             type="button"
                             className="btn btn-ghost btn-xs btn-square btn-error"
@@ -186,17 +304,17 @@ export default function RecordsPage() {
       </div>
 
       <Modal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        title={selected ? t("Create record in {name}", { name: selected.name }) : ""}
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={selected ? (editId ? t("Edit record in {name}", { name: selected.display_name || selected.name }) : t("Create record in {name}", { name: selected.display_name || selected.name })) : ""}
         subtitle={t("Fill in the collection fields.")}
         footer={
           <>
-            <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setCreateOpen(false)}>
+            <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setModalOpen(false)}>
               {t("Cancel")}
             </button>
             <button type="button" className="btn btn-neutral rounded-xl" onClick={submit}>
-              {t("Create")}
+              {editId ? t("Save") : t("Create")}
             </button>
           </>
         }
