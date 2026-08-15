@@ -459,11 +459,12 @@ class SchemaEngine:
                 )
                 field.unique = unique
         if support_default_search is not None and support_default_search != (field.options or {}).get("support_default_search"):
+            # iceaxe 预处理会破坏 jsonb 字面量（'null'::jsonb 等）→ 改为 Python 读-改-写整个 options
+            new_options = json.dumps({**(field.options or {}), "support_default_search": support_default_search})
             await self.db.conn.execute(
-                "UPDATE collection_field SET options = jsonb_set("
-                "COALESCE(options, '{}'::jsonb), '{support_default_search}', $1::jsonb) "
+                "UPDATE collection_field SET options = $1::jsonb "
                 "WHERE collection_id = $2 AND name = $3",
-                "true" if support_default_search else "false", collection.id, field_name,
+                new_options, collection.id, field_name,
             )
             field.options = {**(field.options or {}), "support_default_search": support_default_search}
         return field
