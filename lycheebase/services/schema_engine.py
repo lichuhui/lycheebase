@@ -342,6 +342,7 @@ class SchemaEngine:
         display_name: str | None = None,
         description: str | None = None,
         is_public: bool | None = None,
+        data_source: str | None = None,
     ) -> Collection:
         """Update collection metadata (name/description/is_public)."""
         if name is not None and name != collection.name:
@@ -373,6 +374,11 @@ class SchemaEngine:
         if is_public is not None:
             params.append(is_public)
             sets.append(f"is_public = ${len(params)}")
+        if data_source is not None and data_source != collection.data_source:
+            if data_source not in ("user", "system"):
+                raise ValueError("data_source must be 'user' or 'system'")
+            params.append(data_source)
+            sets.append(f"data_source = ${len(params)}")
         if sets:
             params.append(collection.id)
             await self.db.conn.execute(

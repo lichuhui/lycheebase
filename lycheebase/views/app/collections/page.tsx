@@ -37,6 +37,7 @@ type Collection = {
   physical_table: string;
   category?: string;
   display_name?: string | null;
+  data_source?: string;
   description: string | null;
   is_public: boolean;
   created_at: string;
@@ -125,6 +126,7 @@ export default function CollectionsPage() {
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [dataSource, setDataSource] = useState<"user" | "system">("user");
   const [sysOpen, setSysOpen] = useState(false);
   const [nameError, setNameError] = useState(false);
   const [categoryError, setCategoryError] = useState(false);
@@ -173,6 +175,7 @@ export default function CollectionsPage() {
     setName("");
     setCategory("");
     setDisplayName("");
+    setDataSource("user");
     setNameError(false);
     setCategoryError(false);
     setDisplayNameError(false);
@@ -189,6 +192,7 @@ export default function CollectionsPage() {
     setName(col.name);
     setCategory(col.category ?? "General");
     setDisplayName(col.display_name ?? col.name);
+    setDataSource((col.data_source as "user" | "system") ?? "user");
     setNameError(false);
     setCategoryError(false);
     setDisplayNameError(false);
@@ -302,6 +306,7 @@ export default function CollectionsPage() {
           name: trimmed,
           category: categoryTrimmed,
           display_name: displayNameTrimmed,
+          data_source: dataSource,
           description: selected?.description || undefined,
           is_public: selected?.is_public,
         });
@@ -346,6 +351,7 @@ export default function CollectionsPage() {
           name: trimmed,
           category: categoryTrimmed,
           display_name: displayNameTrimmed,
+          data_source: dataSource,
           is_public: false,
           fields: fields.map((f) => ({
             name: f.name.trim(),
@@ -454,7 +460,7 @@ export default function CollectionsPage() {
     <div className="flex items-center gap-2 px-3 pb-1.5 border-b border-base-200 mb-1">
       <div className="w-4 shrink-0" />
       <div className="w-7 shrink-0" />
-      {["Name", "Type", "Default", "Required", "Unique", "Index", "PII", "Encrypted"].map((h, i) => (
+      {["Name", "Type", "Default", "Required", "Unique", "Index", "PII", "Encrypted", "Default search"].map((h, i) => (
         <div
           key={h}
           className={`text-xs font-semibold text-base-content/50 whitespace-nowrap shrink-0 ${
@@ -602,7 +608,7 @@ export default function CollectionsPage() {
             />
           </div>
           <div className="flex-1" />
-          <div className="flex gap-1 w-16 shrink-0 justify-end">
+          <div className="flex gap-1 w-16 shrink-0 justify-end pr-1.5">
             <button
               type="button"
               className="btn btn-ghost btn-xs btn-square"
@@ -873,13 +879,13 @@ export default function CollectionsPage() {
                     type="button"
                     onClick={() => setSelectedId(c.id)}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
-                      c.id === selectedId ? "bg-neutral text-white" : "hover:bg-base-200"
+                      c.id === selectedId ? "bg-neutral text-neutral-content" : "hover:bg-base-200"
                     }`}
                   >
-                    {dbSvg(`w-5 h-5 ${c.id === selectedId ? "text-white/80" : "text-base-content/50"}`)}
+                    {dbSvg(`w-5 h-5 ${c.id === selectedId ? "text-neutral-content/80" : "text-base-content/50"}`)}
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-medium truncate">{c.display_name || c.name}</span>
-                      <span className={`block text-xs ${c.id === selectedId ? "text-white/60" : "text-base-content/50"}`}>
+                      <span className={`block text-xs ${c.id === selectedId ? "text-neutral-content/60" : "text-base-content/50"}`}>
                         {c.name} · {c.fields?.length ?? 0} {t("field(s)")}
                       </span>
                     </span>
@@ -905,10 +911,10 @@ export default function CollectionsPage() {
                       setColMenuOpen(false);
                     }}
                     className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${
-                      c.id === selectedId ? "bg-neutral text-white" : "hover:bg-base-200"
+                      c.id === selectedId ? "bg-neutral text-neutral-content" : "hover:bg-base-200"
                     }`}
                   >
-                    {dbSvg(`w-4 h-4 ${c.id === selectedId ? "text-white/80" : "text-base-content/50"}`)}
+                    {dbSvg(`w-4 h-4 ${c.id === selectedId ? "text-neutral-content/80" : "text-base-content/50"}`)}
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-medium truncate">{c.display_name || c.name}</span>
                     </span>
@@ -1067,12 +1073,12 @@ export default function CollectionsPage() {
 
       {/* create/edit modal */}
       <dialog className="modal" open={modalOpen}>
-        <div className="modal-box max-w-5xl w-11/12 p-0 rounded-2xl">
+        <div className="modal-box max-w-7xl w-11/12 p-0 rounded-2xl">
           <div className="flex items-start justify-between px-8 pt-7 pb-5 border-b border-base-300">
             <div className="w-full pr-6">
               <h3 className="text-xl font-bold">{modalMode === "edit" ? `${t("Edit schema")} — ${name}` : t("Create collection")}</h3>
               <p className="text-sm text-base-content/60 mt-1">{t("Define the schema for a global, multi-tenant table.")}</p>
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div>
                   <label className="text-sm font-medium">
                     {t("Collection name")} <span className="text-error">*</span>
@@ -1120,6 +1126,21 @@ export default function CollectionsPage() {
                     }}
                   />
                   {displayNameError ? <p className="text-error text-xs mt-1.5">{t("Display name is required.")}</p> : null}
+                </div>
+                <div>
+                  <label className="text-sm font-medium">
+                    {t("Data source")}
+                  </label>
+                  <select
+                    className="select select-bordered w-full rounded-xl mt-1.5"
+                    value={dataSource}
+                    disabled={modalMode === "edit" && selected?.data_source === "system"}
+                    onChange={(e) => setDataSource(e.target.value as "user" | "system")}
+                  >
+                    <option value="user">{t("User")}</option>
+                    <option value="system">{t("System")}</option>
+                  </select>
+                  <p className="text-xs text-base-content/50 mt-1.5">{t("System collections are managed by the platform.")}</p>
                 </div>
               </div>
             </div>

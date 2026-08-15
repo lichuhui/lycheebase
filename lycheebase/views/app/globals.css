@@ -893,3 +893,13 @@ main button:not(.btn):hover {
 .lb-col-actions {
   right: 0;
 }
+
+/* 集合页左侧选中项：daisyUI utility 被 button 重置覆盖（ID 特异性兜底） */
+#app aside button.bg-neutral {
+  background-color: var(--color-neutral);
+}
+#app aside button.bg-neutral,
+#app aside button.bg-neutral .block,
+#app aside button.bg-neutral svg {
+  color: var(--color-neutral-content);
+}

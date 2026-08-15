@@ -76,6 +76,7 @@ class UpdateCollectionRequest(BaseModel):
     display_name: str | None = None
     description: str | None = None
     is_public: bool | None = None
+    data_source: str | None = None
 
 
 class RemoveFieldRequest(BaseModel):
@@ -401,6 +402,7 @@ async def api_update_collection(
             display_name=request.display_name,
             description=request.description,
             is_public=request.is_public,
+            data_source=request.data_source,
         )
     except (ValueError, QueryError) as exc:
         raise _as_http_error(exc) from exc
