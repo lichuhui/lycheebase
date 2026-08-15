@@ -734,21 +734,37 @@ html.weak-mode body {
 #ctxMenu {
   min-width: 150px;
 }
-#ctxMenu .ctx-item {
+#ctxMenu .ctx-item,
+#tabActionMenu .ctx-item {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
   text-align: left;
-  padding: 7px 12px;
+  padding: 8px 12px;
   font-size: 13px;
   border-radius: 6px;
   cursor: pointer;
+  color: var(--color-base-content);
+  white-space: nowrap;
 }
-#ctxMenu .ctx-item:hover {
+#ctxMenu .ctx-item + .ctx-item,
+#tabActionMenu .ctx-item + .ctx-item {
+  margin-top: 2px;
+}
+#ctxMenu .ctx-item svg,
+#tabActionMenu .ctx-item svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  opacity: 0.75;
+}
+#ctxMenu .ctx-item:hover,
+#tabActionMenu .ctx-item:hover {
   background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
 }
-#ctxMenu .ctx-item.disabled {
+#ctxMenu .ctx-item.disabled,
+#tabActionMenu .ctx-item.disabled {
   opacity: 0.35;
   pointer-events: none;
 }
