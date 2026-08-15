@@ -647,6 +647,7 @@ const DICT_ZH: Record<string, string> = {
   "Edit record in {name}": "编辑 {name} 的记录",
   "Save": "保存",
   "Create record": "创建记录",
+  "Select a collection from the left menu.": "请从左侧菜单选择一个集合。",
  "Always applied by the platform. Not editable and not part of your schema payload.": "平台自动应用。不可编辑，也不属于你的 schema 定义。",
  "User-defined fields. Expand a row for reference, computed, or PII options.": "用户自定义字段。展开一行可配置引用、计算或隐私选项。",
  "Add Field": "添加字段",

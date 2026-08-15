@@ -11,6 +11,7 @@ type Collection = {
   physical_table: string;
   category?: string;
   display_name?: string | null;
+  data_source?: string;
   fields: Array<{ name: string; type: string; label?: string | null; tips?: string | null; required?: boolean; options?: Record<string, unknown> }>;
 };
 
@@ -27,6 +28,8 @@ export default function RecordsPage() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [modalOpen, setModalOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
@@ -53,18 +56,29 @@ export default function RecordsPage() {
     return children.length === 1 ? children[0] : { op: "or", children };
   };
 
-  const loadRecords = (cursor?: string, kw?: string) => {
+  // ponytail: 全量拉取（list API limit ≤ 1000，循环 cursor）以支持页码分页；
+  // 数据量超千的集合未来需要服务端 offset 分页。
+  const loadAll = async (kw?: string) => {
     if (!collectionId) return;
     const filters = buildFilters(kw ?? search);
-    apiPost<{ records: RecordRow[]; next_cursor: string | null }>(
-      `/api/v1/collections/${collectionId}/records/list`,
-      { limit: 20, cursor, filters },
-    )
-      .then((r) => {
-        setRecords(cursor ? [...records, ...r.records] : r.records);
-        setNextCursor(r.next_cursor);
-      })
-      .catch((err: Error) => setError(err.message));
+    const all: RecordRow[] = [];
+    let cursor: string | undefined;
+    try {
+      for (;;) {
+        const r = await apiPost<{ records: RecordRow[]; next_cursor: string | null }>(
+          `/api/v1/collections/${collectionId}/records/list`,
+          { limit: 1000, cursor, filters },
+        );
+        all.push(...r.records);
+        if (!r.next_cursor) break;
+        cursor = r.next_cursor;
+      }
+      setRecords(all);
+      setNextCursor(null);
+      setPage(1);
+    } catch (err) {
+      setError((err as Error).message);
+    }
   };
 
   useEffect(() => {
@@ -79,22 +93,14 @@ export default function RecordsPage() {
   }, []);
 
   useEffect(() => {
-    if (collectionId) {
-      setRecords([]);
-      setNextCursor(null);
-      loadRecords(undefined, "");
-    }
+    if (collectionId) loadAll("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [collectionId]);
 
   useEffect(() => {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
-      if (collectionId) {
-        setRecords([]);
-        setNextCursor(null);
-        loadRecords(undefined, search);
-      }
+      if (collectionId) loadAll(search);
     }, 300);
     return () => {
       if (searchTimer.current) clearTimeout(searchTimer.current);
@@ -178,7 +184,7 @@ export default function RecordsPage() {
       setForm({});
       setModalOpen(false);
       setError("");
-      loadRecords(undefined, search);
+      loadAll(search);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -195,6 +201,12 @@ export default function RecordsPage() {
     }
   };
 
+  const totalPages = Math.max(1, Math.ceil(records.length / pageSize));
+  const curPage = Math.min(page, totalPages);
+  const start = (curPage - 1) * pageSize;
+  const pageSlice = records.slice(start, start + pageSize);
+  const gotoPage = (p: number) => setPage(Math.max(1, Math.min(p, totalPages)));
+
   const formatCell = (value: unknown) => {
     if (typeof value === "object" && value !== null) return JSON.stringify(value);
     return String(value).slice(0, 60);
@@ -206,22 +218,15 @@ export default function RecordsPage() {
       <div className="flex h-[calc(100vh-156px)] flex-col overflow-hidden -mx-4 -mt-2">
 
         <div className="flex-none flex items-center gap-3 px-6 py-4 border-b border-base-300">
-          <div className="w-64 shrink-0">
-            <select
-              className="select select-bordered select-sm rounded-xl w-full"
-              value={collectionId}
-              onChange={(e) => {
-                setCollectionId(e.target.value);
-                setSearch("");
-              }}
-            >
-              {collections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.display_name || c.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          {selected ? (
+            <div className="flex items-baseline gap-2 shrink-0">
+              <h2 className="text-lg font-bold">{selected.display_name || selected.name}</h2>
+              <span className="badge badge-ghost badge-sm text-base-content/50 font-mono">{selected.name}</span>
+              {selected.data_source === "system" ? (
+                <span className="badge badge-sm badge-info">System</span>
+              ) : null}
+            </div>
+          ) : null}
           <input
             type="text"
             className="input input-bordered input-sm rounded-xl flex-1 max-w-md"
@@ -240,20 +245,24 @@ export default function RecordsPage() {
 
         <div className="flex-1 min-h-0 overflow-y-auto p-6">
           <Card title={t("Records ({n})", { n: records.length })}>
-            {records.length === 0 ? <p className="text-base-content/50">{t("No records.")}</p> : null}
+            {!selected ? (
+              <p className="text-base-content/50">{t("Select a collection from the left menu.")}</p>
+            ) : records.length === 0 ? (
+              <p className="text-base-content/50">{t("No records.")}</p>
+            ) : null}
             {records.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="table">
                   <thead>
                     <tr>
-                      {Object.keys(records[0]).map((key) => (
+                      {Object.keys(pageSlice[0]).map((key) => (
                         <th key={key}>{headerLabel(key)}</th>
                       ))}
                       <th className="w-24">{t("Actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {records.map((record) => (
+                    {pageSlice.map((record) => (
                       <tr key={record.id}>
                         {Object.entries(record).map(([key, value]) => (
                           <td key={key} className="font-mono text-sm text-base-content/70">
@@ -288,17 +297,39 @@ export default function RecordsPage() {
                 </table>
               </div>
             ) : null}
-            {nextCursor ? (
-              <div className="mt-4">
-                <button
-                  type="button"
-                  className="btn btn-outline rounded-xl btn-sm"
-                  onClick={() => loadRecords(nextCursor)}
-                >
-                  {t("Next page")} →
-                </button>
+            <div className="mt-4 flex items-center gap-3 flex-wrap">
+              <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
+              <select
+                className="select select-bordered select-sm rounded-lg"
+                style={{ width: "4.5rem" }}
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(parseInt(e.target.value, 10));
+                  setPage(1);
+                }}
+              >
+                {[10, 20, 50, 100].map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
+              <span className="text-sm text-base-content/50 whitespace-nowrap">
+                {records.length > 0
+                  ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, records.length)} ${t("of")} ${records.length} ${t("entries")}`
+                  : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
+              </span>
+              <div className="join ml-auto">
+                <button type="button" className="join-item btn btn-sm" disabled={curPage <= 1} onClick={() => gotoPage(curPage - 1)}>‹ {t("Previous")}</button>
+                {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
+                  const p = i + Math.max(1, Math.min(curPage - 3, totalPages - 6));
+                  return (
+                    <button key={p} type="button" className={`join-item btn btn-sm ${p === curPage ? "btn-active btn-neutral" : ""}`} onClick={() => gotoPage(p)}>
+                      {p}
+                    </button>
+                  );
+                })}
+                <button type="button" className="join-item btn btn-sm" disabled={curPage >= totalPages} onClick={() => gotoPage(curPage + 1)}>{t("Next")} ›</button>
               </div>
-            ) : null}
+            </div>
           </Card>
         </div>
       </div>

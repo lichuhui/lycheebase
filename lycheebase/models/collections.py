@@ -32,6 +32,7 @@ class Collection(UlidMixin):
     physical_table: str = Field(unique=True)  # generated col_{name}
     category: str = "General"
     display_name: str | None = None
+    data_source: str = "user"
     description: str | None = None
     is_active: bool = True
     is_public: bool = False

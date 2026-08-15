@@ -58,6 +58,7 @@ class CreateCollectionRequest(BaseModel):
     name: str
     category: str
     display_name: str
+    data_source: str = "user"  # "user" (UI) or "system" (platform-generated); not exposed in the create modal
     fields: list[FieldDef] = PydanticField(default_factory=list)
     description: str | None = None
     is_public: bool = False
@@ -298,6 +299,7 @@ async def api_create_collection(
             name=request.name,
             category=request.category,
             display_name=request.display_name,
+            data_source=request.data_source,
             fields=[f.model_dump() for f in request.fields],
             created_by=user.id,
             description=request.description,

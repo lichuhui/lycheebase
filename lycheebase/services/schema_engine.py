@@ -212,6 +212,7 @@ class SchemaEngine:
         created_by: str,
         category: str = "General",
         display_name: str | None = None,
+        data_source: str = "user",
         description: str | None = None,
         is_public: bool = False,
     ) -> Collection:
@@ -252,6 +253,7 @@ class SchemaEngine:
             physical_table=physical_table,
             category=category or "General",
             display_name=display_name or name,
+            data_source=data_source if data_source in ("user", "system") else "user",
             description=description,
             is_public=is_public,
             created_by=created_by,
