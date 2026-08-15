@@ -879,3 +879,12 @@ main button:not(.btn):hover {
   background: var(--color-base-100);
   box-shadow: 2px 0 0 -1px var(--color-base-300);
 }
+
+/* 记录表操作列：固定在最右侧（横向滚动时始终可见） */
+.lb-col-actions {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--color-base-100);
+  box-shadow: -2px 0 0 -1px var(--color-base-300);
+}

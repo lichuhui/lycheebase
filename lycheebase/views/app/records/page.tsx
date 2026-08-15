@@ -24,13 +24,13 @@ type ColDef = { key: string; label: string; type: string; visible: boolean; pinn
 type FilterRow = { id: number; field: string; op: string; value: string };
 
 // 系统列（id 默认隐藏；关联字段 expand 显示名称；时间统一格式）
-const SYSTEM_COLS: { name: string; label: string; type: string }[] = [
-  { name: "id", label: "ID", type: "id" },
-  { name: "account_id", label: "Account", type: "reference" },
-  { name: "created_by", label: "Created by", type: "reference" },
-  { name: "created_at", label: "Created at", type: "datetime" },
-  { name: "updated_by", label: "Updated by", type: "reference" },
-  { name: "updated_at", label: "Updated at", type: "datetime" },
+const SYSTEM_COLS: { name: string; labelKey: string; type: string }[] = [
+  { name: "id", labelKey: "ID", type: "id" },
+  { name: "account_id", labelKey: "Account", type: "reference" },
+  { name: "created_by", labelKey: "Created by", type: "reference" },
+  { name: "created_at", labelKey: "Created at", type: "datetime" },
+  { name: "updated_by", labelKey: "Updated by", type: "reference" },
+  { name: "updated_at", labelKey: "Updated at", type: "datetime" },
 ];
 
 // 字段类型 → 可用操作符（值对比类型按字段类型动态生成）
@@ -88,7 +88,7 @@ export default function RecordsPage() {
 
   const filterableFields = [
     ...(selected?.fields ?? []).map((f) => ({ key: f.name, label: f.label || camelize(f.name), type: f.type })),
-    ...SYSTEM_COLS.map((c) => ({ key: c.name, label: c.label, type: c.type })),
+    ...SYSTEM_COLS.map((c) => ({ key: c.name, label: t(c.labelKey), type: c.type })),
   ];
 
   // 集合切换 → 重置列设置（显示全部非 id 列）
@@ -104,7 +104,7 @@ export default function RecordsPage() {
       })),
       ...SYSTEM_COLS.filter((c) => c.name !== "id").map((c) => ({
         key: c.name,
-        label: c.label,
+        label: t(c.labelKey),
         type: c.type,
         visible: true,
         pinned: false,
@@ -385,7 +385,7 @@ export default function RecordsPage() {
             </button>
             {/* 过滤器面板 */}
             {filtersOpen ? (
-              <div className="absolute end-0 top-full mt-2 card bg-base-100 w-[32rem] shadow-xl border border-base-300 z-50 p-4">
+              <div className="absolute end-0 top-full mt-2 card bg-base-100 w-[32rem] max-h-[70vh] overflow-y-auto shadow-xl border border-base-300 z-50 p-4">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-semibold">{t("Filters")}</span>
                   <button type="button" className="btn btn-xs btn-neutral rounded-lg" onClick={addFilter}>
@@ -529,7 +529,7 @@ export default function RecordsPage() {
                           )}
                         </th>
                       ))}
-                      <th className="w-24">{t("Actions")}</th>
+                      <th className="w-24 lb-col-actions">{t("Actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -540,7 +540,7 @@ export default function RecordsPage() {
                             {formatCell(record[c.key], c.type)}
                           </td>
                         ))}
-                        <td className="whitespace-nowrap">
+                        <td className="whitespace-nowrap lb-col-actions">
                           <button
                             type="button"
                             className="btn btn-ghost btn-xs btn-square"
