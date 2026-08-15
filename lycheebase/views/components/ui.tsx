@@ -595,6 +595,42 @@ function pathOf2(id: string): string[] {
 
 export function Breadcrumb({ active }: { active: string }) {
   const { t } = useI18n();
+  // 集合记录页：末级显示集合 display_name（客户端从 lb_collections 缓存解析，SSR fallback 表名）
+  let lastLabel: string | null = null;
+  if (active.startsWith("/records") && active.includes("name=")) {
+    let cname = "";
+    try {
+      cname = new URLSearchParams(active.split("?")[1]).get("name") ?? "";
+    } catch {
+      /* ignore */
+    }
+    if (typeof window !== "undefined" && cname) {
+      try {
+        const cols = JSON.parse(sessionStorage.getItem("lb_collections") || "[]") as Array<{ name: string; display_name: string }>;
+        lastLabel = cols.find((c) => c.name === cname)?.display_name || cname;
+      } catch {
+        lastLabel = cname;
+      }
+    }
+    // 面包屑：仪表盘 / 记录 / 集合名（上级"记录"可点）
+    return (
+      <nav
+        id="breadcrumb"
+        className="hidden sm:flex items-center gap-1.5 text-sm ml-1 whitespace-nowrap"
+        data-breadcrumbs
+      >
+        <a href="/dashboard" className="opacity-50 hover:opacity-100 transition-colors">
+          {t("/dashboard")}
+        </a>
+        <span className="opacity-30">/</span>
+        <a href="/records" className="opacity-50 hover:opacity-100 transition-colors">
+          {t("/records")}
+        </a>
+        <span className="opacity-30">/</span>
+        <span className="font-medium">{lastLabel ?? cname}</span>
+      </nav>
+    );
+  }
   const ids = pathOf2(active).filter((id) => id !== "/dashboard");
   const home = (
     <a href="/dashboard" className="opacity-50 hover:opacity-100 transition-colors">

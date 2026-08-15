@@ -92,6 +92,7 @@ export default function RecordsPage() {
   const { t } = useI18n();
   const serverState = useServer();
   const [collections, setCollections] = useState<Collection[]>([]);
+  const nameParam = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("name") : null;
   const [collectionId, setCollectionId] = useState("");
   const [records, setRecords] = useState<RecordRow[]>([]);
   const [error, setError] = useState("");
@@ -482,7 +483,7 @@ export default function RecordsPage() {
   };
 
   return (
-    <ConsoleShell active="/records">
+    <ConsoleShell active={nameParam ? `/records?name=${nameParam}` : "/records"}>
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-156px)] flex-col overflow-hidden -mx-4 -mt-2">
 

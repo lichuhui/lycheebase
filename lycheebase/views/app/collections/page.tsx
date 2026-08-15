@@ -44,6 +44,7 @@ type Collection = {
 };
 
 const UPPER_TYPES = ["TEXT", "VARCHAR", "NUMBER", "BOOLEAN", "DATETIME", "DATE", "EMAIL", "URL", "JSON", "JSONB", "FILE", "INET", "CIDR", "MACADDR", "MACADDR8", "UUID", "MONEY", "BIT", "INTERVAL", "XML", "INT4RANGE", "NUMRANGE", "TSRANGE", "TSTZRANGE", "DATERANGE", "TSVECTOR", "TSQUERY", "REFERENCE", "COMPUTED"];
+const SEARCHABLE_TYPES = new Set(["TEXT", "VARCHAR", "EMAIL", "URL", "XML", "TSVECTOR", "INET", "CIDR", "MACADDR", "MACADDR8", "UUID"]);
 const TYPE_LABELS: Record<string, string> = {
   TEXT: "Text", VARCHAR: "Varchar", NUMBER: "Number", BOOLEAN: "Boolean", DATE: "Date", DATETIME: "Datetime",
   EMAIL: "Email", URL: "URL", JSON: "JSON", JSONB: "JSONB", FILE: "File",
@@ -877,9 +878,9 @@ export default function CollectionsPage() {
                   >
                     {dbSvg(`w-5 h-5 ${c.id === selectedId ? "text-white/80" : "text-base-content/50"}`)}
                     <span className="flex-1 min-w-0">
-                      <span className="block font-mono text-sm font-medium truncate">{c.name}</span>
+                      <span className="block text-sm font-medium truncate">{c.display_name || c.name}</span>
                       <span className={`block text-xs ${c.id === selectedId ? "text-white/60" : "text-base-content/50"}`}>
-                        {c.fields?.length ?? 0} {t("field(s)")}
+                        {c.name} · {c.fields?.length ?? 0} {t("field(s)")}
                       </span>
                     </span>
                   </button>
@@ -909,7 +910,7 @@ export default function CollectionsPage() {
                   >
                     {dbSvg(`w-4 h-4 ${c.id === selectedId ? "text-white/80" : "text-base-content/50"}`)}
                     <span className="flex-1 min-w-0">
-                      <span className="block font-mono text-sm font-medium truncate">{c.name}</span>
+                      <span className="block text-sm font-medium truncate">{c.display_name || c.name}</span>
                     </span>
                     {c.id === selectedId ? <span className="text-xs opacity-60">✓</span> : null}
                   </button>
