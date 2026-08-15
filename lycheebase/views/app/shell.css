@@ -271,13 +271,3 @@ kbd.kbd-sm {
 #sidebar.collapsed #sidebarUserBtn:hover {
   background: color-mix(in oklab, var(--color-base-content) 7%, transparent);
 }
-
-/* 集合二级菜单：记录入口 + 设置入口 */
-.submenu-pair { display: block; }
-.submenu-pair .menu-item-sub {
-  padding-left: 2rem;
-  font-size: 0.75rem;
-  opacity: 0.72;
-}
-.submenu-pair .menu-item-sub:hover { opacity: 1; }
-#menuFlyout .submenu-pair .menu-item-sub { padding-left: 1.4rem; }

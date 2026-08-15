@@ -387,37 +387,28 @@ export function Sidebar({ active }: { active: string }) {
                         </span>
                       </button>
                       <div className="submenu">
-                        {cats.length === 0 ? (
-                          <a
-                            href="/collections"
-                            className={clsx("menu-item", active === "/collections" && "active")}
-                            data-nav="/collections"
-                          >
-                            <span className="mi-text fade-item">{t("collections")}</span>
-                          </a>
-                        ) : (
+                        <a
+                          href="/collections"
+                          className={clsx("menu-item", active === "/collections" && "active")}
+                          data-nav="/collections"
+                        >
+                          <span className="mi-text fade-item">{t("Collection management")}</span>
+                        </a>
+                        {cats.length === 0 ? null : (
                           cats.map(([cat, cols]) => (
                             <div key={cat}>
                               <div className="group-title submenu-group-title">
                                 <span className="fade-item">{cat}</span>
                               </div>
                               {cols.map((c) => (
-                                <div key={c.name} className="submenu-pair">
-                                  <a
-                                    href={`/records?name=${encodeURIComponent(c.name)}`}
-                                    className={clsx("menu-item", active === `/records?name=${c.name}` && "active")}
-                                    data-nav={`/records?name=${c.name}`}
-                                  >
-                                    <span className="mi-text fade-item">{c.display_name}</span>
-                                  </a>
-                                  <a
-                                    href={`/collections?name=${encodeURIComponent(c.name)}`}
-                                    className={clsx("menu-item menu-item-sub", active === `/collections?name=${c.name}` && "active")}
-                                    data-nav={`/collections?name=${c.name}`}
-                                  >
-                                    <span className="mi-text fade-item">{t("Settings")}</span>
-                                  </a>
-                                </div>
+                                <a
+                                  key={c.name}
+                                  href={`/records?name=${encodeURIComponent(c.name)}`}
+                                  className={clsx("menu-item", active === `/records?name=${c.name}` && "active")}
+                                  data-nav={`/records?name=${c.name}`}
+                                >
+                                  <span className="mi-text fade-item">{c.display_name}</span>
+                                </a>
                               ))}
                             </div>
                           ))
