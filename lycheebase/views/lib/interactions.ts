@@ -332,7 +332,19 @@ export const INTERACTIONS_JS = `
       const host = btn.parentElement;
       const sub = btn.nextElementSibling;
       if (!sub || !sub.classList.contains("submenu")) return;
-      const activeChild = sub.querySelector(".menu-item.active");
+      // active 判定含 query（/records?name=xxx）：.active class 只匹配 pathname，
+      // 集合二级菜单项靠 data-nav 与 pathname+search 对比才能命中
+      const activeChild =
+        sub.querySelector(".menu-item.active") ||
+        [...sub.querySelectorAll("a[data-nav]")].some(
+          (a) => a.getAttribute("data-nav") === location.pathname + location.search,
+        );
+      // 集合菜单客户端异步渲染，首跑时可能未加载导致 expanded 误判为 false；
+      // 当前 URL 命中子项时强制展开（覆盖已锁定的 false）
+      if (activeChild) state.expanded[host.dataset.group] = true;
+      if (state.expanded[host.dataset.group] === undefined) {
+        state.expanded[host.dataset.group] = !!activeChild;
+      }
       if (state.expanded[host.dataset.group] === undefined) {
         state.expanded[host.dataset.group] = !!activeChild;
       }
