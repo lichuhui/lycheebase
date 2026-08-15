@@ -217,7 +217,16 @@ const closeSvg = (
 
 export function TabsBar({ active }: { active: string }) {
   const { t } = useI18n();
-  const current = active;
+  // current 含 query：集合记录页标签按 ?name 区分（每个集合独立标签）
+  const [current, setCurrent] = useState(() =>
+    typeof window !== "undefined" ? location.pathname + location.search : active,
+  );
+  useEffect(() => {
+    const onPop = () => setCurrent(location.pathname + location.search);
+    window.addEventListener("popstate", onPop);
+    setCurrent(location.pathname + location.search);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const [tabs, setTabs] = useState<TabItem[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(TABS_KEY) || "[]");
@@ -225,10 +234,28 @@ export function TabsBar({ active }: { active: string }) {
       return [];
     }
   });
+  // 标签标题：/records?name=X → 集合 display_name（lb_collections 缓存）；其余走 i18n
+  const tabLabel = (href: string) => {
+    const m = href.match(/^\/records\?name=([^&]+)/);
+    if (m) {
+      try {
+        const cols = JSON.parse(sessionStorage.getItem("lb_collections") || "[]") as Array<{
+          name: string;
+          display_name: string;
+        }>;
+        const hit = cols.find((c) => c.name === decodeURIComponent(m[1]));
+        if (hit) return hit.display_name || hit.name;
+      } catch {
+        /* cache miss → fallback */
+      }
+    }
+    return t(href);
+  };
   // 首次挂载：当前页作为标签（等价旧 pushTab）
   useEffect(() => {
     setTabs((prev) => (prev.some((x) => x.href === current) ? prev : [...prev, { href: current, pinned: false }]));
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current]);
   useEffect(() => {
     localStorage.setItem(TABS_KEY, JSON.stringify(tabs));
   }, [tabs]);
@@ -247,7 +274,7 @@ export function TabsBar({ active }: { active: string }) {
         <div key={tab.href} className={`tab-chip${tab.href === current ? " active" : ""}`}>
           <span className="tab-dot" />
           <a href={tab.href} className="whitespace-nowrap no-underline" style={{ color: "inherit" }}>
-            {t(tab.href)}
+            {tabLabel(tab.href)}
           </a>
           {tab.pinned ? (
             <span className="tab-pin" title={t("unpin")} onClick={() => togglePin(tab.href)}>
