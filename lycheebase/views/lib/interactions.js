@@ -773,13 +773,19 @@
     const idx = tabs.findIndex((t) => t.href === href);
     const t = idx >= 0 ? tabs[idx] : null;
     const last = tabs.length - 1;
+    // 智能禁用：固定标签不可被关闭——左侧/右侧/其它全为固定时对应项禁用
+    const left = tabs.slice(0, idx);
+    const right = tabs.slice(idx + 1);
+    const leftAllPinned = left.length > 0 && left.every((x) => x.pinned);
+    const rightAllPinned = right.length > 0 && right.every((x) => x.pinned);
+    const others = tabs.filter((x) => x.href !== href);
     return [
       tabMenuItem("refresh", "刷新当前", href, false),
       tabMenuItem("pin", t?.pinned ? "取消固定" : "固定标签", href, !t),
       tabMenuItem("close", "关闭当前", href, !t || tabs.length <= 1),
-      tabMenuItem("close-left", "关闭左侧", href, !t || idx <= 0),
-      tabMenuItem("close-right", "关闭右侧", href, !t || idx >= last),
-      tabMenuItem("close-others", "关闭其它", href, !t || tabs.length <= 1),
+      tabMenuItem("close-left", "关闭左侧", href, !t || idx <= 0 || leftAllPinned),
+      tabMenuItem("close-right", "关闭右侧", href, !t || idx >= last || rightAllPinned),
+      tabMenuItem("close-others", "关闭其它", href, !t || others.length === 0 || others.every((x) => x.pinned)),
       tabMenuItem("close-all", "关闭全部", href, tabs.length <= 1 || tabs.every((x) => x.pinned)),
     ].join("");
   }
