@@ -271,3 +271,10 @@ kbd.kbd-sm {
 #sidebar.collapsed #sidebarUserBtn:hover {
   background: color-mix(in oklab, var(--color-base-content) 7%, transparent);
 }
+
+/* 内容全屏：仅保留标签栏与内容页（隐藏 sidebar/header/footer） */
+.lb-content-full #sidebar,
+.lb-content-full #header,
+.lb-content-full footer {
+  display: none !important;
+}

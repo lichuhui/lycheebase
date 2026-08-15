@@ -268,6 +268,46 @@ export function TabsBar({ active }: { active: string }) {
   };
   const togglePin = (href: string) =>
     setTabs((prev) => prev.map((x) => (x.href === href ? { ...x, pinned: !x.pinned } : x)));
+
+  // 标签定位：当前标签滚入可视区（标签多时）
+  useEffect(() => {
+    document
+      .querySelector("#tabsScroll .tab-chip.active")
+      ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [current]);
+
+  // 暴露标签操作给 vanilla 层（右键菜单 / 右下角下拉）
+  useEffect(() => {
+    const ops = {
+      close: closeTab,
+      pin: togglePin,
+      closeOthers: (href: string) =>
+        setTabs((prev) => {
+          if (current !== href) location.href = href;
+          return prev.filter((x) => x.href === href);
+        }),
+      closeAll: () =>
+        setTabs((prev) => {
+          const keep = prev.filter((x) => x.pinned);
+          if (!keep.some((x) => x.href === current)) {
+            location.href = keep.length ? keep[keep.length - 1].href : "/dashboard";
+          }
+          return keep;
+        }),
+      closeLeft: (href: string) =>
+        setTabs((prev) => {
+          const idx = prev.findIndex((x) => x.href === href);
+          return prev.filter((x, i) => i >= idx || x.pinned);
+        }),
+      closeRight: (href: string) =>
+        setTabs((prev) => {
+          const idx = prev.findIndex((x) => x.href === href);
+          return prev.filter((x, i) => i <= idx || x.pinned);
+        }),
+    };
+    (window as unknown as Record<string, unknown> & { __lbTabOps?: typeof ops }).__lbTabOps = ops;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, tabs]);
   return (
     <div id="tabsScroll" className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto h-full" data-tabs>
       {tabs.map((tab) => (

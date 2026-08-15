@@ -705,17 +705,112 @@ export const INTERACTIONS_JS = `
   }
   document.addEventListener("fullscreenchange", applyFullIcon);
   function toggleContentFull() {
-    const m = $("#main");
     state.contentFull = !state.contentFull;
-    if (state.contentFull) {
-      m.classList.remove("p-4");
-      m.classList.add("p-0");
-      toast("内容区已全屏，按 Esc 或点击按钮退出");
-    } else {
-      m.classList.add("p-4");
-      m.classList.remove("p-0");
-    }
+    document.documentElement.classList.toggle("lb-content-full", state.contentFull);
+    if (state.contentFull) ensureFullExitBtn();
+    else removeFullExitBtn();
+    saveConfig();
+    toast(
+      state.contentFull
+        ? "内容区已全屏：仅保留标签栏与页面，按 Esc 或点击右下角退出"
+        : "已退出内容全屏",
+    );
   }
+  // 内容全屏的浮动退出按钮（header 已隐藏，必须提供退出入口）
+  let fullExitBtn = null;
+  function ensureFullExitBtn() {
+    if (fullExitBtn) return;
+    fullExitBtn = document.createElement("button");
+    fullExitBtn.id = "lbFullExit";
+    fullExitBtn.type = "button";
+    fullExitBtn.innerHTML =
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg> 退出全屏';
+    fullExitBtn.style.cssText =
+      "position:fixed;bottom:24px;right:24px;z-index:120;display:flex;align-items:center;gap:6px;padding:8px 14px;font-size:13px;border-radius:10px;cursor:pointer;border:1px solid var(--color-base-300);background:var(--color-base-100);color:var(--color-base-content);box-shadow:0 4px 16px rgba(0,0,0,0.18)";
+    fullExitBtn.addEventListener("click", toggleContentFull);
+    document.body.appendChild(fullExitBtn);
+  }
+  function removeFullExitBtn() {
+    fullExitBtn?.remove();
+    fullExitBtn = null;
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.contentFull) toggleContentFull();
+  });
+
+  // ================= 标签菜单（右键 + 右下角下拉） =================
+  const TAB_ACTIONS = [
+    ["pin", "固定标签"],
+    ["close", "关闭标签"],
+    ["close-others", "关闭其他标签"],
+    ["close-left", "关闭左侧标签"],
+    ["close-right", "关闭右侧标签"],
+    ["close-all", "关闭所有标签"],
+  ];
+  function tabMenuHTML(href) {
+    return TAB_ACTIONS.map(
+      ([op, label]) => \`<div class="ctx-item" data-tabop="\${op}" data-href="\${href}">\${label}</div>\`,
+    ).join("");
+  }
+  function hideTabMenus() {
+    $("#ctxMenu").classList.add("hidden");
+    document.querySelectorAll("#tabActionMenu .dropdown-open, .dropdown.dropdown-open").forEach((d) =>
+      d.classList.remove("dropdown-open"),
+    );
+    const dd = document.querySelector("#tabActionMenu")?.closest(".dropdown");
+    dd?.classList.remove("dropdown-open");
+  }
+  // 标签右键菜单
+  document.addEventListener("contextmenu", (e) => {
+    const chip = e.target.closest?.("#tabsScroll .tab-chip");
+    if (!chip) return;
+    e.preventDefault();
+    const href = chip.querySelector("a")?.getAttribute("href") || "";
+    const menu = $("#ctxMenu");
+    menu.innerHTML = tabMenuHTML(href);
+    menu.classList.remove("hidden");
+    menu.style.top = \`\${Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)}px\`;
+    menu.style.left = \`\${Math.min(e.clientX, innerWidth - 170)}px\`;
+  });
+  // 右下角标签操作下拉（#tabActionMenu 由 ui.tsx 渲染空壳，点击时填充）
+  document.addEventListener("click", (e) => {
+    const actionsBtn = e.target.closest?.("[data-tab-actions]");
+    if (actionsBtn) {
+      const menu = $("#tabActionMenu");
+      const activeHref =
+        document.querySelector("#tabsScroll .tab-chip.active a")?.getAttribute("href") || "";
+      menu.innerHTML = [
+        '<li><a data-tabop="refresh">刷新当前标签</a></li>',
+        \`<li><a data-tabop="close-others" data-href="\${activeHref}">关闭其他标签</a></li>\`,
+        '<li><a data-tabop="close-all">关闭所有标签</a></li>',
+      ].join("");
+      actionsBtn.closest(".dropdown")?.classList.add("dropdown-open");
+      e.stopPropagation();
+      return;
+    }
+    // 菜单项执行
+    const item = e.target.closest?.("[data-tabop]");
+    if (item) {
+      const op = item.getAttribute("data-tabop");
+      const href = item.getAttribute("data-href") || "";
+      const ops = window.__lbTabOps;
+      if (op === "refresh") window.location.reload();
+      else if (ops) {
+        if (op === "pin") ops.pin(href);
+        else if (op === "close") ops.close(href);
+        else if (op === "close-others") ops.closeOthers(href);
+        else if (op === "close-left") ops.closeLeft(href);
+        else if (op === "close-right") ops.closeRight(href);
+        else if (op === "close-all") ops.closeAll();
+      }
+      hideTabMenus();
+      e.stopPropagation();
+      return;
+    }
+    // 点外部关闭标签菜单
+    if (!e.target.closest?.("#ctxMenu") && !e.target.closest?.(".dropdown")) hideTabMenus();
+  });
+
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-fullscreen]")) {
       const p = document.fullscreenElement
@@ -731,7 +826,13 @@ export const INTERACTIONS_JS = `
         void ic.offsetWidth;
         ic.classList.add("spin-once");
       }
-      setTimeout(() => window.location.reload(), 250);
+      // 只刷新当前激活标签：激活标签 URL 与当前不一致时先跳回，一致则 reload
+      const activeHref = document.querySelector("#tabsScroll .tab-chip.active a")?.getAttribute("href");
+      const cur = location.pathname + location.search;
+      setTimeout(() => {
+        if (activeHref && activeHref !== cur) location.href = activeHref;
+        else window.location.reload();
+      }, 250);
     }
     if (e.target.closest("[data-lock]")) lockScreen();
     if (e.target.closest("[data-unlock]")) unlock();
