@@ -888,3 +888,17 @@ main button:not(.btn):hover {
   background: var(--color-base-100);
   box-shadow: -2px 0 0 -1px var(--color-base-300);
 }
+
+/* 记录表列显示按钮列：固定在最右侧（紧随操作列） */
+.lb-col-display {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--color-base-100);
+}
+.lb-col-actions + .lb-col-display {
+  right: 0;
+}
+.lb-col-actions {
+  right: 36px;
+}
