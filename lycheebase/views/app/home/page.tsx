@@ -6,7 +6,7 @@ export default function HomePage() {
   const { t } = useI18n();
   return (
     <ConsoleShell active="/">
-      <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
+      <div className="flex h-[calc(100vh-156px)] flex-col overflow-hidden -mx-4 -mt-2">
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <h1 className="text-2xl font-bold">LycheeBase</h1>

@@ -832,7 +832,7 @@ export function ConsoleShell({
         </div>
 
         {/* ── content ── */}
-        <main id="main" className="flex-1 min-h-0 overflow-auto bg-base-200">
+        <main id="main" className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-base-200">
           <div id="content" className="p-4 fade-in">
             {children}
           </div>

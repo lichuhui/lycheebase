@@ -40,7 +40,7 @@ export default function NotificationsPage() {
   return (
     <ConsoleShell active="/notifications">
       <ErrorNote message={error} />
-      <div className="flex h-[calc(100vh-120px)] flex-col overflow-hidden -mx-6 -mt-2">
+      <div className="flex h-[calc(100vh-156px)] flex-col overflow-hidden -mx-4 -mt-2">
         
         <div className="flex-1 min-h-0 overflow-y-auto p-6">
           <Card title={`${t("Recent events")} (${events.length})`}>
