@@ -664,6 +664,7 @@ const DICT_ZH: Record<string, string> = {
   "Only text-like fields can be searched": '仅文本类字段可设置默认搜索', 
   "Default search field": '默认搜索字段', 
   "Pinned": '已固定',
+  "Not available when default search is set": '已设默认搜索时不可用',
   "Default search": '默认搜索',
   "System collections are managed by the platform.": '系统集合由平台管理，不可改为用户集合。',
   "Data source": '数据来源',

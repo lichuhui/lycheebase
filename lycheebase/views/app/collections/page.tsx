@@ -331,6 +331,7 @@ export default function CollectionsPage() {
                 ...(f.type === "VARCHAR" ? { max_length: f.maxLength ? Number(f.maxLength) : undefined, pattern: f.pattern?.trim() || undefined } : {}),
                 ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete } : {}),
                 ...(f.type === "COMPUTED" ? { expression: f.expression, return_type: f.returnType } : {}),
+                ...(f.encrypted ? { encrypted: true } : {}),
               },
             })),
           });
@@ -338,12 +339,14 @@ export default function CollectionsPage() {
         for (const f of fields) {
           const old = oldFields.find((o) => o.name === f.name.trim());
           const oldSds = (old?.options as { support_default_search?: boolean } | undefined)?.support_default_search === true;
-          if (old && (old.required !== f.required || old.unique !== f.unique || oldSds !== !!f.supportDefaultSearch)) {
+          const oldEnc = (old?.options as { encrypted?: boolean } | undefined)?.encrypted === true;
+          if (old && (old.required !== f.required || old.unique !== f.unique || oldSds !== !!f.supportDefaultSearch || oldEnc !== !!f.encrypted)) {
             await apiPost(`/api/v1/collections/${editingId}/fields/update`, {
               field_name: f.name.trim(),
               required: f.required,
               unique: f.unique,
               support_default_search: f.supportDefaultSearch ?? undefined,
+              encrypted: f.encrypted || undefined,
             });
           }
         }
@@ -593,8 +596,9 @@ export default function CollectionsPage() {
           <div className="w-14 shrink-0 flex justify-center">
             <input
               type="checkbox"
-              className={`checkbox checkbox-sm checkbox-info ${isRef || isComp ? "opacity-40" : ""}`}
-              disabled={isRef || isComp}
+              className={`checkbox checkbox-sm checkbox-info ${isRef || isComp || !!f.supportDefaultSearch ? "opacity-40" : ""}`}
+              disabled={isRef || isComp || !!f.supportDefaultSearch}
+              title={f.supportDefaultSearch ? t("Not available when default search is set") : t("Encrypted")}
               checked={!!f.encrypted}
               onChange={(e) => updateField(f._id!, { encrypted: e.target.checked })}
             />
@@ -602,9 +606,9 @@ export default function CollectionsPage() {
           <div className="w-14 shrink-0 flex justify-center">
             <input
               type="checkbox"
-              className={`checkbox checkbox-sm checkbox-secondary ${!SEARCHABLE_TYPES.has(f.type) ? "opacity-40" : ""}`}
-              disabled={!SEARCHABLE_TYPES.has(f.type)}
-              title={SEARCHABLE_TYPES.has(f.type) ? t("Default search field") : t("Only text-like fields can be searched")}
+              className={`checkbox checkbox-sm checkbox-secondary ${!SEARCHABLE_TYPES.has(f.type) || !!f.encrypted ? "opacity-40" : ""}`}
+              disabled={!SEARCHABLE_TYPES.has(f.type) || !!f.encrypted}
+              title={f.encrypted ? t("Not available for encrypted fields") : SEARCHABLE_TYPES.has(f.type) ? t("Default search field") : t("Only text-like fields can be searched")}
               checked={!!f.supportDefaultSearch}
               onChange={(e) => updateField(f._id!, { supportDefaultSearch: e.target.checked })}
             />

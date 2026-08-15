@@ -414,6 +414,7 @@ class SchemaEngine:
         required: bool | None = None,
         unique: bool | None = None,
         support_default_search: bool | None = None,
+        encrypted: bool | None = None,
     ) -> CollectionField:
         """Toggle required (NOT NULL) / unique constraint on a column."""
         row = await self.db.conn.fetchrow(
@@ -467,6 +468,14 @@ class SchemaEngine:
                 new_options, collection.id, field_name,
             )
             field.options = {**(field.options or {}), "support_default_search": support_default_search}
+        if encrypted is not None and encrypted != bool((field.options or {}).get("encrypted")):
+            new_options = json.dumps({**(field.options or {}), "encrypted": encrypted})
+            await self.db.conn.execute(
+                "UPDATE collection_field SET options = $1::jsonb "
+                "WHERE collection_id = $2 AND name = $3",
+                new_options, collection.id, field_name,
+            )
+            field.options = {**(field.options or {}), "encrypted": encrypted}
         return field
 
     async def delete_collection(self, collection: Collection) -> int:

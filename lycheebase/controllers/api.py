@@ -52,6 +52,7 @@ class FieldDef(BaseModel):
     unique: bool = False
     default: Any | None = None
     support_default_search: bool | None = None  # 默认搜索（并入 options.support_default_search）
+    encrypted: bool | None = None
     options: dict[str, Any] | None = None
 
 
@@ -88,6 +89,7 @@ class UpdateFieldRequest(BaseModel):
     required: bool | None = None
     unique: bool | None = None
     support_default_search: bool | None = None
+    encrypted: bool | None = None
 
 
 class DeleteCollectionRequest(BaseModel):
@@ -448,6 +450,7 @@ async def api_update_field(
             required=request.required,
             unique=request.unique,
             support_default_search=request.support_default_search,
+        encrypted=request.encrypted,
         )
     except (ValueError, QueryError) as exc:
         raise _as_http_error(exc) from exc
