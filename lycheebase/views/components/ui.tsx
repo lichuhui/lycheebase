@@ -402,14 +402,22 @@ export function Sidebar({ active }: { active: string }) {
                                 <span className="fade-item">{cat}</span>
                               </div>
                               {cols.map((c) => (
-                                <a
-                                  key={c.name}
-                                  href={`/records?name=${encodeURIComponent(c.name)}`}
-                                  className={clsx("menu-item", active === `/records?name=${c.name}` && "active")}
-                                  data-nav={`/records?name=${c.name}`}
-                                >
-                                  <span className="mi-text fade-item">{c.display_name}</span>
-                                </a>
+                                <div key={c.name} className="submenu-pair">
+                                  <a
+                                    href={`/records?name=${encodeURIComponent(c.name)}`}
+                                    className={clsx("menu-item", active === `/records?name=${c.name}` && "active")}
+                                    data-nav={`/records?name=${c.name}`}
+                                  >
+                                    <span className="mi-text fade-item">{c.display_name}</span>
+                                  </a>
+                                  <a
+                                    href={`/collections?name=${encodeURIComponent(c.name)}`}
+                                    className={clsx("menu-item menu-item-sub", active === `/collections?name=${c.name}` && "active")}
+                                    data-nav={`/collections?name=${c.name}`}
+                                  >
+                                    <span className="mi-text fade-item">{t("Settings")}</span>
+                                  </a>
+                                </div>
                               ))}
                             </div>
                           ))
