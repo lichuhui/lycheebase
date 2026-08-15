@@ -148,11 +148,9 @@ export default function RecordsPage() {
     setOrderDir("asc");
   }, [selected]);
 
-  // 搜索：默认搜索字段（创建集合时 options.support_default_search 指定；未指定时 fallback 可搜索类型）OR ilike
+  // 搜索：仅集合字段显式勾选了"默认搜索"才启用（否则只走过滤器）
   const searchFields = () =>
-    (selected?.fields ?? []).filter(
-      (f) => f.options?.support_default_search === true || (f.options?.support_default_search === undefined && SEARCHABLE_TYPES.has(f.type)),
-    );
+    (selected?.fields ?? []).filter((f) => f.options?.support_default_search === true);
 
   // 搜索框 placeholder：根据支持模糊搜索的字段名称动态生成
   const searchPlaceholder = (() => {
@@ -501,17 +499,21 @@ export default function RecordsPage() {
                     ) : null}
                   </div>
                 ) : null}
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/50 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-                </svg>
-                <input
-                  type="text"
-                  className="input input-bordered input-sm rounded-xl"
-                  style={{ width: `${Math.max(26, phChars + 5)}ch` }}
-                  placeholder={searchPlaceholder}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
+                {searchFields().length > 0 ? (
+                  <>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/50 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                    </svg>
+                    <input
+                      type="text"
+                      className="input input-bordered input-sm rounded-xl"
+                      style={{ width: `${Math.max(26, phChars + 5)}ch` }}
+                      placeholder={searchPlaceholder}
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                  </>
+                ) : null}
                 <div className="flex-1" />
                 {selected?.data_source === "system" ? null : (
                 <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={openCreate}>

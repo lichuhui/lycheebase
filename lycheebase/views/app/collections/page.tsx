@@ -1136,7 +1136,6 @@ export default function CollectionsPage() {
                   <select
                     className="select select-bordered w-full rounded-xl mt-1.5"
                     value={dataSource}
-                    disabled={modalMode === "edit" && selected?.data_source === "system"}
                     onChange={(e) => setDataSource(e.target.value as "user" | "system")}
                   >
                     <option value="user">{t("User")}</option>
