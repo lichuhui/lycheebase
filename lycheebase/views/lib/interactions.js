@@ -737,18 +737,31 @@
   });
 
   // ================= 标签菜单（右键 + 右下角下拉） =================
-  const TAB_ACTIONS = [
-    ["pin", "固定标签"],
-    ["close", "关闭标签"],
-    ["close-others", "关闭其他标签"],
-    ["close-left", "关闭左侧标签"],
-    ["close-right", "关闭右侧标签"],
-    ["close-all", "关闭所有标签"],
-  ];
+  // 标签菜单 7 项（右键 + 右下角下拉共用），按标签实际状态禁用
+  function tabChips() {
+    return [...document.querySelectorAll("#tabsScroll .tab-chip")].map((c) => ({
+      href: c.querySelector("a")?.getAttribute("href") || "",
+      pinned: !!c.querySelector(".tab-pin"),
+      active: c.classList.contains("active"),
+    }));
+  }
+  function tabMenuItem(op, label, href, disabled) {
+    return `<div class="ctx-item${disabled ? " disabled" : ""}" data-tabop="${op}" data-href="${href}">${label}</div>`;
+  }
   function tabMenuHTML(href) {
-    return TAB_ACTIONS.map(
-      ([op, label]) => `<div class="ctx-item" data-tabop="${op}" data-href="${href}">${label}</div>`,
-    ).join("");
+    const tabs = tabChips();
+    const idx = tabs.findIndex((t) => t.href === href);
+    const t = idx >= 0 ? tabs[idx] : null;
+    const last = tabs.length - 1;
+    return [
+      tabMenuItem("refresh", "刷新当前", href, false),
+      tabMenuItem("pin", t?.pinned ? "取消固定" : "固定标签", href, !t),
+      tabMenuItem("close", "关闭当前", href, !t || tabs.length <= 1),
+      tabMenuItem("close-left", "关闭左侧", href, !t || idx <= 0),
+      tabMenuItem("close-right", "关闭右侧", href, !t || idx >= last),
+      tabMenuItem("close-others", "关闭其它", href, !t || tabs.length <= 1),
+      tabMenuItem("close-all", "关闭全部", href, tabs.length <= 1 || tabs.every((x) => x.pinned)),
+    ].join("");
   }
   function hideTabMenus() {
     $("#ctxMenu").classList.add("hidden");
@@ -777,11 +790,8 @@
       const menu = $("#tabActionMenu");
       const activeHref =
         document.querySelector("#tabsScroll .tab-chip.active a")?.getAttribute("href") || "";
-      menu.innerHTML = [
-        '<li><a data-tabop="refresh">刷新当前标签</a></li>',
-        `<li><a data-tabop="close-others" data-href="${activeHref}">关闭其他标签</a></li>`,
-        '<li><a data-tabop="close-all">关闭所有标签</a></li>',
-      ].join("");
+      // 下拉与右键共用 7 项菜单（针对激活标签）
+      menu.innerHTML = tabMenuHTML(activeHref);
       actionsBtn.closest(".dropdown")?.classList.add("dropdown-open");
       e.stopPropagation();
       return;
@@ -789,11 +799,14 @@
     // 菜单项执行
     const item = e.target.closest?.("[data-tabop]");
     if (item) {
+      if (item.classList.contains("disabled")) return;
       const op = item.getAttribute("data-tabop");
       const href = item.getAttribute("data-href") || "";
       const ops = window.__lbTabOps;
-      if (op === "refresh") window.location.reload();
-      else if (ops) {
+      if (op === "refresh") {
+        if (typeof window.__lbRefreshTab === "function") window.__lbRefreshTab();
+        else window.location.reload();
+      } else if (ops) {
         if (op === "pin") ops.pin(href);
         else if (op === "close") ops.close(href);
         else if (op === "close-others") ops.closeOthers(href);
@@ -824,10 +837,15 @@
         void ic.offsetWidth;
         ic.classList.add("spin-once");
       }
-      // 只刷新当前激活标签：激活标签 URL 与当前不一致时先跳回，一致则 reload
-      const activeHref = document.querySelector("#tabsScroll .tab-chip.active a")?.getAttribute("href");
-      const cur = location.pathname + location.search;
+      // 只刷新当前标签：集合记录页走客户端刷新（__lbRefreshTab，无整页重载），
+      // 其余页面 fallback 跳回激活标签 URL 再 reload
       setTimeout(() => {
+        if (typeof window.__lbRefreshTab === "function") {
+          window.__lbRefreshTab();
+          return;
+        }
+        const activeHref = document.querySelector("#tabsScroll .tab-chip.active a")?.getAttribute("href");
+        const cur = location.pathname + location.search;
         if (activeHref && activeHref !== cur) location.href = activeHref;
         else window.location.reload();
       }, 250);

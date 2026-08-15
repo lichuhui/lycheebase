@@ -121,6 +121,18 @@ export default function RecordsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
+  // 暴露客户端刷新（标签栏刷新按钮 / 菜单"刷新当前"调用，避免整页重载）
+  useEffect(() => {
+    const refresh = () => {
+      if (collectionId) loadAll(search);
+    };
+    (window as unknown as Record<string, unknown> & { __lbRefreshTab?: () => void }).__lbRefreshTab = refresh;
+    return () => {
+      (window as unknown as Record<string, unknown> & { __lbRefreshTab?: () => void }).__lbRefreshTab = undefined;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collectionId, search]);
+
   const jsonTypes = new Set(["json", "jsonb", "file"]);
 
   const openCreate = () => {
