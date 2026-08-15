@@ -301,6 +301,7 @@ export function Sidebar({ active }: { active: string }) {
               display_name: c.display_name || c.name,
             })),
         );
+        (window as unknown as Record<string, unknown> & { __lbSyncActive?: () => void }).__lbSyncActive?.();
       })
       .catch(() => {});
   }, []);

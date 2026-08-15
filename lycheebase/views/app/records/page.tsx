@@ -96,6 +96,19 @@ export default function RecordsPage() {
     if (collectionId) loadAll("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [collectionId]);
+  // 客户端导航（侧边栏集合子项点击 pushState+popstate）：URL 变化 → 切换集合，不整页刷新
+  useEffect(() => {
+    const onPop = () => {
+      const name = new URLSearchParams(window.location.search).get("name");
+      const target = collections.find((c) => c.name === name);
+      if (target) {
+        setCollectionId(target.id);
+        setSearch("");
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [collections]);
 
   useEffect(() => {
     if (searchTimer.current) clearTimeout(searchTimer.current);

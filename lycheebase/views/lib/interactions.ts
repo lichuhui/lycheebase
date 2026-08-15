@@ -345,12 +345,38 @@ export const INTERACTIONS_JS = `
       if (state.expanded[host.dataset.group] === undefined) {
         state.expanded[host.dataset.group] = !!activeChild;
       }
-      if (state.expanded[host.dataset.group] === undefined) {
-        state.expanded[host.dataset.group] = !!activeChild;
-      }
       sub.style.maxHeight = state.expanded[host.dataset.group] ? \`\${sub.scrollHeight}px\` : "0";
     });
   }
+
+  // 选中高亮（含 query 匹配）：集合子项 active 判断不含 query（/records），
+  // 这里按 data-nav/flyout-nav 与 pathname+search 对比补 .active，并同步展开
+  function syncActive() {
+    const cur = location.pathname + location.search;
+    $$("a[data-nav], a[data-flyout-nav]").forEach((a) => {
+      const target = a.getAttribute("data-nav") || a.getAttribute("data-flyout-nav");
+      a.classList.toggle("active", target === cur);
+    });
+    syncSubmenus();
+  }
+  window.__lbSyncActive = syncActive;
+
+  // 集合记录页内切换：客户端导航（pushState + popstate），避免整页刷新闪烁。
+  // 仅当前已在 /records 时生效（跨页进入仍走 SSR 导航）。
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest?.('a[data-nav^="/records?name="], a[data-flyout-nav^="/records?name="]');
+    if (!a || location.pathname !== "/records") return;
+    const href = a.getAttribute("data-nav") || a.getAttribute("data-flyout-nav");
+    if (!href || href === location.pathname + location.search) {
+      e.preventDefault();
+      return;
+    }
+    e.preventDefault();
+    history.pushState(null, "", href);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    syncActive();
+    hideFlyout();
+  });
   document.addEventListener("click", (e) => {
     const btn = e.target.closest?.("[data-submenu-toggle]");
     if (!btn) return;
@@ -770,7 +796,7 @@ export const INTERACTIONS_JS = `
     applyUiSwitches();
     renderNotices();
     // 首次进入：当前页作为第一个标签
-    syncSubmenus();
+    syncActive();
     const tsBox = $("#tabsScroll");
     if (tsBox) {
       tsBox.addEventListener("scroll", updateScrollBtns);
@@ -1131,7 +1157,7 @@ const TRANSLATE = {
       fillTimer = null;
       // 折叠状态与子菜单 maxHeight 同样被 hydration 覆盖——一并恢复
       if (state.collapsed) applyCollapsed(true);
-      syncSubmenus();
+      syncActive();
       // renderNotices 不在此处：重写列表会产生 childList → 再次触发本 observer，
       // 形成"hover → 列表重写 → 闪烁"的自循环。列表只在打开面板时渲染。
       translateContent();
