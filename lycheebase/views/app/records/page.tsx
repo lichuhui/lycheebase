@@ -9,7 +9,7 @@ type Collection = {
   id: string;
   name: string;
   physical_table: string;
-  fields: Array<{ name: string; type: string; required?: boolean }>;
+  fields: Array<{ name: string; type: string; label?: string | null; tips?: string | null; required?: boolean }>;
 };
 
 type RecordRow = Record<string, unknown> & { id: string };
@@ -26,6 +26,15 @@ export default function RecordsPage() {
   const [form, setForm] = useState<Record<string, string>>({});
 
   const selected = collections.find((c) => c.id === collectionId);
+
+  const camelize = (s: string) => s.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+
+  const headerLabel = (key: string) => {
+    const f = selected?.fields?.find((x) => x.name === key);
+    if (f?.label) return f.label;
+    if (f) return camelize(f.name);
+    return key;
+  };
 
   const loadRecords = (cursor?: string) => {
     if (!collectionId) return;
@@ -110,7 +119,7 @@ export default function RecordsPage() {
                   <thead>
                     <tr>
                       {Object.keys(records[0]).map((key) => (
-                        <th key={key}>{key}</th>
+                        <th key={key}>{headerLabel(key)}</th>
                       ))}
                       <th className="w-20">{t("Actions")}</th>
                     </tr>
@@ -181,7 +190,21 @@ export default function RecordsPage() {
           {selected?.fields.map((field) => (
             <div key={field.name}>
               <Label htmlFor={`f-${field.name}`}>
-                {field.name}
+                {field.label || camelize(field.name)}
+                {field.tips ? (
+                  <span className="tooltip ml-1.5 align-middle" data-tip={field.tips}>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="w-3.5 h-3.5 text-base-content/40"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      strokeWidth="2"
+                      stroke="currentColor"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
+                    </svg>
+                  </span>
+                ) : null}
                 {field.required ? " *" : ""}
               </Label>
               <input

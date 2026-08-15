@@ -44,6 +44,8 @@ router = APIRouter(prefix="/api/v1", tags=["api"])
 class FieldDef(BaseModel):
     name: str
     type: str
+    label: str | None = None
+    tips: str | None = None
     required: bool = False
     unique: bool = False
     default: Any | None = None
@@ -52,6 +54,8 @@ class FieldDef(BaseModel):
 
 class CreateCollectionRequest(BaseModel):
     name: str
+    category: str
+    display_name: str
     fields: list[FieldDef] = PydanticField(default_factory=list)
     description: str | None = None
     is_public: bool = False
@@ -64,6 +68,8 @@ class AddFieldsRequest(BaseModel):
 
 class UpdateCollectionRequest(BaseModel):
     name: str | None = None
+    category: str | None = None
+    display_name: str | None = None
     description: str | None = None
     is_public: bool | None = None
 
@@ -273,6 +279,8 @@ async def api_create_collection(
         collection = await engine.create_collection(
             account_id=account_id,
             name=request.name,
+            category=request.category,
+            display_name=request.display_name,
             fields=[f.model_dump() for f in request.fields],
             created_by=user.id,
             description=request.description,
@@ -317,6 +325,8 @@ async def api_list_collections(
                 {
                     "name": row["name"],
                     "type": row["field_type"],
+                    "label": row.get("label"),
+                    "tips": row.get("tips"),
                     "required": row["required"],
                     "unique": row["unique"],
                     "options": row["options"],
@@ -367,6 +377,8 @@ async def api_update_collection(
         updated = await engine.update_collection(
             collection,
             name=request.name,
+            category=request.category,
+            display_name=request.display_name,
             description=request.description,
             is_public=request.is_public,
         )

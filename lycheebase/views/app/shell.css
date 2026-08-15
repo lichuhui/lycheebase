@@ -64,6 +64,13 @@
   opacity: 1;
   background: var(--color-primary);
 }
+.submenu-group-title {
+  padding: 8px 14px 2px 34px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.55;
+}
 .group-title {
   padding: 10px 12px 6px;
   font-size: 12px;

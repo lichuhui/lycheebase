@@ -98,6 +98,8 @@ def _validate_field_defs(fields: Sequence[dict[str, Any]]) -> list[dict[str, Any
             {
                 "name": name,
                 "type": field_type,
+                "label": (field.get("label") or "").strip() or None,
+                "tips": (field.get("tips") or "").strip() or None,
                 "required": bool(field.get("required", False)),
                 "unique": bool(field.get("unique", False)),
                 "default_value": field.get("default"),
@@ -183,6 +185,8 @@ class SchemaEngine:
         name: str,
         fields: Sequence[dict[str, Any]],
         created_by: str,
+        category: str = "General",
+        display_name: str | None = None,
         description: str | None = None,
         is_public: bool = False,
     ) -> Collection:
@@ -221,6 +225,8 @@ class SchemaEngine:
             account_id=account_id,
             name=name,
             physical_table=physical_table,
+            category=category or "General",
+            display_name=display_name or name,
             description=description,
             is_public=is_public,
             created_by=created_by,
@@ -235,6 +241,8 @@ class SchemaEngine:
                         collection_id=collection.id,
                         name=field["name"],
                         field_type=field["type"],
+                        label=field.get("label"),
+                        tips=field.get("tips"),
                         required=field["required"],
                         unique=field["unique"],
                         default_value=field["default_value"],
@@ -277,6 +285,8 @@ class SchemaEngine:
                     collection_id=collection.id,
                     name=field["name"],
                     field_type=field["type"],
+                    label=field.get("label"),
+                    tips=field.get("tips"),
                     required=field["required"],
                     unique=field["unique"],
                     default_value=field["default_value"],
@@ -292,6 +302,8 @@ class SchemaEngine:
         collection: Collection,
         *,
         name: str | None = None,
+        category: str | None = None,
+        display_name: str | None = None,
         description: str | None = None,
         is_public: bool | None = None,
     ) -> Collection:
@@ -313,6 +325,12 @@ class SchemaEngine:
         if name is not None and name != collection.name:
             params.append(name)
             sets.append(f"name = ${len(params)}")
+        if category is not None:
+            params.append(category)
+            sets.append(f"category = ${len(params)}")
+        if display_name is not None:
+            params.append(display_name)
+            sets.append(f"display_name = ${len(params)}")
         if description is not None:
             params.append(description)
             sets.append(f"description = ${len(params)}")

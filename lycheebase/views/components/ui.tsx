@@ -1,4 +1,5 @@
 import { clsx } from "clsx";
+import { apiPost } from "../lib/api";
 import {
   BarChart3,
   Bell,
@@ -274,13 +275,34 @@ export function TabsBar({ active }: { active: string }) {
 // ---------------------------------------------------------------------------
 // Sidebar (Vben Admin style: daisyUI surfaces, submenus, collapse, flyout)
 // ---------------------------------------------------------------------------
+type SidebarCollection = { name: string; category: string; display_name: string | null };
+
 export function Sidebar({ active }: { active: string }) {
   const { t } = useI18n();
   const [collapsed, setCollapsed] = useState(false);
+  const [collectionsList, setCollectionsList] = useState<SidebarCollection[]>([]);
   useEffect(() => {
     if (typeof window !== "undefined" && localStorage.getItem("lb_sidebar") === "collapsed") {
       setCollapsed(true);
     }
+    // 左侧菜单二级：category → display_name（按登录用户可见集合）
+    apiPost<{ collections?: Array<{ name: string; category?: string; display_name?: string | null }> }>(
+      "/api/v1/collections/list",
+      {},
+    )
+      .then((d) => {
+        const cols = d.collections ?? [];
+        setCollectionsList(
+          cols
+            .filter((c) => c && c.name)
+            .map((c) => ({
+              name: c.name,
+              category: c.category || "General",
+              display_name: c.display_name || c.name,
+            })),
+        );
+      })
+      .catch(() => {});
   }, []);
   const openGroups = new Set<string>();
   NAV_GROUPS.forEach((g) => {
@@ -338,6 +360,64 @@ export function Sidebar({ active }: { active: string }) {
                 const Icon = item.icon;
                 const isActive =
                   active === item.href || (item.children?.some((c) => c.href === active) ?? false);
+                if (item.href === "/collections") {
+                  const byCategory = new Map<string, SidebarCollection[]>();
+                  for (const c of collectionsList) {
+                    const list = byCategory.get(c.category) ?? [];
+                    list.push(c);
+                    byCategory.set(c.category, list);
+                  }
+                  const cats = [...byCategory.entries()];
+                  const Icon = item.icon;
+                  const isActive = active === item.href;
+                  return (
+                    <div key={item.href} className={clsx((isActive || cats.length > 0) && "open")}>
+                      <button
+                        type="button"
+                        className={clsx("menu-item", isActive && "active")}
+                        data-submenu-toggle
+                        data-group={item.href}
+                      >
+                        <span className="mi-icon">
+                          <Icon size={17} />
+                        </span>
+                        <span className="mi-text fade-item">{t(item.labelKey)}</span>
+                        <span className="chev ml-auto">
+                          <ChevronDown size={14} />
+                        </span>
+                      </button>
+                      <div className="submenu">
+                        {cats.length === 0 ? (
+                          <a
+                            href="/collections"
+                            className={clsx("menu-item", active === "/collections" && "active")}
+                            data-nav="/collections"
+                          >
+                            <span className="mi-text fade-item">{t("collections")}</span>
+                          </a>
+                        ) : (
+                          cats.map(([cat, cols]) => (
+                            <div key={cat}>
+                              <div className="group-title submenu-group-title">
+                                <span className="fade-item">{cat}</span>
+                              </div>
+                              {cols.map((c) => (
+                                <a
+                                  key={c.name}
+                                  href={`/collections?name=${encodeURIComponent(c.name)}`}
+                                  className={clsx("menu-item", active === `/collections?name=${c.name}` && "active")}
+                                  data-nav={`/collections?name=${c.name}`}
+                                >
+                                  <span className="mi-text fade-item">{c.display_name}</span>
+                                </a>
+                              ))}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
                 if (item.children) {
                   return (
                     <div key={item.href} className={clsx(groupActive && "open")}>

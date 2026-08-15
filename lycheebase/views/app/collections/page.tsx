@@ -13,6 +13,8 @@ type Field = {
   _id?: string;
   name: string;
   type: string;
+  label?: string;
+  tips?: string;
   required: boolean;
   unique: boolean;
   indexed?: boolean;
@@ -30,10 +32,12 @@ type Collection = {
   id: string;
   name: string;
   physical_table: string;
+  category?: string;
+  display_name?: string | null;
   description: string | null;
   is_public: boolean;
   created_at: string;
-  fields?: Array<{ name: string; type: string; field_type?: string; required: boolean; unique: boolean; options?: Record<string, unknown> }>;
+  fields?: Array<{ name: string; type: string; field_type?: string; label?: string | null; tips?: string | null; required: boolean; unique: boolean; options?: Record<string, unknown> }>;
 };
 
 const UPPER_TYPES = ["TEXT", "NUMBER", "BOOLEAN", "DATETIME", "DATE", "EMAIL", "URL", "JSON", "JSONB", "FILE", "INET", "CIDR", "MACADDR", "MACADDR8", "UUID", "MONEY", "BIT", "INTERVAL", "XML", "INT4RANGE", "NUMRANGE", "TSRANGE", "TSTZRANGE", "DATERANGE", "TSVECTOR", "TSQUERY", "REFERENCE", "COMPUTED"];
@@ -115,8 +119,12 @@ export default function CollectionsPage() {
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [category, setCategory] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [sysOpen, setSysOpen] = useState(false);
   const [nameError, setNameError] = useState(false);
+  const [categoryError, setCategoryError] = useState(false);
+  const [displayNameError, setDisplayNameError] = useState(false);
   const [modalFields, setModalFields] = useState<Field[]>([]);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -133,7 +141,12 @@ export default function CollectionsPage() {
     try {
       const r = await apiPost<{ collections: Collection[] }>("/api/v1/collections/list", {});
       setCollections(r.collections);
-      if (!keepSelection || !r.collections.some((c) => c.id === selectedId)) {
+      const nameParam = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("name") : null;
+      if (nameParam) {
+        const target = r.collections.find((c) => c.name === nameParam);
+        if (target) setSelectedId(target.id);
+        else setSelectedId(r.collections[0]?.id ?? null);
+      } else if (!keepSelection || !r.collections.some((c) => c.id === selectedId)) {
         setSelectedId(r.collections[0]?.id ?? null);
       }
     } catch (err) {
@@ -154,7 +167,11 @@ export default function CollectionsPage() {
     setModalMode("create");
     setEditingId(null);
     setName("");
+    setCategory("");
+    setDisplayName("");
     setNameError(false);
+    setCategoryError(false);
+    setDisplayNameError(false);
     setModalFields([]);
     setExpandedIds(new Set());
     setModalOpen(true);
@@ -166,12 +183,18 @@ export default function CollectionsPage() {
     setModalMode("edit");
     setEditingId(id);
     setName(col.name);
+    setCategory(col.category ?? "General");
+    setDisplayName(col.display_name ?? col.name);
     setNameError(false);
+    setCategoryError(false);
+    setDisplayNameError(false);
     setModalFields(
       (col.fields ?? []).map((f) => ({
         _id: nextId(),
         name: f.name,
         type: toUpper(f.type || f.field_type || "TEXT"),
+        label: f.label ?? "",
+        tips: f.tips ?? "",
         required: f.required,
         unique: f.unique,
         defaultValue: f.options?.default_value != null ? String(f.options.default_value) : "",
@@ -184,7 +207,7 @@ export default function CollectionsPage() {
   };
 
   const addFieldRow = () =>
-    setModalFields([...modalFields, { _id: nextId(), name: "", type: "TEXT", required: false, unique: false }]);
+    setModalFields([...modalFields, { _id: nextId(), name: "", type: "TEXT", label: "", tips: "", required: false, unique: false }]);
 
   const updateField = (id: string, patch: Partial<Field>) =>
     setModalFields(modalFields.map((f) => (f._id === id ? { ...f, ...patch } : f)));
@@ -213,8 +236,18 @@ export default function CollectionsPage() {
   // ---- save (create / edit diff) ----
   const saveCollection = async () => {
     const trimmed = name.trim();
+    const categoryTrimmed = category.trim();
+    const displayNameTrimmed = displayName.trim();
     if (!trimmed) {
       setNameError(true);
+      return;
+    }
+    if (!categoryTrimmed) {
+      setCategoryError(true);
+      return;
+    }
+    if (!displayNameTrimmed) {
+      setDisplayNameError(true);
       return;
     }
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(trimmed)) {
@@ -261,6 +294,8 @@ export default function CollectionsPage() {
         }
         await apiPost(`/api/v1/collections/${editingId}/update`, {
           name: trimmed,
+          category: categoryTrimmed,
+          display_name: displayNameTrimmed,
           description: selected?.description || undefined,
           is_public: selected?.is_public,
         });
@@ -275,6 +310,8 @@ export default function CollectionsPage() {
             fields: added.map((f) => ({
               name: f.name.trim(),
               type: toLower(f.type),
+              label: f.label?.trim() || undefined,
+              tips: f.tips?.trim() || undefined,
               required: f.required,
               unique: f.unique,
               default: f.defaultValue || undefined,
@@ -299,10 +336,14 @@ export default function CollectionsPage() {
       } else {
         await apiPost("/api/v1/collections/create", {
           name: trimmed,
+          category: categoryTrimmed,
+          display_name: displayNameTrimmed,
           is_public: false,
           fields: fields.map((f) => ({
             name: f.name.trim(),
             type: toLower(f.type),
+            label: f.label?.trim() || undefined,
+            tips: f.tips?.trim() || undefined,
             required: f.required,
             unique: f.unique,
             default: f.defaultValue || undefined,
@@ -558,6 +599,36 @@ export default function CollectionsPage() {
             </button>
           </div>
         </div>
+        {open ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4 px-4 pb-1 pt-2 ml-9">
+            <div>
+              <label className="text-sm font-medium">
+                {t("Label")} <span className="text-base-content/40 font-normal">({t("optional")})</span>
+              </label>
+              <input
+                type="text"
+                placeholder={f.name || "field_name"}
+                className="input input-bordered input-sm rounded-xl w-full mt-2"
+                value={f.label ?? ""}
+                onChange={(e) => updateField(f._id!, { label: e.target.value })}
+              />
+              <p className="text-xs text-base-content/50 mt-1.5">{t("Shown in record forms, table headers and search. Falls back to the field name in camelCase.")}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium">
+                {t("Tips")} <span className="text-base-content/40 font-normal">({t("optional")})</span>
+              </label>
+              <input
+                type="text"
+                placeholder={t("e.g. Enter a unique identifier")}
+                className="input input-bordered input-sm rounded-xl w-full mt-2"
+                value={f.tips ?? ""}
+                onChange={(e) => updateField(f._id!, { tips: e.target.value })}
+              />
+              <p className="text-xs text-base-content/50 mt-1.5">{t("Shown as a tooltip next to the label when adding a record.")}</p>
+            </div>
+          </div>
+        ) : null}
         {isRef && open ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4 px-4 pb-3 pt-2 ml-9">
             <div>
@@ -951,21 +1022,55 @@ export default function CollectionsPage() {
             <div className="w-full pr-6">
               <h3 className="text-xl font-bold">{modalMode === "edit" ? `${t("Edit schema")} — ${name}` : t("Create collection")}</h3>
               <p className="text-sm text-base-content/60 mt-1">{t("Define the schema for a global, multi-tenant table.")}</p>
-              <div className="mt-4 max-w-sm">
-                <label className="text-sm font-medium">
-                  {t("Collection name")} <span className="text-error">*</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. posts"
-                  className={`input input-bordered w-full rounded-xl mt-1.5 font-mono ${nameError ? "input-error" : ""}`}
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setNameError(false);
-                  }}
-                />
-                {nameError ? <p className="text-error text-xs mt-1.5">{t("Collection name is required.")}</p> : null}
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-sm font-medium">
+                    {t("Collection name")} <span className="text-error">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. posts"
+                    className={`input input-bordered w-full rounded-xl mt-1.5 font-mono ${nameError ? "input-error" : ""}`}
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setNameError(false);
+                    }}
+                  />
+                  {nameError ? <p className="text-error text-xs mt-1.5">{t("Collection name is required.")}</p> : null}
+                </div>
+                <div>
+                  <label className="text-sm font-medium">
+                    {t("Category")} <span className="text-error">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={t("e.g. Content")}
+                    className={`input input-bordered w-full rounded-xl mt-1.5 ${categoryError ? "input-error" : ""}`}
+                    value={category}
+                    onChange={(e) => {
+                      setCategory(e.target.value);
+                      setCategoryError(false);
+                    }}
+                  />
+                  {categoryError ? <p className="text-error text-xs mt-1.5">{t("Category is required.")}</p> : null}
+                </div>
+                <div>
+                  <label className="text-sm font-medium">
+                    {t("Display name")} <span className="text-error">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={t("e.g. Blog Posts")}
+                    className={`input input-bordered w-full rounded-xl mt-1.5 ${displayNameError ? "input-error" : ""}`}
+                    value={displayName}
+                    onChange={(e) => {
+                      setDisplayName(e.target.value);
+                      setDisplayNameError(false);
+                    }}
+                  />
+                  {displayNameError ? <p className="text-error text-xs mt-1.5">{t("Display name is required.")}</p> : null}
+                </div>
               </div>
             </div>
             <button type="button" className="btn btn-ghost btn-sm btn-square" onClick={() => setModalOpen(false)}>

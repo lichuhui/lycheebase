@@ -128,7 +128,7 @@ async def api_ext_get_collection(
             db, context[0], context[1], request.collection_id
         )
         fields = await db.conn.fetch(
-            "SELECT name, field_type, required, unique, default_value, options, "
+            "SELECT name, field_type, label, tips, required, unique, default_value, options, "
             "sort_order FROM collection_field WHERE collection_id = $1 "
             "ORDER BY sort_order, name",
             collection.id,
@@ -190,7 +190,7 @@ async def api_ext_list_fields(
             db, context[0], context[1], collection_id
         )
         fields = await db.conn.fetch(
-            "SELECT name, field_type, required, unique, default_value, options, "
+            "SELECT name, field_type, label, tips, required, unique, default_value, options, "
             "sort_order FROM collection_field WHERE collection_id = $1 "
             "ORDER BY sort_order, name",
             collection.id,

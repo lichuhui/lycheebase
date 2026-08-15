@@ -30,6 +30,8 @@ class Collection(UlidMixin):
     account_id: str = ulid_field("account_id")
     name: str
     physical_table: str = Field(unique=True)  # generated col_{name}
+    category: str = "General"
+    display_name: str | None = None
     description: str | None = None
     is_active: bool = True
     is_public: bool = False
@@ -49,6 +51,8 @@ class CollectionField(UlidMixin):
     collection_id: str = ulid_field("collection_id")
     name: str
     field_type: str
+    label: str | None = None
+    tips: str | None = None
     required: bool = False
     unique: bool = False
     default_value: Any | None = jsonb_field(default=None)
