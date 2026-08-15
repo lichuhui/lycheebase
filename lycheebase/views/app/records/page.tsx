@@ -62,6 +62,13 @@ const typeGroup = (type: string) => {
 
 const isNullOp = (op: string) => op === "is_null" || op === "is_not_null";
 
+const SEARCHABLE_TYPES = new Set(["text", "varchar", "email", "url", "xml", "tsvector", "inet", "cidr", "macaddr", "macaddr8", "uuid"]);
+
+const OP_LABELS: Record<string, string> = {
+  eq: "=", ne: "!=", gt: ">", gte: ">=", lt: "<", lte: "<=",
+  ilike: "包含", not_ilike: "不包含", between: "∈", is_null: "为空", is_not_null: "非空", contains: "包含",
+};
+
 export default function RecordsPage() {
   const { t } = useI18n();
   const serverState = useServer();
@@ -70,7 +77,9 @@ export default function RecordsPage() {
   const [records, setRecords] = useState<RecordRow[]>([]);
   const [error, setError] = useState("");
   const [filters, setFilters] = useState<FilterRow[]>([]);
+  const [draftFilters, setDraftFilters] = useState<FilterRow[]>([]);
   const filterSeq = useRef(0);
+  const [search, setSearch] = useState("");
   const [columns, setColumns] = useState<ColDef[]>([]);
   const [colPanel, setColPanel] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -111,24 +120,46 @@ export default function RecordsPage() {
       })),
     ]);
     setFilters([]);
+    setDraftFilters([]);
+    setSearch("");
     setOrderBy("id");
     setOrderDir("asc");
   }, [selected]);
 
+  // 搜索：默认搜索字段（创建集合时 options.support_default_search 指定；未指定时 fallback 可搜索类型）OR ilike
+  const searchFields = () =>
+    (selected?.fields ?? []).filter(
+      (f) => f.options?.support_default_search === true || (f.options?.support_default_search === undefined && SEARCHABLE_TYPES.has(f.type)),
+    );
+  const buildSearchFilters = (kw: string) => {
+    const q = kw.trim();
+    if (!q) return null;
+    const sf = searchFields();
+    if (!sf.length) return null;
+    const children = sf.map((f) => ({ field: f.name, op: "ilike", value: `%${q}%` }));
+    return children.length === 1 ? children[0] : { op: "or", children };
+  };
+
   const buildFilters = () => {
+    const parts: unknown[] = [];
+    const searchFilter = buildSearchFilters(search);
+    if (searchFilter) parts.push(searchFilter);
     const active = filters.filter(
       (f) => f.field && f.op && (isNullOp(f.op) || f.value.trim() !== ""),
     );
-    if (active.length === 0) return undefined;
-    const children = active.map((f) => {
-      if (f.op === "between") {
-        const parts = f.value.split(",").map((s) => s.trim());
-        return { field: f.field, op: "between", value: parts.length >= 2 ? parts.slice(0, 2) : [parts[0], parts[0]] };
-      }
-      if (f.op === "ilike" || f.op === "not_ilike") return { field: f.field, op: f.op, value: `%${f.value}%` };
-      return { field: f.field, op: f.op, value: f.value };
-    });
-    return children.length === 1 ? children[0] : { op: "and", children };
+    if (active.length) {
+      const children = active.map((f) => {
+        if (f.op === "between") {
+          const parts2 = f.value.split(",").map((s) => s.trim());
+          return { field: f.field, op: "between", value: parts2.length >= 2 ? parts2.slice(0, 2) : [parts2[0], parts2[0]] };
+        }
+        if (f.op === "ilike" || f.op === "not_ilike") return { field: f.field, op: f.op, value: `%${f.value}%` };
+        return { field: f.field, op: f.op, value: f.value };
+      });
+      parts.push(children.length === 1 ? children[0] : { op: "and", children });
+    }
+    if (!parts.length) return undefined;
+    return parts.length === 1 ? parts[0] : { op: "and", children: parts };
   };
 
   // ponytail: 全量拉取（list API limit ≤ 1000，循环 cursor）以支持页码分页；
@@ -183,19 +214,21 @@ export default function RecordsPage() {
       if (target) {
         setCollectionId(target.id);
         setFilters([]);
+        setDraftFilters([]);
+        setSearch("");
       }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [collections]);
 
-  // 过滤器变化 → 300ms 防抖重新加载
+  // 过滤器/搜索变化 → 300ms 防抖重新加载
   useEffect(() => {
     if (!collectionId) return;
     const timer = setTimeout(() => loadAll(), 300);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters]);
+  }, [filters, search]);
 
   // 暴露客户端刷新（标签栏刷新按钮 / 菜单"刷新当前"调用，避免整页重载）
   useEffect(() => {
@@ -207,7 +240,7 @@ export default function RecordsPage() {
       (window as unknown as Record<string, unknown> & { __lbRefreshTab?: () => void }).__lbRefreshTab = undefined;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collectionId, orderBy, orderDir, filters]);
+  }, [collectionId, orderBy, orderDir, filters, search]);
 
   const jsonTypes = new Set(["json", "jsonb", "file"]);
 
@@ -350,14 +383,22 @@ export default function RecordsPage() {
 
   const addFilter = () => {
     const f = filterableFields[0];
-    setFilters((prev) => [
+    setDraftFilters((prev) => [
       ...prev,
       { id: ++filterSeq.current, field: f?.key ?? "", op: OP_BY_GROUP[typeGroup(f?.type ?? "text")][0][0], value: "" },
     ]);
   };
   const updateFilter = (id: number, patch: Partial<FilterRow>) =>
-    setFilters((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
-  const removeFilter = (id: number) => setFilters((prev) => prev.filter((f) => f.id !== id));
+    setDraftFilters((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+  const removeFilter = (id: number) => setDraftFilters((prev) => prev.filter((f) => f.id !== id));
+  const applyFilters = () => {
+    setFilters([...draftFilters]);
+    setFiltersOpen(false);
+  };
+  const clearFilters = () => {
+    setFilters([]);
+    setDraftFilters([]);
+  };
 
   return (
     <ConsoleShell active="/records">
@@ -375,34 +416,6 @@ export default function RecordsPage() {
             </div>
           ) : null}
           <div className="flex-1" />
-          {/* 过滤器构建器 */}
-          <div className="relative">
-            <button
-              type="button"
-              className={`btn btn-outline rounded-xl btn-sm ${filters.length ? "btn-neutral" : ""}`}
-              title={t("Filters")}
-              onClick={() => setFiltersOpen(true)}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
-              </svg>
-              {t("Filters")}
-              {filters.length ? <span className="badge badge-sm">{filters.length}</span> : null}
-            </button>
-          </div>
-          <div className="relative">
-            <button
-              type="button"
-              className="btn btn-outline rounded-xl btn-sm"
-              title={t("Columns")}
-              onClick={() => setColPanel(true)}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
-              </svg>
-              {t("Columns")}
-            </button>
-          </div>
           <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={openCreate}>
             <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -412,7 +425,69 @@ export default function RecordsPage() {
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto p-6">
-          <Card title={t("Records ({n})", { n: records.length })}>
+          <Card
+            title={
+              <div className="flex items-center gap-3 w-full">
+                <span className="font-bold">{t("Records ({n})", { n: records.length })}</span>
+                <div className="flex-1" />
+                <input
+                  type="text"
+                  className="input input-bordered input-sm rounded-xl w-64"
+                  placeholder={t("Search records…")}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-outline rounded-xl btn-sm"
+                  title={t("Column display")}
+                  onClick={() => setColPanel(true)}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
+                  </svg>
+                  {t("Column display")}
+                </button>
+              </div>
+            }
+          >
+            {/* 过滤器区（搜索框下方） */}
+            {selected ? (
+              <div className="flex items-center gap-2 flex-wrap px-6 py-2.5 border-b border-base-200">
+                <button
+                  type="button"
+                  className={`btn btn-outline rounded-xl btn-sm ${filters.length ? "btn-neutral" : ""}`}
+                  title={t("Filters")}
+                  onClick={() => setFiltersOpen(true)}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
+                  </svg>
+                  {t("Filters")}
+                  {filters.length ? <span className="badge badge-sm">{filters.length}</span> : null}
+                </button>
+                {filters.map((f) => {
+                  const meta = filterableFields.find((x) => x.key === f.field);
+                  const opLabel = OP_LABELS[f.op] ?? f.op;
+                  const val = isNullOp(f.op) ? "" : f.op === "ilike" || f.op === "not_ilike" ? `%${f.value}%` : f.value;
+                  return (
+                    <span key={f.id} className="badge badge-outline badge-sm gap-1 px-2.5 py-2 font-mono">
+                      {meta?.label ?? f.field}
+                      <span className="text-primary">{opLabel}</span>
+                      {val}
+                    </span>
+                  );
+                })}
+                {filters.length ? (
+                  <button type="button" className="btn btn-ghost btn-xs rounded-lg text-error" onClick={clearFilters}>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                    {t("Clear filters")}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             {!selected ? (
               <p className="text-base-content/50">{t("Select a collection from the left menu.")}</p>
             ) : records.length === 0 ? (
@@ -426,15 +501,34 @@ export default function RecordsPage() {
                       {displayCols.map((c) => (
                         <th
                           key={c.key}
-                          className={`${c.pinned ? "lb-col-pin" : ""} cursor-pointer select-none whitespace-nowrap`}
-                          onClick={() => toggleSort(c.key)}
+                          className={`${c.pinned ? "lb-col-pin" : ""} whitespace-nowrap`}
                         >
-                          {c.label}
-                          {orderBy === c.key ? (
-                            <span className="ml-1 text-primary">{orderDir === "asc" ? "↑" : "↓"}</span>
-                          ) : (
-                            <span className="ml-1 opacity-30">↕</span>
-                          )}
+                          <span className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              className={`btn btn-ghost btn-xs btn-square p-0.5 ${c.pinned ? "text-primary" : "text-base-content/35"}`}
+                              title={t("Pin column")}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setColumns((cols) => cols.map((x) => (x.key === c.key ? { ...x, pinned: !x.pinned } : x)));
+                              }}
+                            >
+                              <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z" />
+                              </svg>
+                            </button>
+                            <span
+                              className="cursor-pointer select-none"
+                              onClick={() => toggleSort(c.key)}
+                            >
+                              {c.label}
+                              {orderBy === c.key ? (
+                                <span className="ml-1 text-primary">{orderDir === "asc" ? "↑" : "↓"}</span>
+                              ) : (
+                                <span className="ml-1 opacity-30">↕</span>
+                              )}
+                            </span>
+                          </span>
                         </th>
                       ))}
                       <th className="w-24 lb-col-actions">{t("Actions")}</th>
@@ -517,7 +611,16 @@ export default function RecordsPage() {
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
         title={t("Filters")}
-        footer={null}
+        footer={
+          <>
+            <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setFiltersOpen(false)}>
+              {t("Cancel")}
+            </button>
+            <button type="button" className="btn btn-neutral rounded-xl" onClick={applyFilters}>
+              {t("Apply")}
+            </button>
+          </>
+        }
       >
         <div className="flex items-center justify-between mb-3">
           <span className="text-sm font-semibold">{t("Filters")}</span>
@@ -525,11 +628,11 @@ export default function RecordsPage() {
             + {t("Add filter")}
           </button>
         </div>
-        {filters.length === 0 ? (
+        {draftFilters.length === 0 ? (
           <p className="text-sm text-base-content/50 py-2">{t("No filters yet.")}</p>
         ) : (
           <div className="space-y-2">
-            {filters.map((f) => {
+            {draftFilters.map((f) => {
               const fieldMeta = filterableFields.find((x) => x.key === f.field);
               const group = typeGroup(fieldMeta?.type ?? "text");
               return (
@@ -586,7 +689,7 @@ export default function RecordsPage() {
       <Modal
         open={colPanel}
         onClose={() => setColPanel(false)}
-        title={t("Columns")}
+        title={t("Column display")}
         footer={null}
       >
         <div className="space-y-1 max-h-[70vh] overflow-y-auto">
@@ -601,18 +704,13 @@ export default function RecordsPage() {
                 }
               />
               <span className="flex-1 text-sm truncate">{c.label}</span>
-              <button
-                type="button"
-                className={`btn btn-ghost btn-xs btn-square ${c.pinned ? "text-primary" : "text-base-content/40"}`}
-                title={t("Pin column")}
-                onClick={() =>
-                  setColumns((cols) => cols.map((x) => (x.key === c.key ? { ...x, pinned: !x.pinned } : x)))
-                }
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z" />
-                </svg>
-              </button>
+              {c.pinned ? (
+                <span className="badge badge-xs badge-primary gap-1" title={t("Pinned")}>
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z" />
+                  </svg>
+                </span>
+              ) : null}
             </div>
           ))}
         </div>

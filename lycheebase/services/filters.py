@@ -46,6 +46,8 @@ def _coerce_filter_value(field_type: str, op: str, value: Any) -> Any:
         if op == "not_in" and not value:
             raise QueryError("not_in requires a non-empty list")
         return [validate_value(field_type, v) for v in value]
+    if op in ("ilike", "not_ilike"):
+        return str(value)
     if op == "between":
         if not isinstance(value, list) or len(value) != 2:
             raise QueryError("between requires [min, max]")
@@ -112,4 +114,9 @@ def compile_filter(
     if operator == "contains":
         return f"{quoted} {_OPERATORS[operator]} {param}::jsonb"
 
+    if operator in ("ilike", "not_ilike"):
+        # inet/cidr/macaddr 无 ~~* 运算符——左操作数 cast ::text
+        if field_type in ("inet", "cidr", "macaddr", "macaddr8"):
+            return f"{quoted}::text {_OPERATORS[operator]} {param}"
+        return f"{quoted} {_OPERATORS[operator]} {param}{get_field_type(field_type).cast}"
     return f"{quoted} {_OPERATORS[operator]} {param}{get_field_type(field_type).cast}"

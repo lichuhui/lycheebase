@@ -51,6 +51,7 @@ class FieldDef(BaseModel):
     required: bool = False
     unique: bool = False
     default: Any | None = None
+    support_default_search: bool | None = None  # 默认搜索（并入 options.support_default_search）
     options: dict[str, Any] | None = None
 
 
@@ -443,6 +444,7 @@ async def api_update_field(
             request.field_name,
             required=request.required,
             unique=request.unique,
+            support_default_search=request.support_default_search,
         )
     except (ValueError, QueryError) as exc:
         raise _as_http_error(exc) from exc

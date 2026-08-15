@@ -57,6 +57,15 @@ def _collection_field_from_row(row: Any) -> CollectionField:
     return _from_row(CollectionField, row, ("default_value", "options"))
 
 
+
+
+def _merge_support_default_search(field: dict[str, Any]) -> dict[str, Any]:
+    """support_default_search（默认搜索）标记：顶层 FieldDef 或 options 均可传入，并入 options."""
+    merged = dict(field.get("options") or {})
+    if field.get("support_default_search") is not None:
+        merged["support_default_search"] = bool(field["searchable"])
+    return merged
+
 def _validate_field_defs(fields: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     """Validate a schema definition list; returns normalized field dicts."""
     names: set[str] = set()
@@ -124,7 +133,7 @@ def _validate_field_defs(fields: Sequence[dict[str, Any]]) -> list[dict[str, Any
                 "required": bool(field.get("required", False)),
                 "unique": bool(field.get("unique", False)),
                 "default_value": field.get("default"),
-                "options": field.get("options"),
+                "options": _merge_support_default_search(field),
                 "sort_order": index,
             }
         )
@@ -398,6 +407,7 @@ class SchemaEngine:
         *,
         required: bool | None = None,
         unique: bool | None = None,
+        support_default_search: bool | None = None,
     ) -> CollectionField:
         """Toggle required (NOT NULL) / unique constraint on a column."""
         row = await self.db.conn.fetchrow(
@@ -442,6 +452,14 @@ class SchemaEngine:
                     field_name,
                 )
                 field.unique = unique
+        if support_default_search is not None and support_default_search != (field.options or {}).get("support_default_search"):
+            await self.db.conn.execute(
+                "UPDATE collection_field SET options = jsonb_set("
+                "COALESCE(options, '{}'::jsonb), '{support_default_search}', $1::jsonb) "
+                "WHERE collection_id = $2 AND name = $3",
+                "true" if support_default_search else "false", collection.id, field_name,
+            )
+            field.options = {**(field.options or {}), "support_default_search": support_default_search}
         return field
 
     async def delete_collection(self, collection: Collection) -> int:

@@ -24,6 +24,7 @@ type Field = {
   pii?: boolean;
   maskType?: string;
   encrypted?: boolean;
+  supportDefaultSearch?: boolean;
   refCollection?: string;
   onDelete?: string;
   expression?: string;
@@ -329,11 +330,12 @@ export default function CollectionsPage() {
         }
         for (const f of fields) {
           const old = oldFields.find((o) => o.name === f.name.trim());
-          if (old && (old.required !== f.required || old.unique !== f.unique)) {
+          if (old && (old.required !== f.required || old.unique !== f.unique || !!old.supportDefaultSearch !== !!f.supportDefaultSearch)) {
             await apiPost(`/api/v1/collections/${editingId}/fields/update`, {
               field_name: f.name.trim(),
               required: f.required,
               unique: f.unique,
+              support_default_search: f.supportDefaultSearch || undefined,
             });
           }
         }
@@ -586,6 +588,16 @@ export default function CollectionsPage() {
               disabled={isRef || isComp}
               checked={!!f.encrypted}
               onChange={(e) => updateField(f._id!, { encrypted: e.target.checked })}
+            />
+          </div>
+          <div className="w-14 shrink-0 flex justify-center">
+            <input
+              type="checkbox"
+              className={`checkbox checkbox-sm checkbox-secondary ${!SEARCHABLE_TYPES.has(f.type) ? "opacity-40" : ""}`}
+              disabled={!SEARCHABLE_TYPES.has(f.type)}
+              title={SEARCHABLE_TYPES.has(f.type) ? t("Default search field") : t("Only text-like fields can be searched")}
+              checked={!!f.supportDefaultSearch}
+              onChange={(e) => updateField(f._id!, { supportDefaultSearch: e.target.checked })}
             />
           </div>
           <div className="flex-1" />
