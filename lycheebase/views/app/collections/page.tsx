@@ -343,7 +343,7 @@ export default function CollectionsPage() {
               field_name: f.name.trim(),
               required: f.required,
               unique: f.unique,
-              support_default_search: f.supportDefaultSearch || undefined,
+              support_default_search: f.supportDefaultSearch ?? undefined,
             });
           }
         }
