@@ -163,6 +163,7 @@ def _cast(sql_type: str) -> str:
 FIELD_TYPES: dict[str, FieldTypeDef] = {
     # SnackBase originals
     "text": FieldTypeDef("TEXT", validate=_string),
+    "varchar": FieldTypeDef("VARCHAR(255)", validate=_string),  # length via options.max_length
     "number": FieldTypeDef("DOUBLE PRECISION", validate=_number),
     "boolean": FieldTypeDef("BOOLEAN", validate=_boolean),
     "datetime": FieldTypeDef("TIMESTAMP WITH TIME ZONE", validate=_datetime),

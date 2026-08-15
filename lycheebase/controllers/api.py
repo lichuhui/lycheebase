@@ -46,6 +46,8 @@ class FieldDef(BaseModel):
     type: str
     label: str | None = None
     tips: str | None = None
+    max_length: int | None = None
+    pattern: str | None = None
     required: bool = False
     unique: bool = False
     default: Any | None = None
@@ -262,6 +264,21 @@ def _as_http_error(exc: Exception) -> HTTPException:
     return HTTPException(status_code=500, detail=str(exc))
 
 
+def _json_options(value: Any) -> dict | None:
+    """Normalize options JSONB — asyncpg/iceaxe may hand it back as a JSON string."""
+    import json
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except (json.JSONDecodeError, TypeError):
+            return None
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Collections
 # ---------------------------------------------------------------------------
@@ -329,7 +346,7 @@ async def api_list_collections(
                     "tips": row.get("tips"),
                     "required": row["required"],
                     "unique": row["unique"],
-                    "options": row["options"],
+                    "options": _json_options(row["options"]),
                 }
             )
     payload = []

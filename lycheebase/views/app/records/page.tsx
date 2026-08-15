@@ -9,7 +9,7 @@ type Collection = {
   id: string;
   name: string;
   physical_table: string;
-  fields: Array<{ name: string; type: string; label?: string | null; tips?: string | null; required?: boolean }>;
+  fields: Array<{ name: string; type: string; label?: string | null; tips?: string | null; required?: boolean; options?: Record<string, unknown> }>;
 };
 
 type RecordRow = Record<string, unknown> & { id: string };
@@ -68,6 +68,24 @@ export default function RecordsPage() {
     for (const field of selected?.fields ?? []) {
       const raw = form[field.name];
       if (raw === undefined || raw === "") continue;
+      if (field.type === "varchar") {
+        const maxLength = field.options?.max_length ? Number(field.options.max_length) : 255;
+        if (raw.length > maxLength) {
+          setError(t('Field "{name}" exceeds max length {n}', { name: field.label || camelize(field.name), n: maxLength }));
+          return;
+        }
+        const pattern = field.options?.pattern as string | undefined;
+        if (pattern) {
+          try {
+            if (!new RegExp(pattern).test(raw)) {
+              setError(t('Field "{name}" does not match pattern', { name: field.label || camelize(field.name) }));
+              return;
+            }
+          } catch {
+            // invalid pattern on the field definition — skip client-side check, server will enforce
+          }
+        }
+      }
       if (jsonTypes.has(field.type)) {
         try {
           data[field.name] = JSON.parse(raw);
@@ -212,6 +230,7 @@ export default function RecordsPage() {
                 className="input input-bordered w-full rounded-xl font-mono"
                 value={form[field.name] ?? ""}
                 placeholder={jsonTypes.has(field.type) ? "JSON" : field.type}
+                maxLength={field.type === "varchar" ? (field.options?.max_length ? Number(field.options.max_length) : 255) : undefined}
                 onChange={(e) => setForm({ ...form, [field.name]: e.target.value })}
               />
             </div>

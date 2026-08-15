@@ -15,6 +15,8 @@ type Field = {
   type: string;
   label?: string;
   tips?: string;
+  maxLength?: string;
+  pattern?: string;
   required: boolean;
   unique: boolean;
   indexed?: boolean;
@@ -40,9 +42,9 @@ type Collection = {
   fields?: Array<{ name: string; type: string; field_type?: string; label?: string | null; tips?: string | null; required: boolean; unique: boolean; options?: Record<string, unknown> }>;
 };
 
-const UPPER_TYPES = ["TEXT", "NUMBER", "BOOLEAN", "DATETIME", "DATE", "EMAIL", "URL", "JSON", "JSONB", "FILE", "INET", "CIDR", "MACADDR", "MACADDR8", "UUID", "MONEY", "BIT", "INTERVAL", "XML", "INT4RANGE", "NUMRANGE", "TSRANGE", "TSTZRANGE", "DATERANGE", "TSVECTOR", "TSQUERY", "REFERENCE", "COMPUTED"];
+const UPPER_TYPES = ["TEXT", "VARCHAR", "NUMBER", "BOOLEAN", "DATETIME", "DATE", "EMAIL", "URL", "JSON", "JSONB", "FILE", "INET", "CIDR", "MACADDR", "MACADDR8", "UUID", "MONEY", "BIT", "INTERVAL", "XML", "INT4RANGE", "NUMRANGE", "TSRANGE", "TSTZRANGE", "DATERANGE", "TSVECTOR", "TSQUERY", "REFERENCE", "COMPUTED"];
 const TYPE_LABELS: Record<string, string> = {
-  TEXT: "Text", NUMBER: "Number", BOOLEAN: "Boolean", DATE: "Date", DATETIME: "Datetime",
+  TEXT: "Text", VARCHAR: "Varchar", NUMBER: "Number", BOOLEAN: "Boolean", DATE: "Date", DATETIME: "Datetime",
   EMAIL: "Email", URL: "URL", JSON: "JSON", JSONB: "JSONB", FILE: "File",
   INET: "INET", CIDR: "CIDR", MACADDR: "MACADDR", MACADDR8: "MACADDR8", UUID: "UUID",
   MONEY: "Money", BIT: "Bit", INTERVAL: "Interval", XML: "XML",
@@ -195,6 +197,8 @@ export default function CollectionsPage() {
         type: toUpper(f.type || f.field_type || "TEXT"),
         label: f.label ?? "",
         tips: f.tips ?? "",
+        maxLength: f.options?.max_length != null ? String(f.options.max_length) : "",
+        pattern: f.options?.pattern ? String(f.options.pattern) : "",
         required: f.required,
         unique: f.unique,
         defaultValue: f.options?.default_value != null ? String(f.options.default_value) : "",
@@ -316,6 +320,7 @@ export default function CollectionsPage() {
               unique: f.unique,
               default: f.defaultValue || undefined,
               options: {
+                ...(f.type === "VARCHAR" ? { max_length: f.maxLength ? Number(f.maxLength) : undefined, pattern: f.pattern?.trim() || undefined } : {}),
                 ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete } : {}),
                 ...(f.type === "COMPUTED" ? { expression: f.expression, return_type: f.returnType } : {}),
               },
@@ -348,6 +353,7 @@ export default function CollectionsPage() {
             unique: f.unique,
             default: f.defaultValue || undefined,
             options: {
+              ...(f.type === "VARCHAR" ? { max_length: f.maxLength ? Number(f.maxLength) : undefined, pattern: f.pattern?.trim() || undefined } : {}),
               ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete } : {}),
               ...(f.type === "COMPUTED" ? { expression: f.expression, return_type: f.returnType } : {}),
             },
@@ -626,6 +632,37 @@ export default function CollectionsPage() {
                 onChange={(e) => updateField(f._id!, { tips: e.target.value })}
               />
               <p className="text-xs text-base-content/50 mt-1.5">{t("Shown as a tooltip next to the label when adding a record.")}</p>
+            </div>
+          </div>
+        ) : null}
+        {open && f.type === "VARCHAR" ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4 px-4 pb-1 pt-2 ml-9">
+            <div>
+              <label className="text-sm font-medium">
+                {t("Max length")} <span className="text-base-content/40 font-normal">({t("optional, default 255")})</span>
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={65535}
+                placeholder="255"
+                className="input input-bordered input-sm rounded-xl w-full mt-2 font-mono"
+                value={f.maxLength ?? ""}
+                onChange={(e) => updateField(f._id!, { maxLength: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">
+                {t("Pattern")} <span className="text-base-content/40 font-normal">({t("optional regex")})</span>
+              </label>
+              <input
+                type="text"
+                placeholder='^[A-Z]{3}\d{2}$'
+                className="input input-bordered input-sm rounded-xl w-full mt-2 font-mono"
+                value={f.pattern ?? ""}
+                onChange={(e) => updateField(f._id!, { pattern: e.target.value })}
+              />
+              <p className="text-xs text-base-content/50 mt-1.5">{t("Full-match regex enforced in record forms and the API.")}</p>
             </div>
           </div>
         ) : null}

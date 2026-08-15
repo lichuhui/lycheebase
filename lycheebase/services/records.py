@@ -56,6 +56,29 @@ class RecordService:
             result[row["name"]] = options or {}
         return result
 
+    async def field_meta(self, collection_id: str) -> dict[str, dict]:
+        """Column name -> {max_length, pattern} for varchar validation."""
+        rows = await self.db.conn.fetch(
+            "SELECT name, field_type, options FROM collection_field WHERE collection_id = $1",
+            collection_id,
+        )
+        meta: dict[str, dict] = {}
+        for row in rows:
+            if row["field_type"] != "varchar":
+                continue
+            opts = row["options"] or {}
+            if isinstance(opts, str):
+                try:
+                    opts = json.loads(opts)
+                except json.JSONDecodeError:
+                    opts = {}
+            meta[row["name"]] = {
+                "max_length": int(opts["max_length"]) if opts.get("max_length") else 255,
+                "pattern": opts.get("pattern"),
+            }
+        return meta
+        return result
+
     async def computed_fields(self, collection_id: str) -> dict[str, str]:
         """Computed field name -> validated SQL expression map."""
         rows = await self.db.conn.fetch(
@@ -287,7 +310,10 @@ class RecordService:
     # -- write -------------------------------------------------------------
 
     async def _validate_record_data(
-        self, field_types: dict[str, str], data: dict[str, Any]
+        self,
+        field_types: dict[str, str],
+        data: dict[str, Any],
+        meta: dict[str, dict] | None = None,
     ) -> dict[str, Any]:
         """Validate/normalize write values; rejects unknown columns."""
         unknown = set(data) - set(field_types)
@@ -298,14 +324,29 @@ class RecordService:
             raise QueryError(
                 f"cannot write to computed fields: {sorted(set(data) & computed)}"
             )
-        return {
-            name: (
-                value  # explicit null is fine; NOT NULL columns reject it at the DB
-                if value is None
-                else validate_value(field_types[name], value)
-            )
-            for name, value in data.items()
-        }
+        normalized: dict[str, Any] = {}
+        for name, value in data.items():
+            if value is None:
+                normalized[name] = None
+                continue
+            ftype = field_types[name]
+            normalized[name] = validate_value(ftype, value)
+            if ftype == "varchar" and isinstance(value, str) and meta:
+                m = meta.get(name) or {}
+                max_length = m.get("max_length")
+                if max_length and len(value) > max_length:
+                    raise QueryError(
+                        f"field {name!r}: exceeds max length {max_length}"
+                    )
+                pattern = m.get("pattern")
+                if pattern:
+                    import re
+
+                    if not re.fullmatch(pattern, value):
+                        raise QueryError(
+                            f"field {name!r}: does not match pattern {pattern!r}"
+                        )
+        return normalized
 
     async def create_record(
         self,
@@ -319,7 +360,8 @@ class RecordService:
         await self._set_account_context(account_id)
         field_types = await self.field_types(collection.id)
         await self._check_write_fields(collection, "create", data, viewer)
-        normalized = await self._validate_record_data(field_types, data)
+        meta = await self.field_meta(collection.id)
+        normalized = await self._validate_record_data(field_types, data, meta)
 
         record_id = str(ULID())
         insert_data: dict[str, Any] = {
@@ -384,7 +426,9 @@ class RecordService:
         for data in records:
             await self._check_write_fields(collection, "create", data, viewer)
             normalized_all.append(
-                await self._validate_record_data(field_types, data)
+                await self._validate_record_data(
+            field_types, data, await self.field_meta(collection.id)
+        )
             )
 
         columns = ["id", "account_id", "created_by", "updated_by"]
@@ -459,7 +503,8 @@ class RecordService:
         await self._set_account_context(account_id)
         field_types = await self.field_types(collection.id)
         await self._check_write_fields(collection, "update", data, viewer)
-        normalized = await self._validate_record_data(field_types, data)
+        meta = await self.field_meta(collection.id)
+        normalized = await self._validate_record_data(field_types, data, meta)
 
         sets: list[str] = []
         params: list[Any] = []
@@ -854,7 +899,8 @@ class RecordService:
         await self._set_account_context(account_id)
         field_types = await self.all_field_types(collection.id)
         await self._check_write_fields(collection, "update", data, viewer)
-        normalized = await self._validate_record_data(field_types, data)
+        meta = await self.field_meta(collection.id)
+        normalized = await self._validate_record_data(field_types, data, meta)
         sets: list[str] = []
         params: list[Any] = []
         for name, value in normalized.items():

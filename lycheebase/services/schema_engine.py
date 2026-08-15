@@ -94,6 +94,27 @@ def _validate_field_defs(fields: Sequence[dict[str, Any]]) -> list[dict[str, Any
                     f"reference field {name!r} requires options.collection"
                 )
             validate_identifier(target, "reference collection")
+        if field_type == "varchar":
+            # max_length / pattern may arrive top-level (FieldDef) or in options
+            raw_options = field.get("options") or {}
+            merged = dict(raw_options)
+            max_length = field.get("max_length") or raw_options.get("max_length")
+            pattern = field.get("pattern") or raw_options.get("pattern")
+            if max_length is not None:
+                try:
+                    max_length = int(max_length)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(f"varchar field {name!r}: max_length must be an integer") from exc
+                if not 1 <= max_length <= 65535:
+                    raise ValueError(f"varchar field {name!r}: max_length must be between 1 and 65535")
+                merged["max_length"] = max_length
+            if pattern:
+                try:
+                    re.compile(pattern)
+                except re.error as exc:
+                    raise ValueError(f"varchar field {name!r}: invalid pattern {pattern!r}: {exc}") from exc
+                merged["pattern"] = pattern
+            field = {**field, "options": merged}
         normalized.append(
             {
                 "name": name,
@@ -148,7 +169,11 @@ _ALLOWED_COMPUTED_FUNCS = frozenset(
 
 def _column_def(field: dict[str, Any], with_default: bool = False) -> str:
     definition = get_field_type(field["type"])
-    parts = [f'"{field["name"]}"', definition.sql]
+    sql_type = definition.sql
+    if field["type"] == "varchar":
+        max_length = int((field.get("options") or {}).get("max_length") or 255)
+        sql_type = f"VARCHAR({max_length})"
+    parts = [f'"{field["name"]}"', sql_type]
     if field["required"]:
         parts.append("NOT NULL")
     if field["unique"]:
