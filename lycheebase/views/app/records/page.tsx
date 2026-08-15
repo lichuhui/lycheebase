@@ -486,29 +486,21 @@ export default function RecordsPage() {
       <ErrorNote message={error} />
       <div className="flex h-[calc(100vh-156px)] flex-col overflow-hidden -mx-4 -mt-2">
 
-        <div className="flex-none flex items-center gap-3 px-6 py-4 border-b border-base-300">
-          {selected ? (
-            <div className="flex items-baseline gap-2 shrink-0">
-              <h2 className="text-lg font-bold">{selected.display_name || selected.name}</h2>
-              <span className="badge badge-ghost badge-sm text-base-content/50 font-mono">{selected.name}</span>
-              {selected.data_source === "system" ? (
-                <span className="badge badge-sm badge-info">System</span>
-              ) : null}
-            </div>
-          ) : null}
-          <div className="flex-1" />
-          <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={openCreate}>
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-            {t("Create record")}
-          </button>
-        </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto p-6">
           <Card
+            bodyClassName="p-0"
             title={
-              <div className="flex items-center gap-2 w-full">
+              <div className="flex items-center gap-3 w-full">
+                {selected ? (
+                  <div className="flex items-baseline gap-2 shrink-0">
+                    <h2 className="text-base font-bold">{selected.display_name || selected.name}</h2>
+                    <span className="badge badge-ghost badge-sm text-base-content/50 font-mono">{selected.name}</span>
+                    {selected.data_source === "system" ? (
+                      <span className="badge badge-sm badge-info">System</span>
+                    ) : null}
+                  </div>
+                ) : null}
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/50 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                 </svg>
@@ -520,12 +512,19 @@ export default function RecordsPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
+                <div className="flex-1" />
+                <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={openCreate}>
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                  </svg>
+                  {t("Create record")}
+                </button>
               </div>
             }
           >
             {/* 过滤器区（搜索框下方） */}
             {selected ? (
-              <div className="flex items-center gap-2 flex-wrap px-6 py-2.5 border-b border-base-200">
+              <div className="flex items-center gap-2 flex-wrap px-5 py-1.5 border-b border-base-200">
                 <div className="relative">
                   <button
                     type="button"
@@ -673,6 +672,7 @@ export default function RecordsPage() {
                 </button>
               </div>
             ) : null}
+              <div className="p-6">
             {records.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="table">
@@ -825,6 +825,7 @@ export default function RecordsPage() {
                 <button type="button" className="join-item btn btn-sm" disabled={curPage >= totalPages} onClick={() => gotoPage(curPage + 1)}>{t("Next")} ›</button>
               </div>
             </div>
+              </div>
           </Card>
         </div>
       </div>

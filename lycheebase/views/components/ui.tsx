@@ -88,7 +88,8 @@ export function Card({
   actions,
   children,
   className,
-}: { title?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  bodyClassName,
+}: { title?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string; bodyClassName?: string }) {
   return (
     <div className={cn("card border border-base-300 bg-base-100", className)}>
       {title ? (
@@ -97,7 +98,7 @@ export function Card({
           {actions ? <div className="flex items-center gap-2 flex-none">{actions}</div> : null}
         </div>
       ) : null}
-      <div className="card-body">{children}</div>
+      <div className={cn("card-body", bodyClassName)}>{children}</div>
     </div>
   );
 }
