@@ -21,6 +21,8 @@ _OPERATORS: dict[str, str] = {
     "not_in": "!= ALL",
     "like": "LIKE",
     "ilike": "ILIKE",
+    "not_ilike": "NOT ILIKE",
+    "between": "BETWEEN",
     "contains": "@>",
     "is_null": "IS NULL",
     "is_not_null": "IS NOT NULL",
@@ -43,6 +45,10 @@ def _coerce_filter_value(field_type: str, op: str, value: Any) -> Any:
             raise QueryError(f"{op} requires a list value")
         if op == "not_in" and not value:
             raise QueryError("not_in requires a non-empty list")
+        return [validate_value(field_type, v) for v in value]
+    if op == "between":
+        if not isinstance(value, list) or len(value) != 2:
+            raise QueryError("between requires [min, max]")
         return [validate_value(field_type, v) for v in value]
     return validate_value(field_type, value)
 
@@ -95,6 +101,9 @@ def compile_filter(
         return f"{quoted} {_OPERATORS[operator]}"
 
     normalized = _coerce_filter_value(field_type, operator, spec.get("value"))
+    if operator == "between":
+        params.extend(normalized)
+        return f"{quoted} BETWEEN ${len(params) - 1} AND ${len(params)}"
     params.append(normalized)
     param = f"${len(params)}"
 

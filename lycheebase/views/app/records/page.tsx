@@ -1,4 +1,7 @@
-// Records Browser: pick a collection, search/browse/create/edit/delete records (M5).
+// Records Browser: browse/search/filter records per collection (M5+).
+// - 显示规则：默认隐藏 id；reference 字段显示关联名称（expand）；时间统一 YYYY-MM-DD HH:MM:SS
+// - 动态过滤器：任意字段 + 按类型生成操作符（文本 等于/包含/不包含/空/非空；数字 比较/范围；时间 比较/区间）
+// - 列设置：显示/隐藏 + 固定列；每列排序
 import { useEffect, useRef, useState } from "react";
 import { Card, ConsoleShell, ErrorNote, Label, Modal } from "../../components/ui";
 import { apiPost } from "../../lib/api";
@@ -17,7 +20,47 @@ type Collection = {
 
 type RecordRow = Record<string, unknown> & { id: string };
 
-const SEARCHABLE_TYPES = new Set(["text", "varchar", "email", "url", "reference", "xml", "tsvector"]);
+type ColDef = { key: string; label: string; type: string; visible: boolean; pinned: boolean };
+type FilterRow = { id: number; field: string; op: string; value: string };
+
+// 系统列（id 默认隐藏；关联字段 expand 显示名称；时间统一格式）
+const SYSTEM_COLS: { name: string; label: string; type: string }[] = [
+  { name: "id", label: "ID", type: "id" },
+  { name: "account_id", label: "Account", type: "reference" },
+  { name: "created_by", label: "Created by", type: "reference" },
+  { name: "created_at", label: "Created at", type: "datetime" },
+  { name: "updated_by", label: "Updated by", type: "reference" },
+  { name: "updated_at", label: "Updated at", type: "datetime" },
+];
+
+// 字段类型 → 可用操作符（值对比类型按字段类型动态生成）
+const OP_BY_GROUP: Record<string, [string, string][]> = {
+  text: [
+    ["eq", "等于"], ["ilike", "包含"], ["not_ilike", "不包含"], ["is_null", "为空"], ["is_not_null", "非空"],
+  ],
+  number: [
+    ["eq", "等于"], ["gt", "大于"], ["gte", "大于等于"], ["lt", "小于"], ["lte", "小于等于"],
+    ["between", "范围"], ["is_null", "为空"], ["is_not_null", "非空"],
+  ],
+  time: [
+    ["eq", "等于"], ["gt", "大于"], ["gte", "大于等于"], ["lt", "小于"], ["lte", "小于等于"],
+    ["between", "范围"], ["is_null", "为空"], ["is_not_null", "非空"],
+  ],
+  boolean: [["eq", "等于"], ["is_null", "为空"], ["is_not_null", "非空"]],
+  ref: [["eq", "等于"], ["ne", "不等于"], ["is_null", "为空"], ["is_not_null", "非空"]],
+  json: [["contains", "包含"], ["is_null", "为空"], ["is_not_null", "非空"]],
+};
+
+const typeGroup = (type: string) => {
+  if (["text", "varchar", "email", "url", "xml", "tsvector"].includes(type)) return "text";
+  if (["number", "integer", "float", "decimal", "bigint", "smallint", "double"].includes(type)) return "number";
+  if (["datetime", "date", "time", "timestamp", "timestamptz"].includes(type)) return "time";
+  if (type === "boolean") return "boolean";
+  if (["reference", "uuid"].includes(type)) return "ref";
+  return "json";
+};
+
+const isNullOp = (op: string) => op === "is_null" || op === "is_not_null";
 
 export default function RecordsPage() {
   const { t } = useI18n();
@@ -25,56 +68,91 @@ export default function RecordsPage() {
   const [collections, setCollections] = useState<Collection[]>([]);
   const [collectionId, setCollectionId] = useState("");
   const [records, setRecords] = useState<RecordRow[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<FilterRow[]>([]);
+  const filterSeq = useRef(0);
+  const [columns, setColumns] = useState<ColDef[]>([]);
+  const [colPanel, setColPanel] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [orderBy, setOrderBy] = useState("id");
+  const [orderDir, setOrderDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [modalOpen, setModalOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const selected = collections.find((c) => c.id === collectionId);
 
   const camelize = (s: string) => s.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 
-  const headerLabel = (key: string) => {
-    const f = selected?.fields?.find((x) => x.name === key);
-    if (f?.label) return f.label;
-    if (f) return camelize(f.name);
-    return key;
-  };
+  const filterableFields = [
+    ...(selected?.fields ?? []).map((f) => ({ key: f.name, label: f.label || camelize(f.name), type: f.type })),
+    ...SYSTEM_COLS.map((c) => ({ key: c.name, label: c.label, type: c.type })),
+  ];
 
-  const buildFilters = (kw: string) => {
-    const trimmed = kw.trim();
-    if (!trimmed || !selected) return undefined;
-    const children = (selected.fields ?? [])
-      .filter((f) => SEARCHABLE_TYPES.has(f.type))
-      .map((f) => ({ field: f.name, op: "ilike", value: `%${trimmed}%` }));
-    if (children.length === 0) return undefined;
-    return children.length === 1 ? children[0] : { op: "or", children };
+  // 集合切换 → 重置列设置（显示全部非 id 列）
+  useEffect(() => {
+    if (!selected) return;
+    setColumns([
+      ...selected.fields.map((f) => ({
+        key: f.name,
+        label: f.label || camelize(f.name),
+        type: f.type,
+        visible: true,
+        pinned: false,
+      })),
+      ...SYSTEM_COLS.filter((c) => c.name !== "id").map((c) => ({
+        key: c.name,
+        label: c.label,
+        type: c.type,
+        visible: true,
+        pinned: false,
+      })),
+    ]);
+    setFilters([]);
+    setOrderBy("id");
+    setOrderDir("asc");
+  }, [selected]);
+
+  const buildFilters = () => {
+    const active = filters.filter(
+      (f) => f.field && f.op && (isNullOp(f.op) || f.value.trim() !== ""),
+    );
+    if (active.length === 0) return undefined;
+    const children = active.map((f) => {
+      if (f.op === "between") {
+        const parts = f.value.split(",").map((s) => s.trim());
+        return { field: f.field, op: "between", value: parts.length >= 2 ? parts.slice(0, 2) : [parts[0], parts[0]] };
+      }
+      if (f.op === "ilike" || f.op === "not_ilike") return { field: f.field, op: f.op, value: `%${f.value}%` };
+      return { field: f.field, op: f.op, value: f.value };
+    });
+    return children.length === 1 ? children[0] : { op: "and", children };
   };
 
   // ponytail: 全量拉取（list API limit ≤ 1000，循环 cursor）以支持页码分页；
   // 数据量超千的集合未来需要服务端 offset 分页。
-  const loadAll = async (kw?: string) => {
+  const loadAll = async () => {
     if (!collectionId) return;
-    const filters = buildFilters(kw ?? search);
+    const filtersSpec = buildFilters();
+    const expandRefs = [
+      ...(selected?.fields ?? []).filter((f) => f.type === "reference").map((f) => f.name),
+      "account_id", "created_by", "updated_by",
+    ];
     const all: RecordRow[] = [];
     let cursor: string | undefined;
     try {
       for (;;) {
         const r = await apiPost<{ records: RecordRow[]; next_cursor: string | null }>(
           `/api/v1/collections/${collectionId}/records/list`,
-          { limit: 1000, cursor, filters },
+          { limit: 1000, cursor, filters: filtersSpec, expand: expandRefs, order_by: orderBy, order: orderDir },
         );
         all.push(...r.records);
         if (!r.next_cursor) break;
         cursor = r.next_cursor;
       }
       setRecords(all);
-      setNextCursor(null);
       setPage(1);
     } catch (err) {
       setError((err as Error).message);
@@ -93,9 +171,10 @@ export default function RecordsPage() {
   }, []);
 
   useEffect(() => {
-    if (collectionId) loadAll("");
+    if (collectionId) loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collectionId]);
+  }, [collectionId, orderBy, orderDir]);
+
   // 客户端导航（侧边栏集合子项点击 pushState+popstate）：URL 变化 → 切换集合，不整页刷新
   useEffect(() => {
     const onPop = () => {
@@ -103,35 +182,32 @@ export default function RecordsPage() {
       const target = collections.find((c) => c.name === name);
       if (target) {
         setCollectionId(target.id);
-        setSearch("");
+        setFilters([]);
       }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [collections]);
 
+  // 过滤器变化 → 300ms 防抖重新加载
   useEffect(() => {
-    if (searchTimer.current) clearTimeout(searchTimer.current);
-    searchTimer.current = setTimeout(() => {
-      if (collectionId) loadAll(search);
-    }, 300);
-    return () => {
-      if (searchTimer.current) clearTimeout(searchTimer.current);
-    };
+    if (!collectionId) return;
+    const timer = setTimeout(() => loadAll(), 300);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
+  }, [filters]);
 
   // 暴露客户端刷新（标签栏刷新按钮 / 菜单"刷新当前"调用，避免整页重载）
   useEffect(() => {
     const refresh = () => {
-      if (collectionId) loadAll(search);
+      if (collectionId) loadAll();
     };
     (window as unknown as Record<string, unknown> & { __lbRefreshTab?: () => void }).__lbRefreshTab = refresh;
     return () => {
       (window as unknown as Record<string, unknown> & { __lbRefreshTab?: () => void }).__lbRefreshTab = undefined;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collectionId, search]);
+  }, [collectionId, orderBy, orderDir, filters]);
 
   const jsonTypes = new Set(["json", "jsonb", "file"]);
 
@@ -209,7 +285,7 @@ export default function RecordsPage() {
       setForm({});
       setModalOpen(false);
       setError("");
-      loadAll(search);
+      loadAll();
     } catch (err) {
       setError((err as Error).message);
     }
@@ -232,10 +308,50 @@ export default function RecordsPage() {
   const pageSlice = records.slice(start, start + pageSize);
   const gotoPage = (p: number) => setPage(Math.max(1, Math.min(p, totalPages)));
 
-  const formatCell = (value: unknown) => {
-    if (typeof value === "object" && value !== null) return JSON.stringify(value);
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+  const formatCell = (value: unknown, type: string) => {
+    if (value === null || value === undefined) return "—";
+    if (typeof value === "object") {
+      const o = value as Record<string, unknown>;
+      // reference expand 对象 → 取名称字段（display_name/name/email/常见业务名），
+      // 否则第一个字符串值（排除 id/account_id）
+      for (const k of ["display_name", "name", "email", "device_name", "account_name", "title", "full_name"]) {
+        if (typeof o[k] === "string") return o[k];
+      }
+      const first = Object.entries(o).find(([k, v]) => typeof v === "string" && !["id", "account_id"].includes(k));
+      if (first) return String(first[1]);
+      return JSON.stringify(value).slice(0, 60);
+    }
+    if (typeof value === "string" && ["datetime", "timestamp", "timestamptz"].includes(type)) {
+      const d = new Date(value);
+      if (!Number.isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+      }
+    }
+    if (typeof value === "string" && type === "date") {
+      return value.slice(0, 10);
+    }
     return String(value).slice(0, 60);
   };
+
+  const toggleSort = (key: string) => {
+    if (orderBy === key) setOrderDir(orderDir === "asc" ? "desc" : "asc");
+    else {
+      setOrderBy(key);
+      setOrderDir("asc");
+    }
+  };
+
+  const addFilter = () => {
+    const f = filterableFields[0];
+    setFilters((prev) => [
+      ...prev,
+      { id: ++filterSeq.current, field: f?.key ?? "", op: OP_BY_GROUP[typeGroup(f?.type ?? "text")][0][0], value: "" },
+    ]);
+  };
+  const updateFilter = (id: number, patch: Partial<FilterRow>) =>
+    setFilters((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+  const removeFilter = (id: number) => setFilters((prev) => prev.filter((f) => f.id !== id));
 
   return (
     <ConsoleShell active="/records">
@@ -252,14 +368,133 @@ export default function RecordsPage() {
               ) : null}
             </div>
           ) : null}
-          <input
-            type="text"
-            className="input input-bordered input-sm rounded-xl flex-1 max-w-md"
-            placeholder={t("Search records…")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
           <div className="flex-1" />
+          {/* 过滤器构建器 */}
+          <div className="relative">
+            <button
+              type="button"
+              className={`btn btn-outline rounded-xl btn-sm ${filters.length ? "btn-neutral" : ""}`}
+              title={t("Filters")}
+              onClick={() => { setFiltersOpen(!filtersOpen); setColPanel(false); }}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
+              </svg>
+              {t("Filters")}
+              {filters.length ? <span className="badge badge-sm">{filters.length}</span> : null}
+            </button>
+            {/* 过滤器面板 */}
+            {filtersOpen ? (
+              <div className="absolute end-0 top-full mt-2 card bg-base-100 w-[32rem] shadow-xl border border-base-300 z-50 p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-semibold">{t("Filters")}</span>
+                  <button type="button" className="btn btn-xs btn-neutral rounded-lg" onClick={addFilter}>
+                    + {t("Add filter")}
+                  </button>
+                </div>
+                {filters.length === 0 ? (
+                  <p className="text-sm text-base-content/50 py-2">{t("No filters yet.")}</p>
+                ) : (
+                  <div className="space-y-2">
+                    {filters.map((f) => {
+                      const fieldMeta = filterableFields.find((x) => x.key === f.field);
+                      const group = typeGroup(fieldMeta?.type ?? "text");
+                      return (
+                        <div key={f.id} className="flex items-center gap-2">
+                          <select
+                            className="select select-bordered select-sm rounded-lg w-44"
+                            value={f.field}
+                            onChange={(e) => {
+                              const meta = filterableFields.find((x) => x.key === e.target.value);
+                              updateFilter(f.id, { field: e.target.value, op: OP_BY_GROUP[typeGroup(meta?.type ?? "text")][0][0] });
+                            }}
+                          >
+                            {filterableFields.map((x) => (
+                              <option key={x.key} value={x.key}>{x.label}</option>
+                            ))}
+                          </select>
+                          <select
+                            className="select select-bordered select-sm rounded-lg w-28"
+                            value={f.op}
+                            onChange={(e) => updateFilter(f.id, { op: e.target.value })}
+                          >
+                            {OP_BY_GROUP[group].map(([op, label]) => (
+                              <option key={op} value={op}>{label}</option>
+                            ))}
+                          </select>
+                          {!isNullOp(f.op) ? (
+                            <input
+                              type="text"
+                              className="input input-bordered input-sm rounded-lg flex-1 font-mono"
+                              placeholder={f.op === "between" ? "min, max" : ""}
+                              value={f.value}
+                              onChange={(e) => updateFilter(f.id, { value: e.target.value })}
+                            />
+                          ) : (
+                            <div className="flex-1" />
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs btn-square"
+                            title={t("Delete")}
+                            onClick={() => removeFilter(f.id)}
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                            </svg>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </div>
+          {/* 列设置 */}
+          <div className="relative">
+            <button
+              type="button"
+              className="btn btn-outline rounded-xl btn-sm"
+              title={t("Columns")}
+              onClick={() => { setColPanel(!colPanel); setFiltersOpen(false); }}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
+              </svg>
+              {t("Columns")}
+            </button>
+            {colPanel ? (
+              <div className="absolute end-0 top-full mt-2 card bg-base-100 w-72 shadow-xl border border-base-300 z-50 p-3 max-h-96 overflow-y-auto">
+                <div className="text-sm font-semibold mb-2 px-1">{t("Columns")}</div>
+                {columns.map((c) => (
+                  <div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60">
+                    <input
+                      type="checkbox"
+                      className="checkbox checkbox-sm"
+                      checked={c.visible}
+                      onChange={() =>
+                        setColumns((cols) => cols.map((x) => (x.key === c.key ? { ...x, visible: !x.visible } : x)))
+                      }
+                    />
+                    <span className="flex-1 text-sm truncate">{c.label}</span>
+                    <button
+                      type="button"
+                      className={`btn btn-ghost btn-xs btn-square ${c.pinned ? "text-primary" : "text-base-content/40"}`}
+                      title={t("Pin column")}
+                      onClick={() =>
+                        setColumns((cols) => cols.map((x) => (x.key === c.key ? { ...x, pinned: !x.pinned } : x)))
+                      }
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z" />
+                      </svg>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
           <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={openCreate}>
             <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -280,8 +515,19 @@ export default function RecordsPage() {
                 <table className="table">
                   <thead>
                     <tr>
-                      {Object.keys(pageSlice[0]).map((key) => (
-                        <th key={key}>{headerLabel(key)}</th>
+                      {columns.filter((c) => c.visible).map((c) => (
+                        <th
+                          key={c.key}
+                          className={`${c.pinned ? "lb-col-pin" : ""} cursor-pointer select-none whitespace-nowrap`}
+                          onClick={() => toggleSort(c.key)}
+                        >
+                          {c.label}
+                          {orderBy === c.key ? (
+                            <span className="ml-1 text-primary">{orderDir === "asc" ? "↑" : "↓"}</span>
+                          ) : (
+                            <span className="ml-1 opacity-30">↕</span>
+                          )}
+                        </th>
                       ))}
                       <th className="w-24">{t("Actions")}</th>
                     </tr>
@@ -289,9 +535,9 @@ export default function RecordsPage() {
                   <tbody>
                     {pageSlice.map((record) => (
                       <tr key={record.id}>
-                        {Object.entries(record).map(([key, value]) => (
-                          <td key={key} className="font-mono text-sm text-base-content/70">
-                            {formatCell(value)}
+                        {columns.filter((c) => c.visible).map((c) => (
+                          <td key={c.key} className={`${c.pinned ? "lb-col-pin" : ""} font-mono text-sm text-base-content/70 whitespace-nowrap`}>
+                            {formatCell(record[c.key], c.type)}
                           </td>
                         ))}
                         <td className="whitespace-nowrap">

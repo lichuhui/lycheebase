@@ -102,11 +102,11 @@ class RecordService:
     async def all_field_types(self, collection_id: str) -> dict[str, str]:
         return {
             "id": "text",
-            "account_id": "text",
-            "created_by": "text",
+            "account_id": "reference",
+            "created_by": "reference",
             "created_at": "datetime",
             "updated_at": "datetime",
-            "updated_by": "text",
+            "updated_by": "reference",
             **(await self.field_types(collection_id)),
         }
 
@@ -1056,6 +1056,36 @@ class RecordService:
         options = await self.field_options(collection.id)
         for field in expand:
             if field not in field_types or field_types[field] != "reference":
+                continue
+            # 系统 reference 字段：created_by/updated_by → user 表；account_id → account 表
+            if field in ("created_by", "updated_by"):
+                ids = [row[field] for row in rows if row.get(field)]
+                if not ids:
+                    continue
+                target_rows = await self.db.conn.fetch(
+                    'SELECT id, email FROM "user" WHERE id = ANY($1)',
+                    ids,
+                )
+                by_id = {
+                    trow["id"]: {"id": trow["id"], "name": trow["email"]}
+                    for trow in target_rows
+                }
+                for row in rows:
+                    if row.get(field) in by_id:
+                        row[field] = by_id[row[field]]
+                continue
+            if field == "account_id":
+                ids = [row[field] for row in rows if row.get(field)]
+                if not ids:
+                    continue
+                target_rows = await self.db.conn.fetch(
+                    "SELECT id, name FROM account WHERE id = ANY($1)",
+                    ids,
+                )
+                by_id = {trow["id"]: {"id": trow["id"], "name": trow["name"]} for trow in target_rows}
+                for row in rows:
+                    if row.get(field) in by_id:
+                        row[field] = by_id[row[field]]
                 continue
             target_name = options.get(field, {}).get("collection")
             if not target_name:

@@ -870,3 +870,12 @@ main button:not(.btn):hover {
 .lb-content-full footer {
   display: none !important;
 }
+
+/* 记录表固定列（列设置面板 pin） */
+.lb-col-pin {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--color-base-100);
+  box-shadow: 2px 0 0 -1px var(--color-base-300);
+}
