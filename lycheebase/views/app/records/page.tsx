@@ -102,6 +102,8 @@ export default function RecordsPage() {
   const [columns, setColumns] = useState<ColDef[]>([]);
   const [colPanel, setColPanel] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [viewRecord, setViewRecord] = useState<RecordRow | null>(null);
   const [orderBy, setOrderBy] = useState("id");
   const [orderDir, setOrderDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
@@ -150,6 +152,7 @@ export default function RecordsPage() {
     (selected?.fields ?? []).filter(
       (f) => f.options?.support_default_search === true || (f.options?.support_default_search === undefined && SEARCHABLE_TYPES.has(f.type)),
     );
+
   // 搜索框 placeholder：根据支持模糊搜索的字段名称动态生成
   const searchPlaceholder = (() => {
     const sf = searchFields();
@@ -159,6 +162,8 @@ export default function RecordsPage() {
       fields: labels.join(" / ") + (sf.length > 4 ? " …" : ""),
     });
   })();
+  // 搜索框宽度随 placeholder 长度自适应（中文按 2ch 估算）
+  const phChars = [...searchPlaceholder].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 2 : 1), 0);
 
   const buildSearchFilters = (kw: string) => {
     const q = kw.trim();
@@ -381,6 +386,42 @@ export default function RecordsPage() {
   const pageSlice = records.slice(start, start + pageSize);
   const gotoPage = (p: number) => setPage(Math.max(1, Math.min(p, totalPages)));
 
+  // 全选 / 批量删除（当前页全选）
+  const pageIds = pageSlice.map((r) => r.id);
+  const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.has(id));
+  const toggleAll = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) pageIds.forEach((id) => next.delete(id));
+      else pageIds.forEach((id) => next.add(id));
+      return next;
+    });
+  };
+  const toggleOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const batchDelete = async () => {
+    const ids = [...selectedIds];
+    if (!ids.length) return;
+    if (!window.confirm(t("Delete {n} records?", { n: ids.length }))) return;
+    try {
+      // ponytail: 逐条删除（无批量端点），选中量通常很小
+      for (const id of ids) {
+        await apiPost(`/api/v1/collections/${collectionId}/records/delete`, { record_id: id });
+      }
+      setSelectedIds(new Set());
+      setError("");
+      loadAll();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
   // 固定列自动排到最左（pinned 优先，其余按原顺序）
   const displayCols = [
     ...columns.filter((c) => c.pinned && c.visible),
@@ -473,7 +514,8 @@ export default function RecordsPage() {
                 </svg>
                 <input
                   type="text"
-                  className="input input-bordered input-sm rounded-xl w-96"
+                  className="input input-bordered input-sm rounded-xl"
+                  style={{ width: `${Math.max(26, phChars + 5)}ch` }}
                   placeholder={searchPlaceholder}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -615,11 +657,36 @@ export default function RecordsPage() {
             ) : records.length === 0 ? (
               <p className="text-base-content/50">{t("No records.")}</p>
             ) : null}
+            {records.length > 0 && selectedIds.size > 0 ? (
+              <div className="flex items-center gap-3 px-6 py-2 bg-error/5 border-b border-base-200 text-sm">
+                <span className="text-base-content/70">
+                  {t("Selected {n} records", { n: selectedIds.size })}
+                </span>
+                <button type="button" className="btn btn-error btn-xs rounded-lg" onClick={batchDelete}>
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                  </svg>
+                  {t("Delete selected")}
+                </button>
+                <button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setSelectedIds(new Set())}>
+                  {t("Clear selection")}
+                </button>
+              </div>
+            ) : null}
             {records.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="table">
                   <thead>
                     <tr>
+                      <th className="w-10">
+                        <input
+                          type="checkbox"
+                          className="checkbox checkbox-sm"
+                          checked={allSelected}
+                          onChange={toggleAll}
+                          title={t("Select all")}
+                        />
+                      </th>
                       {displayCols.map((c) => (
                         <th
                           key={c.key}
@@ -653,30 +720,51 @@ export default function RecordsPage() {
                           </span>
                         </th>
                       ))}
-                      <th className="w-24 lb-col-actions">{t("Actions")}</th>
-                      <th className="w-9 lb-col-display">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-xs btn-square"
-                          title={t("Column display")}
-                          onClick={() => setColPanel(true)}
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
-                          </svg>
-                        </button>
+                      <th className="w-36 lb-col-actions">
+                        <span className="inline-flex items-center gap-1">
+                          {t("Actions")}
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs btn-square"
+                            title={t("Column display")}
+                            onClick={() => setColPanel(true)}
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
+                            </svg>
+                          </button>
+                        </span>
                       </th>
                     </tr>
                   </thead>
                   <tbody>
                     {pageSlice.map((record) => (
-                      <tr key={record.id}>
+                      <tr key={record.id} className={selectedIds.has(record.id) ? "bg-primary/5" : ""}>
+                        <td>
+                          <input
+                            type="checkbox"
+                            className="checkbox checkbox-sm"
+                            checked={selectedIds.has(record.id)}
+                            onChange={() => toggleOne(record.id)}
+                          />
+                        </td>
                         {displayCols.map((c) => (
                           <td key={c.key} className={`${c.pinned ? "lb-col-pin" : ""} font-mono text-sm text-base-content/70 whitespace-nowrap`}>
                             {formatCell(record[c.key], c.type)}
                           </td>
                         ))}
                         <td className="whitespace-nowrap lb-col-actions">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs btn-square"
+                            title={t("View")}
+                            onClick={() => setViewRecord(record)}
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                            </svg>
+                          </button>
                           <button
                             type="button"
                             className="btn btn-ghost btn-xs btn-square"
@@ -741,6 +829,24 @@ export default function RecordsPage() {
         </div>
       </div>
 
+
+      <Modal
+        open={!!viewRecord}
+        onClose={() => setViewRecord(null)}
+        title={t("View record")}
+        footer={null}
+      >
+        <div className="p-4 space-y-2.5 max-h-[70vh] overflow-y-auto">
+          {columns.filter((c) => c.visible).map((c) => (
+            <div key={c.key} className="flex gap-3 items-start">
+              <span className="w-36 shrink-0 text-sm text-base-content/50 pt-0.5">{c.label}</span>
+              <span className="flex-1 font-mono text-sm text-base-content/80 break-all">
+                {viewRecord ? formatCell(viewRecord[c.key], c.type) : ""}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Modal>
 
       <Modal
         open={colPanel}
