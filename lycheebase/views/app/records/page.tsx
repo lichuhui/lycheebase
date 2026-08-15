@@ -308,6 +308,12 @@ export default function RecordsPage() {
   const pageSlice = records.slice(start, start + pageSize);
   const gotoPage = (p: number) => setPage(Math.max(1, Math.min(p, totalPages)));
 
+  // 固定列自动排到最左（pinned 优先，其余按原顺序）
+  const displayCols = [
+    ...columns.filter((c) => c.pinned && c.visible),
+    ...columns.filter((c) => !c.pinned && c.visible),
+  ];
+
   const pad2 = (n: number) => String(n).padStart(2, "0");
   const formatCell = (value: unknown, type: string) => {
     if (value === null || value === undefined) return "—";
@@ -375,7 +381,7 @@ export default function RecordsPage() {
               type="button"
               className={`btn btn-outline rounded-xl btn-sm ${filters.length ? "btn-neutral" : ""}`}
               title={t("Filters")}
-              onClick={() => { setFiltersOpen(!filtersOpen); setColPanel(false); }}
+              onClick={() => setFiltersOpen(true)}
             >
               <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
@@ -383,117 +389,19 @@ export default function RecordsPage() {
               {t("Filters")}
               {filters.length ? <span className="badge badge-sm">{filters.length}</span> : null}
             </button>
-            {/* 过滤器面板 */}
-            {filtersOpen ? (
-              <div className="absolute end-0 top-full mt-2 card bg-base-100 w-[32rem] max-h-[70vh] overflow-y-auto shadow-xl border border-base-300 z-50 p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-semibold">{t("Filters")}</span>
-                  <button type="button" className="btn btn-xs btn-neutral rounded-lg" onClick={addFilter}>
-                    + {t("Add filter")}
-                  </button>
-                </div>
-                {filters.length === 0 ? (
-                  <p className="text-sm text-base-content/50 py-2">{t("No filters yet.")}</p>
-                ) : (
-                  <div className="space-y-2">
-                    {filters.map((f) => {
-                      const fieldMeta = filterableFields.find((x) => x.key === f.field);
-                      const group = typeGroup(fieldMeta?.type ?? "text");
-                      return (
-                        <div key={f.id} className="flex items-center gap-2">
-                          <select
-                            className="select select-bordered select-sm rounded-lg w-44"
-                            value={f.field}
-                            onChange={(e) => {
-                              const meta = filterableFields.find((x) => x.key === e.target.value);
-                              updateFilter(f.id, { field: e.target.value, op: OP_BY_GROUP[typeGroup(meta?.type ?? "text")][0][0] });
-                            }}
-                          >
-                            {filterableFields.map((x) => (
-                              <option key={x.key} value={x.key}>{x.label}</option>
-                            ))}
-                          </select>
-                          <select
-                            className="select select-bordered select-sm rounded-lg w-28"
-                            value={f.op}
-                            onChange={(e) => updateFilter(f.id, { op: e.target.value })}
-                          >
-                            {OP_BY_GROUP[group].map(([op, label]) => (
-                              <option key={op} value={op}>{label}</option>
-                            ))}
-                          </select>
-                          {!isNullOp(f.op) ? (
-                            <input
-                              type="text"
-                              className="input input-bordered input-sm rounded-lg flex-1 font-mono"
-                              placeholder={f.op === "between" ? "min, max" : ""}
-                              value={f.value}
-                              onChange={(e) => updateFilter(f.id, { value: e.target.value })}
-                            />
-                          ) : (
-                            <div className="flex-1" />
-                          )}
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs btn-square"
-                            title={t("Delete")}
-                            onClick={() => removeFilter(f.id)}
-                          >
-                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                            </svg>
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            ) : null}
           </div>
-          {/* 列设置 */}
           <div className="relative">
             <button
               type="button"
               className="btn btn-outline rounded-xl btn-sm"
               title={t("Columns")}
-              onClick={() => { setColPanel(!colPanel); setFiltersOpen(false); }}
+              onClick={() => setColPanel(true)}
             >
               <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
               </svg>
               {t("Columns")}
             </button>
-            {colPanel ? (
-              <div className="absolute end-0 top-full mt-2 card bg-base-100 w-72 shadow-xl border border-base-300 z-50 p-3 max-h-96 overflow-y-auto">
-                <div className="text-sm font-semibold mb-2 px-1">{t("Columns")}</div>
-                {columns.map((c) => (
-                  <div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60">
-                    <input
-                      type="checkbox"
-                      className="checkbox checkbox-sm"
-                      checked={c.visible}
-                      onChange={() =>
-                        setColumns((cols) => cols.map((x) => (x.key === c.key ? { ...x, visible: !x.visible } : x)))
-                      }
-                    />
-                    <span className="flex-1 text-sm truncate">{c.label}</span>
-                    <button
-                      type="button"
-                      className={`btn btn-ghost btn-xs btn-square ${c.pinned ? "text-primary" : "text-base-content/40"}`}
-                      title={t("Pin column")}
-                      onClick={() =>
-                        setColumns((cols) => cols.map((x) => (x.key === c.key ? { ...x, pinned: !x.pinned } : x)))
-                      }
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z" />
-                      </svg>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : null}
           </div>
           <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={openCreate}>
             <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
@@ -515,7 +423,7 @@ export default function RecordsPage() {
                 <table className="table">
                   <thead>
                     <tr>
-                      {columns.filter((c) => c.visible).map((c) => (
+                      {displayCols.map((c) => (
                         <th
                           key={c.key}
                           className={`${c.pinned ? "lb-col-pin" : ""} cursor-pointer select-none whitespace-nowrap`}
@@ -535,7 +443,7 @@ export default function RecordsPage() {
                   <tbody>
                     {pageSlice.map((record) => (
                       <tr key={record.id}>
-                        {columns.filter((c) => c.visible).map((c) => (
+                        {displayCols.map((c) => (
                           <td key={c.key} className={`${c.pinned ? "lb-col-pin" : ""} font-mono text-sm text-base-content/70 whitespace-nowrap`}>
                             {formatCell(record[c.key], c.type)}
                           </td>
@@ -604,6 +512,111 @@ export default function RecordsPage() {
           </Card>
         </div>
       </div>
+
+      <Modal
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title={t("Filters")}
+        footer={null}
+      >
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-sm font-semibold">{t("Filters")}</span>
+          <button type="button" className="btn btn-xs btn-neutral rounded-lg" onClick={addFilter}>
+            + {t("Add filter")}
+          </button>
+        </div>
+        {filters.length === 0 ? (
+          <p className="text-sm text-base-content/50 py-2">{t("No filters yet.")}</p>
+        ) : (
+          <div className="space-y-2">
+            {filters.map((f) => {
+              const fieldMeta = filterableFields.find((x) => x.key === f.field);
+              const group = typeGroup(fieldMeta?.type ?? "text");
+              return (
+                <div key={f.id} className="flex items-center gap-2">
+                  <select
+                    className="select select-bordered select-sm rounded-lg w-44"
+                    value={f.field}
+                    onChange={(e) => {
+                      const meta = filterableFields.find((x) => x.key === e.target.value);
+                      updateFilter(f.id, { field: e.target.value, op: OP_BY_GROUP[typeGroup(meta?.type ?? "text")][0][0] });
+                    }}
+                  >
+                    {filterableFields.map((x) => (
+                      <option key={x.key} value={x.key}>{x.label}</option>
+                    ))}
+                  </select>
+                  <select
+                    className="select select-bordered select-sm rounded-lg w-28"
+                    value={f.op}
+                    onChange={(e) => updateFilter(f.id, { op: e.target.value })}
+                  >
+                    {OP_BY_GROUP[group].map(([op, label]) => (
+                      <option key={op} value={op}>{label}</option>
+                    ))}
+                  </select>
+                  {!isNullOp(f.op) ? (
+                    <input
+                      type="text"
+                      className="input input-bordered input-sm rounded-lg flex-1 font-mono"
+                      placeholder={f.op === "between" ? "min, max" : ""}
+                      value={f.value}
+                      onChange={(e) => updateFilter(f.id, { value: e.target.value })}
+                    />
+                  ) : (
+                    <div className="flex-1" />
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs btn-square"
+                    title={t("Delete")}
+                    onClick={() => removeFilter(f.id)}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={colPanel}
+        onClose={() => setColPanel(false)}
+        title={t("Columns")}
+        footer={null}
+      >
+        <div className="space-y-1 max-h-[70vh] overflow-y-auto">
+          {columns.map((c) => (
+            <div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60">
+              <input
+                type="checkbox"
+                className="checkbox checkbox-sm"
+                checked={c.visible}
+                onChange={() =>
+                  setColumns((cols) => cols.map((x) => (x.key === c.key ? { ...x, visible: !x.visible } : x)))
+                }
+              />
+              <span className="flex-1 text-sm truncate">{c.label}</span>
+              <button
+                type="button"
+                className={`btn btn-ghost btn-xs btn-square ${c.pinned ? "text-primary" : "text-base-content/40"}`}
+                title={t("Pin column")}
+                onClick={() =>
+                  setColumns((cols) => cols.map((x) => (x.key === c.key ? { ...x, pinned: !x.pinned } : x)))
+                }
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z" />
+                </svg>
+              </button>
+            </div>
+          ))}
+        </div>
+      </Modal>
 
       <Modal
         open={modalOpen}
