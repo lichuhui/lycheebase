@@ -670,7 +670,7 @@ export default function CollectionsPage() {
   return (
     <ConsoleShell active="/collections">
       <ErrorNote message={error} />
-      <div className="flex h-[calc(100vh-156px)] overflow-hidden -mx-4 -mt-2">
+      <div className="flex h-[calc(100vh-148px)] overflow-hidden -mx-4 -mt-4">
         {/* sidebar */}
         <aside className={`${sidebarHidden ? "w-14" : "w-72"} shrink-0 border-r border-base-300 flex flex-col transition-all duration-200 bg-base-100 overflow-hidden`}>
           {sidebarHidden ? (
