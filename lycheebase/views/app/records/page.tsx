@@ -4,6 +4,7 @@
 // - 列设置：显示/隐藏 + 固定列；每列排序
 import { useEffect, useRef, useState } from "react";
 import { Card, ConsoleShell, ErrorNote, Label, Modal } from "../../components/ui";
+import { RecordsTable } from "../../components/records-table";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -824,98 +825,26 @@ export default function RecordsPage() {
             ) : null}
               <div className="p-6">
             {records.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      {isPickerMode && pickRel !== "many" ? null : (
-                      <th className="w-10">
-                        <input
-                          type="checkbox"
-                          className="checkbox checkbox-sm"
-                          checked={allSelected}
-                          onChange={toggleAll}
-                          title={t("Select all")}
-                        />
-                      </th>
-                      )}
-                      {displayCols.map((c) => (
-                        <th
-                          key={c.key}
-                          className={`${c.pinned ? "lb-col-pin" : ""} whitespace-nowrap`}
-                        >
-                          <span className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              className={`btn btn-ghost btn-xs btn-square p-0.5 ${c.pinned ? "text-primary" : "text-base-content/35"}`}
-                              title={t("Pin column")}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setColumns((cols) => cols.map((x) => (x.key === c.key ? { ...x, pinned: !x.pinned } : x)));
-                              }}
-                            >
-                              <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z" />
-                              </svg>
-                            </button>
-                            <span
-                              className="cursor-pointer select-none"
-                              onClick={() => toggleSort(c.key)}
-                            >
-                              {c.label}
-                              {orderBy === c.key ? (
-                                <span className="ml-1 text-primary">{orderDir === "asc" ? "↑" : "↓"}</span>
-                              ) : (
-                                <span className="ml-1 opacity-30">↕</span>
-                              )}
-                            </span>
-                          </span>
-                        </th>
-                      ))}
-                      {isPickerMode ? null : (
-                        <th className="w-36 lb-col-actions">
-                          <span className="inline-flex items-center gap-1">
-                            {t("Actions")}
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-xs btn-square"
-                              title={t("Column display")}
-                              onClick={() => setColPanel(true)}
-                            >
-                              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
-                              </svg>
-                            </button>
-                          </span>
-                        </th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pageSlice.map((record) => (
-                      <tr
-                        key={record.id}
-                        className={`${selectedIds.has(record.id) ? "bg-primary/5" : ""} ${isPickerMode && pickRel !== "many" ? "cursor-pointer hover:bg-base-200" : ""}`}
-                        onClick={isPickerMode && pickRel !== "many" ? () => pickSelectOne(record) : undefined}
-                      >
-                        {isPickerMode && pickRel !== "many" ? null : (
-                        <td>
-                          <input
-                            type="checkbox"
-                            className="checkbox checkbox-sm"
-                            checked={selectedIds.has(record.id)}
-                            onChange={() => toggleOne(record.id)}
-                          />
-                        </td>
-                        )}
-                        {displayCols.map((c) => (
-                          <td key={c.key} className={`${c.pinned ? "lb-col-pin" : ""} font-mono text-sm text-base-content/70 whitespace-nowrap`}>
-                            {formatCell(record[c.key], c.type)}
-                          </td>
-                        ))}
-                        {isPickerMode ? null : (
-                        <td className="whitespace-nowrap lb-col-actions">
-                          <button
+              <RecordsTable
+                columns={displayCols}
+                records={pageSlice}
+                total={records.length}
+                formatCell={formatCell}
+                orderBy={orderBy}
+                orderDir={orderDir}
+                onSort={toggleSort}
+                onTogglePin={(key) => setColumns((cols) => cols.map((x) => (x.key === key ? { ...x, pinned: !x.pinned } : x)))}
+                selectionMode={isPickerMode && pickRel !== "many" ? "none" : "many"}
+                selectedIds={selectedIds}
+                onToggleOne={toggleOne}
+                onToggleAll={toggleAll}
+                onRowClick={isPickerMode && pickRel !== "many" ? (rec) => pickSelectOne(rec) : undefined}
+                renderActions={
+                  isPickerMode
+                    ? undefined
+                    : (record) => (
+                        <>
+<button
                             type="button"
                             className="btn btn-ghost btn-xs btn-square"
                             title={t("View")}
@@ -927,7 +856,7 @@ export default function RecordsPage() {
                             </svg>
                           </button>
                           {selected?.data_source !== "system" ? (
-                            <button
+<button
                               type="button"
                               className="btn btn-ghost btn-xs btn-square"
                               title={t("Edit")}
@@ -938,7 +867,7 @@ export default function RecordsPage() {
                             </svg>
                             </button>
                           ) : null}
-                          <button
+<button
                             type="button"
                             className="btn btn-ghost btn-xs btn-square btn-error"
                             title={t("Delete")}
@@ -948,48 +877,35 @@ export default function RecordsPage() {
                               <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
                             </svg>
                           </button>
-                        </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                        </>
+                      )
+                }
+                renderActionsHeader={
+                  isPickerMode
+                    ? undefined
+                    : () => (
+                        <>
+                          {t("Actions")}
+<button
+                              type="button"
+                              className="btn btn-ghost btn-xs btn-square"
+                              title={t("Column display")}
+                              onClick={() => setColPanel(true)}
+                            >
+                              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
+                              </svg>
+                            </button>
+                        </>
+                      )
+                }
+                page={curPage}
+                pageSize={pageSize}
+                onPageChange={gotoPage}
+                onPageSizeChange={setPageSize}
+              />
             ) : null}
-            <div className="mt-4 flex items-center gap-3 flex-wrap">
-              <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
-              <select
-                className="select select-bordered select-sm rounded-lg"
-                style={{ width: "4.5rem" }}
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(parseInt(e.target.value, 10));
-                  setPage(1);
-                }}
-              >
-                {[10, 20, 50, 100].map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-              <span className="text-sm text-base-content/50 whitespace-nowrap">
-                {records.length > 0
-                  ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, records.length)} ${t("of")} ${records.length} ${t("entries")}`
-                  : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
-              </span>
-              <div className="join ml-auto">
-                <button type="button" className="join-item btn btn-sm" disabled={curPage <= 1} onClick={() => gotoPage(curPage - 1)}>‹ {t("Previous")}</button>
-                {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
-                  const p = i + Math.max(1, Math.min(curPage - 3, totalPages - 6));
-                  return (
-                    <button key={p} type="button" className={`join-item btn btn-sm ${p === curPage ? "btn-active btn-neutral" : ""}`} onClick={() => gotoPage(p)}>
-                      {p}
-                    </button>
-                  );
-                })}
-                <button type="button" className="join-item btn btn-sm" disabled={curPage >= totalPages} onClick={() => gotoPage(curPage + 1)}>{t("Next")} ›</button>
-              </div>
             </div>
-              </div>
           </Card>
         </div>
       </div>
