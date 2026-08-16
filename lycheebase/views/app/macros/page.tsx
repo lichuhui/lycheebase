@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
+import { Pagination } from "../../components/pagination";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
 
@@ -308,30 +309,14 @@ export default function MacrosPage() {
             </div>
 
             {/* Pagination */}
-            <div className="flex flex-wrap items-center justify-between gap-4 mt-5">
-              <div className="flex items-center gap-3">
-                <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
-                <select className="select select-bordered select-sm rounded-lg" style={{ width: "4.5rem" }} value={pageSize} onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setPage(1); }}>
-                  {[10, 25, 50, 100].map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-                <span className="text-sm text-base-content/50 ml-2 whitespace-nowrap">
-                  {filtered.length
-                    ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, filtered.length)} ${t("of")} ${filtered.length} ${t("entries")}`
-                    : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
-                </span>
-              </div>
-              <div className="join">
-                <button type="button" className="join-item btn btn-sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹ {t("Previous")}</button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                  <button key={p} type="button" className={`join-item btn btn-sm ${p === page ? "btn-active btn-neutral" : ""}`} onClick={() => setPage(p)}>
-                    {p}
-                  </button>
-                ))}
-                <button type="button" className="join-item btn btn-sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>{t("Next")} ›</button>
-              </div>
-            </div>
+<Pagination
+  total={filtered.length}
+  page={page}
+  pageSize={pageSize}
+  onPageChange={setPage}
+  onPageSizeChange={setPageSize}
+/>
+
           </div>
         </div>
       </div>

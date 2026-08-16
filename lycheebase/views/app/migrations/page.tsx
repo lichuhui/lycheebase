@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
 import { apiPost } from "../../lib/api";
+import { Pagination } from "../../components/pagination";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
 
@@ -114,30 +115,14 @@ const slice = filtered.slice(start, start + pageSize);
               </table>
             </div>
                         {/* Pagination */}
-                        <div className="flex flex-wrap items-center justify-between gap-4 mt-4">
-                          <div className="flex items-center gap-3">
-                            <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
-                            <select className="select select-bordered select-sm rounded-lg" style={{ width: "4.5rem" }} value={pageSize} onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setCurPage(1); }}>
-                              {[10, 25, 50, 100].map((s) => (
-                                <option key={s}>{s}</option>
-                              ))}
-                            </select>
-                            <span className="text-sm text-base-content/50 ml-2 whitespace-nowrap">
-                              {migrations.length
-                                ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, filtered.length)} ${t("of")} ${migrations.length} ${t("entries")}`
-                                : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
-                            </span>
-                          </div>
-                          <div className="join">
-                            <button type="button" className="join-item btn btn-sm" disabled={curPage <= 1} onClick={() => setCurPage(curPage - 1)}>‹ {t("Previous")}</button>
-                            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                              <button key={p} type="button" className={`join-item btn btn-sm ${p === curPage ? "btn-active btn-neutral" : ""}`} onClick={() => setCurPage(p)}>
-                                {p}
-                              </button>
-                            ))}
-                            <button type="button" className="join-item btn btn-sm" disabled={curPage >= totalPages} onClick={() => setCurPage(curPage + 1)}>{t("Next")} ›</button>
-                          </div>
-                        </div>
+<Pagination
+  total={filtered.length}
+  page={curPage}
+  pageSize={pageSize}
+  onPageChange={setCurPage}
+  onPageSizeChange={setPageSize}
+/>
+
 
           </Card>
         </div>
