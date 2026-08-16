@@ -103,6 +103,9 @@ def _validate_field_defs(fields: Sequence[dict[str, Any]]) -> list[dict[str, Any
                     f"reference field {name!r} requires options.collection"
                 )
             validate_identifier(target, "reference collection")
+            # 多对多引用无物理列（写 reference_link 中间表）→ NOT NULL 无意义且会炸 INSERT
+            if options.get("relation") == "many_to_many":
+                field["required"] = False
         if field_type == "varchar":
             # max_length / pattern may arrive top-level (FieldDef) or in options
             raw_options = field.get("options") or {}
