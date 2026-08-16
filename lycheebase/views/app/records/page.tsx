@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Card, ConsoleShell, ErrorNote, Label, Modal } from "../../components/ui";
 import { RecordsTable } from "../../components/records-table";
+import { FilterPanel, SearchBox, OP_BY_GROUP, OP_LABELS, typeGroup, isNullOp, betweenType, SEARCHABLE_TYPES, type FilterRow, type FilterField } from "../../components/filters";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -22,7 +23,6 @@ type Collection = {
 type RecordRow = Record<string, unknown> & { id: string };
 
 type ColDef = { key: string; label: string; type: string; visible: boolean; pinned: boolean };
-type FilterRow = { id: number; field: string; op: string; value: string };
 
 // 系统列（id 默认隐藏；关联字段 expand 显示名称；时间统一格式）
 const SYSTEM_COLS: { name: string; labelKey: string; type: string }[] = [
@@ -34,60 +34,6 @@ const SYSTEM_COLS: { name: string; labelKey: string; type: string }[] = [
   { name: "updated_at", labelKey: "Updated at", type: "datetime" },
 ];
 
-// 字段类型 → 可用操作符（值对比类型按字段类型动态生成）
-// 操作符按数据库字段类型实际支持的比对方式动态生成
-const OP_BY_GROUP: Record<string, [string, string][]> = {
-  text: [
-    ["eq", "等于"], ["ne", "不等于"], ["like", "模糊匹配"], ["ilike", "包含"], ["not_ilike", "不包含"],
-    ["is_null", "为空"], ["is_not_null", "非空"],
-  ],
-  net: [
-    ["eq", "等于"], ["ne", "不等于"], ["ilike", "包含"], ["not_ilike", "不包含"],
-    ["is_null", "为空"], ["is_not_null", "非空"],
-  ],
-  number: [
-    ["eq", "等于"], ["ne", "不等于"], ["gt", "大于"], ["gte", "大于等于"], ["lt", "小于"], ["lte", "小于等于"],
-    ["between", "范围"], ["in", "在列表中"], ["not_in", "不在列表中"], ["is_null", "为空"], ["is_not_null", "非空"],
-  ],
-  time: [
-    ["eq", "等于"], ["gt", "大于"], ["gte", "大于等于"], ["lt", "小于"], ["lte", "小于等于"],
-    ["between", "范围"], ["is_null", "为空"], ["is_not_null", "非空"],
-  ],
-  boolean: [["eq", "等于"], ["ne", "不等于"], ["is_null", "为空"], ["is_not_null", "非空"]],
-  uuid: [["eq", "等于"], ["ne", "不等于"], ["in", "在列表中"], ["not_in", "不在列表中"], ["is_null", "为空"], ["is_not_null", "非空"]],
-  json: [["contains", "包含"], ["is_null", "为空"], ["is_not_null", "非空"]],
-  range: [["contains", "包含"], ["eq", "等于"], ["is_null", "为空"], ["is_not_null", "非空"]],
-  ref: [["eq", "等于"], ["ne", "不等于"], ["is_null", "为空"], ["is_not_null", "非空"]],
-};
-
-const typeGroup = (type: string) => {
-  if (["text", "varchar", "email", "url", "xml", "tsvector"].includes(type)) return "text";
-  if (["inet", "cidr", "macaddr", "macaddr8"].includes(type)) return "net";
-  if (["number", "integer", "float", "decimal", "bigint", "smallint", "double", "money"].includes(type)) return "number";
-  if (["datetime", "date", "time", "timestamp", "timestamptz", "interval"].includes(type)) return "time";
-  if (type === "boolean") return "boolean";
-  if (type === "uuid") return "uuid";
-  if (type === "reference") return "ref";
-  if (type.endsWith("range")) return "range";
-  return "json";
-};
-
-const isNullOp = (op: string) => op === "is_null" || op === "is_not_null";
-// between 等需要类型化输入的 op（按字段类型给输入框 type）
-const betweenType = (type: string) => {
-  const g = typeGroup(type);
-  if (g === "time") return type === "date" ? "date" : "datetime-local";
-  if (g === "number") return "number";
-  return "text";
-};
-
-const SEARCHABLE_TYPES = new Set(["text", "varchar", "email", "url", "xml", "tsvector", "inet", "cidr", "macaddr", "macaddr8", "uuid"]);
-
-const OP_LABELS: Record<string, string> = {
-  eq: "=", ne: "!=", gt: ">", gte: ">=", lt: "<", lte: "<=",
-  like: "模糊匹配", ilike: "包含", not_ilike: "不包含", between: "∈", in: "∈ 列表", not_in: "∉ 列表",
-  is_null: "为空", is_not_null: "非空", contains: "包含",
-};
 
 export default function RecordsPage() {
   const { t } = useI18n();
@@ -552,6 +498,9 @@ export default function RecordsPage() {
       default: return true;
     }
   };
+  const pickerFields: FilterField[] = (pickerTarget?.fields ?? [])
+    .filter((f) => !["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"].includes(f.name))
+    .map((f) => ({ key: f.name, label: f.label || camelize(f.name), type: f.type }));
   const pickerCols = (pickerTarget?.fields ?? [])
     .filter((f) => !["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"].includes(f.name))
     .slice(0, 6)
@@ -663,16 +612,6 @@ export default function RecordsPage() {
     }
   };
 
-  const addFilter = () => {
-    const f = filterableFields[0];
-    setDraftFilters((prev) => [
-      ...prev,
-      { id: ++filterSeq.current, field: f?.key ?? "", op: OP_BY_GROUP[typeGroup(f?.type ?? "text")][0][0], value: "" },
-    ]);
-  };
-  const updateFilter = (id: number, patch: Partial<FilterRow>) =>
-    setDraftFilters((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
-  const removeFilter = (id: number) => setDraftFilters((prev) => prev.filter((f) => f.id !== id));
   const applyFilters = () => {
     setFilters([...draftFilters]);
     setFiltersOpen(false);
@@ -702,20 +641,8 @@ export default function RecordsPage() {
                   </div>
                 ) : null}
                 {searchFields().length > 0 ? (
-                  <>
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/50 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-                    </svg>
-                    <input
-                      type="text"
-                      className="input input-bordered input-sm rounded-xl"
-                      style={{ width: `${Math.max(26, phChars + 5)}ch` }}
-                      placeholder={searchPlaceholder}
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                    />
-                  </>
-                ) : null}
+                  <SearchBox placeholder={searchPlaceholder} value={search} onChange={setSearch} />
+                  ) : null}
                 <div className="flex-1" />
                 {selected?.data_source === "system" || isPickerMode ? null : (
                 <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={openCreate}>
@@ -745,94 +672,16 @@ export default function RecordsPage() {
                     {filters.length ? <span className="badge badge-sm">{filters.length}</span> : null}
                   </button>
                   {filtersOpen ? (
-                    <div className="absolute left-0 top-full mt-2 card bg-base-100 w-[38rem] max-h-[70vh] overflow-y-auto shadow-xl border border-base-300 z-50 p-4">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-sm font-semibold">{t("Filters")}</span>
-                        <button type="button" className="btn btn-xs btn-neutral rounded-lg" onClick={addFilter}>
-                          + {t("Add filter")}
-                        </button>
-                      </div>
-                      {draftFilters.length === 0 ? (
-                        <p className="text-sm text-base-content/50 py-2">{t("No filters yet.")}</p>
-                      ) : (
-                        <div className="space-y-2">
-                          {draftFilters.map((f) => {
-                            const fieldMeta = filterableFields.find((x) => x.key === f.field);
-                            const group = typeGroup(fieldMeta?.type ?? "text");
-                            const [v1, v2] = f.value.split(",");
-                            return (
-                              <div key={f.id} className="flex items-center gap-2">
-                                <select
-                                  className="select select-bordered select-sm rounded-lg w-44"
-                                  value={f.field}
-                                  onChange={(e) => {
-                                    const meta = filterableFields.find((x) => x.key === e.target.value);
-                                    updateFilter(f.id, { field: e.target.value, op: OP_BY_GROUP[typeGroup(meta?.type ?? "text")][0][0] });
-                                  }}
-                                >
-                                  {filterableFields.map((x) => (
-                                    <option key={x.key} value={x.key}>{x.label}</option>
-                                  ))}
-                                </select>
-                                <select
-                                  className="select select-bordered select-sm rounded-lg w-28"
-                                  value={f.op}
-                                  onChange={(e) => updateFilter(f.id, { op: e.target.value })}
-                                >
-                                  {OP_BY_GROUP[group].map(([op, label]) => (
-                                    <option key={op} value={op}>{label}</option>
-                                  ))}
-                                </select>
-                                {isNullOp(f.op) ? (
-                                  <div className="flex-1" />
-                                ) : f.op === "between" ? (
-                                  <div className="flex items-center gap-1 flex-1">
-                                    <input
-                                      type={betweenType(fieldMeta?.type ?? "text")}
-                                      className="input input-bordered input-sm rounded-lg flex-1 font-mono"
-                                      value={v1 ?? ""}
-                                      onChange={(e) => updateFilter(f.id, { value: e.target.value + "," + (v2 ?? "") })}
-                                    />
-                                    <span className="text-base-content/50 shrink-0">—</span>
-                                    <input
-                                      type={betweenType(fieldMeta?.type ?? "text")}
-                                      className="input input-bordered input-sm rounded-lg flex-1 font-mono"
-                                      value={v2 ?? ""}
-                                      onChange={(e) => updateFilter(f.id, { value: (v1 ?? "") + "," + e.target.value })}
-                                    />
-                                  </div>
-                                ) : (
-                                  <input
-                                    type="text"
-                                    className="input input-bordered input-sm rounded-lg flex-1 font-mono"
-                                    value={f.value}
-                                    onChange={(e) => updateFilter(f.id, { value: e.target.value })}
-                                  />
-                                )}
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-xs btn-square"
-                                  title={t("Delete")}
-                                  onClick={() => removeFilter(f.id)}
-                                >
-                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                                  </svg>
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                      <div className="flex justify-end gap-2 mt-4 border-t border-base-200 pt-3">
-                        <button type="button" className="btn btn-ghost rounded-xl btn-sm" onClick={() => setFiltersOpen(false)}>
-                          {t("Cancel")}
-                        </button>
-                        <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={applyFilters}>
-                          {t("Apply")}
-                        </button>
-                      </div>
-                    </div>
+                    <FilterPanel
+                      fields={filterableFields}
+                      draft={draftFilters}
+                      onChange={setDraftFilters}
+                      onApply={(d) => {
+                        setFilters([...d]);
+                        setFiltersOpen(false);
+                      }}
+                      onCancel={() => setFiltersOpen(false)}
+                    />
                   ) : null}
                 </div>
                 {filters.map((f) => {
@@ -1160,13 +1009,11 @@ export default function RecordsPage() {
             return (
               <>
                 <div className="relative flex gap-2 mb-3">
-                  <input
-                    type="text"
-                    className="input input-bordered input-sm rounded-xl"
+                  <SearchBox
                     placeholder={ph}
                     value={pickerSearch}
-                    onChange={(e) => {
-                      setPickerSearch(e.target.value);
+                    onChange={(v) => {
+                      setPickerSearch(v);
                       setPickerPage(1);
                     }}
                   />
@@ -1195,114 +1042,17 @@ export default function RecordsPage() {
                     </button>
                   ) : null}
                   {pickerFiltersOpen ? (
-                    <div
-                      className="absolute left-0 top-full mt-2 card bg-base-100 w-[30rem] max-h-[70vh] overflow-y-auto shadow-xl border border-base-300 z-50 p-4"
-                      style={{ position: "absolute" }}
-                    >
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-sm font-semibold">{t("Filters")}</span>
-                        <button
-                          type="button"
-                          className="btn btn-xs btn-neutral rounded-lg"
-                          onClick={() =>
-                            setPickerDraft((prev) => {
-                              const t = pickerTarget?.fields ?? [];
-                              const f0 = t.filter((x) => !["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"].includes(x.name))[0];
-                              return [
-                                ...prev,
-                                { id: ++filterSeq.current, field: f0?.name ?? "", op: OP_BY_GROUP[typeGroup(f0?.type ?? "text")][0][0], value: "" },
-                              ];
-                            })
-                          }
-                        >
-                          + {t("Add filter")}
-                        </button>
-                      </div>
-                      {pickerDraft.length === 0 ? (
-                        <p className="text-sm text-base-content/50 py-2">{t("No filters yet.")}</p>
-                      ) : (
-                        <div className="space-y-2">
-                          {pickerDraft.map((f) => {
-                            const tgtAll = (pickerTarget?.fields ?? []).filter((x) => !["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"].includes(x.name));
-                            const meta = tgtAll.find((x) => x.name === f.field);
-                            const group = typeGroup(meta?.type ?? "text");
-                            const [v1, v2] = f.value.split(",");
-                            return (
-                              <div key={f.id} className="flex items-center gap-2">
-                                <select
-                                  className="select select-bordered select-sm rounded-lg w-44"
-                                  value={f.field}
-                                  onChange={(e) => {
-                                    const m = tgtAll.find((x) => x.name === e.target.value);
-                                    setPickerDraft((prev) =>
-                                      prev.map((x) => (x.id === f.id ? { ...x, field: e.target.value, op: OP_BY_GROUP[typeGroup(m?.type ?? "text")][0][0] } : x)),
-                                    );
-                                  }}
-                                >
-                                  {tgtAll.map((x) => (
-                                    <option key={x.name} value={x.name}>{x.label || camelize(x.name)}</option>
-                                  ))}
-                                </select>
-                                <select
-                                  className="select select-bordered select-sm rounded-lg w-28"
-                                  value={f.op}
-                                  onChange={(e) =>
-                                    setPickerDraft((prev) => prev.map((x) => (x.id === f.id ? { ...x, op: e.target.value } : x)))
-                                  }
-                                >
-                                  {OP_BY_GROUP[group].map(([op, label]) => (
-                                    <option key={op} value={op}>{label}</option>
-                                  ))}
-                                </select>
-                                {isNullOp(f.op) ? (
-                                  <div className="flex-1" />
-                                ) : f.op === "between" ? (
-                                  <div className="flex items-center gap-1 flex-1">
-                                    <input
-                                      type={betweenType(meta?.type ?? "text")}
-                                      className="input input-bordered input-sm rounded-lg flex-1 font-mono"
-                                      value={v1 ?? ""}
-                                      onChange={(e) => setPickerDraft((prev) => prev.map((x) => (x.id === f.id ? { ...x, value: e.target.value + "," + (v2 ?? "") } : x)))}
-                                    />
-                                    <span className="text-base-content/50 shrink-0">—</span>
-                                    <input
-                                      type={betweenType(meta?.type ?? "text")}
-                                      className="input input-bordered input-sm rounded-lg flex-1 font-mono"
-                                      value={v2 ?? ""}
-                                      onChange={(e) => setPickerDraft((prev) => prev.map((x) => (x.id === f.id ? { ...x, value: (v1 ?? "") + "," + e.target.value } : x)))}
-                                    />
-                                  </div>
-                                ) : (
-                                  <input
-                                    type={betweenType(meta?.type ?? "text") === "datetime-local" ? "text" : betweenType(meta?.type ?? "text")}
-                                    className="input input-bordered input-sm rounded-lg flex-1 font-mono"
-                                    value={f.value}
-                                    onChange={(e) => setPickerDraft((prev) => prev.map((x) => (x.id === f.id ? { ...x, value: e.target.value } : x)))}
-                                  />
-                                )}
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-xs btn-square"
-                                  onClick={() => setPickerDraft((prev) => prev.filter((x) => x.id !== f.id))}
-                                >
-                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                                  </svg>
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                      <div className="flex justify-end gap-2 mt-4 border-t border-base-200 pt-3">
-                        <button type="button" className="btn btn-ghost rounded-xl btn-sm" onClick={() => { setPickerDraft([...pickerFilters]); setPickerFiltersOpen(false); }}>
-                          {t("Cancel")}
-                        </button>
-                        <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => { setPickerFilters([...pickerDraft]); setPickerFiltersOpen(false); setPickerPage(1); }}>
-                          {t("Apply")}
-                        </button>
-                      </div>
-                    </div>
+                    <FilterPanel
+                      fields={pickerFields}
+                      draft={pickerDraft}
+                      onChange={setPickerDraft}
+                      onApply={(d) => {
+                        setPickerFilters([...d]);
+                        setPickerFiltersOpen(false);
+                        setPickerPage(1);
+                      }}
+                      onCancel={() => setPickerFiltersOpen(false)}
+                    />
                   ) : null}
                 </div>
                 <RecordsTable
