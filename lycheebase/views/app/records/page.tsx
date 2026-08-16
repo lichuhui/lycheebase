@@ -475,13 +475,14 @@ export default function RecordsPage() {
     window.close();
   };
 
-  // 打开目标集合页面（选择模式）：window.open 新标签
-  const openPickerWindow = (field: { name: string; label?: string | null; options?: Record<string, unknown> }) => {
+  // 打开目标集合选择弹窗：Modal 内嵌 iframe（src = 目标集合选择模式页，完全复用原页面能力）
+  const [refPickerModal, setRefPickerModal] = useState<{ field: string; label: string; url: string } | null>(null);
+  const openPickerModal = (field: { name: string; label?: string | null; options?: Record<string, unknown> }) => {
     const targetName = field.options?.collection;
     if (typeof targetName !== "string") return;
     const rel = field.options?.relation === "many_to_many" ? "many" : "one";
     const url = `/records?name=${encodeURIComponent(targetName)}&select=1&field=${encodeURIComponent(field.name)}&rel=${rel}`;
-    window.open(url, "_blank");
+    setRefPickerModal({ field: field.name, label: field.label || camelize(field.name), url });
   };
 
   // 选择标签页 sessionStorage 回填（lb_pick_result）
@@ -491,6 +492,7 @@ export default function RecordsPage() {
       try {
         const r = JSON.parse(e.newValue) as { field?: string; id?: string; ids?: string[] };
         if (!r.field) return;
+        setRefPickerModal(null);
         if (Array.isArray(r.ids)) {
           setForm((prev) => ({ ...prev, [r.field as string]: JSON.stringify(r.ids) }));
         } else if (r.id) {
@@ -1094,7 +1096,7 @@ export default function RecordsPage() {
                     type="button"
                     className="btn btn-outline rounded-xl btn-sm"
                     title={t("Pick from {collection}", { collection: String(field.options?.collection ?? "") })}
-                    onClick={() => openPickerWindow(field)}
+                    onClick={() => openPickerModal(field)}
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
@@ -1128,7 +1130,23 @@ export default function RecordsPage() {
         </div>
       </Modal>
 
-
+      <Modal
+        open={!!refPickerModal}
+        onClose={() => setRefPickerModal(null)}
+        title={refPickerModal ? t("Select {label}", { label: refPickerModal.label }) : ""}
+        footer={null}
+        maxW="max-w-6xl"
+      >
+        <div className="p-3">
+          {refPickerModal ? (
+            <iframe
+              src={refPickerModal.url}
+              title={refPickerModal.label}
+              className="w-full h-[72vh] rounded-xl border border-base-300 bg-base-100"
+            />
+          ) : null}
+        </div>
+      </Modal>
     </ConsoleShell>
   );
 }
