@@ -105,6 +105,9 @@ export default function RecordsPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [viewRecord, setViewRecord] = useState<RecordRow | null>(null);
+  const [refOptions, setRefOptions] = useState<Record<string, Array<{ id: string; label: string }>>>({});
+  const [refPicker, setRefPicker] = useState<{ field: string; label: string } | null>(null);
+  const [refPickerSearch, setRefPickerSearch] = useState("");
   const [orderBy, setOrderBy] = useState("id");
   const [orderDir, setOrderDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
@@ -295,6 +298,43 @@ export default function RecordsPage() {
     setForm({});
     setError("");
     setModalOpen(true);
+    loadRefOptions();
+  };
+
+  // 引用字段目标记录（id + 名称）——渲染下拉/弹出选择器
+  const pickLabel = (rec: RecordRow) => {
+    for (const k of ["display_name", "name", "email", "device_name", "title", "label"]) {
+      const v = rec[k];
+      if (typeof v === "string" && v) return v;
+    }
+    for (const [k, v] of Object.entries(rec)) {
+      if (["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"].includes(k)) continue;
+      if (typeof v === "string" && v && v.length < 60) return v;
+    }
+    return rec.id;
+  };
+  const loadRefOptions = async () => {
+    const refs = (selected?.fields ?? []).filter(
+      (f) => f.type === "reference" && typeof f.options?.collection === "string",
+    );
+    if (!refs.length) {
+      setRefOptions({});
+      return;
+    }
+    const map: Record<string, Array<{ id: string; label: string }>> = {};
+    await Promise.all(
+      refs.map(async (f) => {
+        const target = collections.find((c) => c.name === f.options?.collection);
+        if (!target) return;
+        try {
+          const r = await apiPost<{ records: RecordRow[] }>(`/api/v1/collections/${target.id}/records/list`, { limit: 500 });
+          map[f.name] = r.records.map((rec) => ({ id: rec.id, label: pickLabel(rec) }));
+        } catch {
+          map[f.name] = [];
+        }
+      }),
+    );
+    setRefOptions(map);
   };
 
   const openEdit = (record: RecordRow) => {
@@ -304,7 +344,7 @@ export default function RecordsPage() {
       if (v === null || v === undefined) {
         f[field.name] = "";
       } else if (typeof v === "object") {
-        f[field.name] = JSON.stringify(v);
+        f[field.name] = v && "id" in v ? String((v as { id: unknown }).id) : JSON.stringify(v);
       } else {
         f[field.name] = String(v);
       }
@@ -313,6 +353,7 @@ export default function RecordsPage() {
     setForm(f);
     setError("");
     setModalOpen(true);
+    loadRefOptions();
   };
 
   const submit = async () => {
@@ -927,6 +968,34 @@ export default function RecordsPage() {
                 ) : null}
                 {field.required ? " *" : ""}
               </Label>
+              {field.type === "reference" ? (
+                <div className="flex gap-2">
+                  <select
+                    id={`f-${field.name}`}
+                    className="select select-bordered w-full rounded-xl font-mono"
+                    value={form[field.name] ?? ""}
+                    onChange={(e) => setForm({ ...form, [field.name]: e.target.value })}
+                  >
+                    <option value="">—</option>
+                    {(refOptions[field.name] ?? []).map((o) => (
+                      <option key={o.id} value={o.id}>{o.label}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-outline rounded-xl btn-sm"
+                    title={t("Pick from {collection}", { collection: String(field.options?.collection ?? "") })}
+                    onClick={() => {
+                      setRefPickerSearch("");
+                      setRefPicker({ field: field.name, label: field.label || camelize(field.name) });
+                    }}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                    </svg>
+                  </button>
+                </div>
+              ) : (
               <input
                 id={`f-${field.name}`}
                 className="input input-bordered w-full rounded-xl font-mono"
@@ -935,8 +1004,48 @@ export default function RecordsPage() {
                 maxLength={field.type === "varchar" ? (field.options?.max_length ? Number(field.options.max_length) : 255) : undefined}
                 onChange={(e) => setForm({ ...form, [field.name]: e.target.value })}
               />
+              )}
             </div>
           ))}
+        </div>
+      </Modal>
+
+      <Modal
+        open={!!refPicker}
+        onClose={() => setRefPicker(null)}
+        title={refPicker ? t("Select {label}", { label: refPicker.label }) : ""}
+        footer={null}
+      >
+        <div className="p-4">
+          <input
+            type="text"
+            className="input input-bordered input-sm rounded-xl w-full mb-3"
+            placeholder={t("Search…")}
+            value={refPickerSearch}
+            onChange={(e) => setRefPickerSearch(e.target.value)}
+          />
+          <div className="max-h-[60vh] overflow-y-auto space-y-1">
+            {(refOptions[refPicker?.field ?? ""] ?? [])
+              .filter((o) => !refPickerSearch || o.label.toLowerCase().includes(refPickerSearch.toLowerCase()))
+              .map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  className="w-full text-left px-3 py-2 rounded-lg hover:bg-base-200 font-mono text-sm"
+                  onClick={() => {
+                    if (!refPicker) return;
+                    setForm((prev) => ({ ...prev, [refPicker.field]: o.id }));
+                    setRefPicker(null);
+                  }}
+                >
+                  {o.label}
+                  <span className="text-base-content/40 text-xs ml-2">{o.id.slice(-6)}</span>
+                </button>
+              ))}
+            {(refOptions[refPicker?.field ?? ""] ?? []).length === 0 ? (
+              <p className="text-sm text-base-content/50 py-2">{t("No records to reference.")}</p>
+            ) : null}
+          </div>
         </div>
       </Modal>
     </ConsoleShell>
