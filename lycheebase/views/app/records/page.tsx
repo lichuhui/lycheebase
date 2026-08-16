@@ -324,8 +324,15 @@ export default function RecordsPage() {
     for (const field of selected?.fields ?? []) {
       const raw = form[field.name];
       if (raw === undefined || raw === "") continue;
-      // ponytail: 多对多（relation=many_to_many）存储需中间表，后端未实现 → 暂跳过提交
-      if (field.type === "reference" && field.options?.relation === "many_to_many") continue;
+      // 多对多（relation=many_to_many）：值存 JSON 数组字符串 → 提交数组（后端转写 reference_link 中间表）
+      if (field.type === "reference" && field.options?.relation === "many_to_many") {
+        try {
+          data[field.name] = JSON.parse(raw);
+        } catch {
+          data[field.name] = [];
+        }
+        continue;
+      }
       if (field.type === "varchar") {
         const maxLength = field.options?.max_length ? Number(field.options.max_length) : 255;
         if (raw.length > maxLength) {

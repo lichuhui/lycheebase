@@ -362,7 +362,18 @@ class RecordService:
         await self._check_write_fields(collection, "create", data, viewer)
         meta = await self.field_meta(collection.id)
         normalized = await self._validate_record_data(field_types, data, meta)
-
+        options = await self.field_options(collection.id)
+        # 多对多引用：无物理列，拦截转写 reference_link 中间表
+        m2m: dict[str, list[str]] = {}
+        for name in list(normalized):
+            if field_types[name] == "reference" and options.get(name, {}).get("relation") == "many_to_many":
+                val = normalized.pop(name)
+                if isinstance(val, str):
+                    try:
+                        val = json.loads(val)
+                    except (ValueError, TypeError):
+                        val = [val]
+                m2m[name] = [v for v in (val or []) if v]
         record_id = str(ULID())
         insert_data: dict[str, Any] = {
             "id": record_id,
@@ -385,6 +396,9 @@ class RecordService:
             f"({', '.join(columns)}) VALUES ({', '.join(placeholders)})"
         )
         await self.db.conn.execute(sql, *params)
+        if m2m:
+            await self._clear_links(collection.id, record_id, list(m2m))
+            await self._write_links(collection, record_id, account_id, created_by, m2m, options)
         await self._verify_create_rule(collection, record_id, account_id, viewer)
         record = await self.get_record(
             collection=collection,
@@ -505,7 +519,17 @@ class RecordService:
         await self._check_write_fields(collection, "update", data, viewer)
         meta = await self.field_meta(collection.id)
         normalized = await self._validate_record_data(field_types, data, meta)
-
+        options = await self.field_options(collection.id)
+        m2m: dict[str, list[str]] = {}
+        for name in list(normalized):
+            if field_types[name] == "reference" and options.get(name, {}).get("relation") == "many_to_many":
+                val = normalized.pop(name)
+                if isinstance(val, str):
+                    try:
+                        val = json.loads(val)
+                    except (ValueError, TypeError):
+                        val = [val]
+                m2m[name] = [v for v in (val or []) if v]
         sets: list[str] = []
         params: list[Any] = []
         for name, value in normalized.items():
@@ -537,6 +561,18 @@ class RecordService:
                 rule_params,
             ):
                 raise RuleDenied("update denied by collection rule")
+        if m2m:
+            await self._clear_links(collection.id, record_id, list(m2m))
+            await self._write_links(collection, record_id, account_id, (viewer.user_id or account_id) if viewer else account_id, m2m, options)
+        if not sets:
+            # 仅多对多字段变更：无物理列 UPDATE
+            record = await self.get_record(
+                collection=collection,
+                account_id=account_id,
+                record_id=record_id,
+                viewer=viewer,
+            )
+            return record or None
         sql = (
             f'UPDATE "{collection.physical_table}" SET {", ".join(sets)} '
             f"WHERE id = ${len(params) - 1} AND account_id = ${len(params)}"
@@ -604,6 +640,12 @@ class RecordService:
         result = await self.db.conn.execute(sql, *[record_id, account_id])
         deleted = "DELETE 1" in (result or "")
         if deleted:
+            await self.db.conn.execute(
+                "DELETE FROM reference_link WHERE (source_collection_id = $1 AND source_record_id = $2) "
+                "OR (target_collection_id = $1 AND target_record_id = $2)",
+                collection.id,
+                record_id,
+            )
             await write_audit(
                 self.db,
                 account_id=account_id,
@@ -651,6 +693,12 @@ class RecordService:
         if isinstance(result, str) and result.startswith("DELETE "):
             count = int(result.split()[1])
         if count:
+            await self.db.conn.execute(
+                "DELETE FROM reference_link WHERE (source_collection_id = $1 AND source_record_id = ANY($2)) "
+                "OR (target_collection_id = $1 AND target_record_id = ANY($2))",
+                collection.id,
+                record_ids,
+            )
             for record_id in record_ids:
                 await write_audit(
                     self.db,
@@ -663,6 +711,52 @@ class RecordService:
                     payload=None,
                 )
         return count
+    async def _clear_links(self, collection_id: str, record_id: str, fields: list[str]) -> None:
+        """删除某记录指定字段的多对多引用（update 前清旧）。"""
+        if not fields:
+            return
+        await self.db.conn.execute(
+            "DELETE FROM reference_link WHERE source_collection_id = $1 AND source_record_id = $2 AND field_name = ANY($3)",
+            collection_id,
+            record_id,
+            fields,
+        )
+
+    async def _write_links(
+        self,
+        collection: Any,
+        record_id: str,
+        account_id: str,
+        created_by: str,
+        m2m: dict[str, list[str]],
+        options: dict[str, dict],
+        ) -> None:
+            """批量写多对多引用到 reference_link 中间表。"""
+            for field_name, target_ids in m2m.items():
+                if not target_ids:
+                    continue
+                target_name = options.get(field_name, {}).get("collection")
+                if not target_name:
+                    continue
+                target = await self.db.conn.fetchrow(
+                    "SELECT id FROM collection WHERE name = $1 AND NOT is_deleted",
+                    target_name,
+                )
+                if target is None:
+                    continue
+                for tid in target_ids:
+                    await self.db.conn.execute(
+                        "INSERT INTO reference_link (id, account_id, source_collection_id, source_record_id, field_name, target_collection_id, target_record_id, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+                        str(ULID()),
+                        account_id,
+                        collection.id,
+                        record_id,
+                        field_name,
+                        target["id"],
+                        tid,
+                        created_by,
+                    )
+
 
     async def _check_write_fields(
         self,
@@ -1096,6 +1190,25 @@ class RecordService:
                 target_name,
             )
             if target is None:
+                continue
+            # 多对多：reference_link 中间表 → 每条记录一个 id 数组（label 由前端 refOptions 反查）
+            if options.get(field, {}).get("relation") == "many_to_many":
+                links = await self.db.conn.fetch(
+                    "SELECT source_record_id, target_record_id FROM reference_link "
+                    "WHERE source_collection_id = $1 AND field_name = $2 AND source_record_id = ANY($3)",
+                    collection.id,
+                    field,
+                    [row["id"] for row in rows],
+                )
+                if not links:
+                    for row in rows:
+                        row[field] = []
+                    continue
+                by_src: dict[str, list[str]] = {}
+                for lnk in links:
+                    by_src.setdefault(lnk["source_record_id"], []).append(lnk["target_record_id"])
+                for row in rows:
+                    row[field] = by_src.get(row["id"], [])
                 continue
             ids = [row[field] for row in rows if row.get(field)]
             if not ids:

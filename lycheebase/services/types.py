@@ -119,7 +119,18 @@ _ULID_RE = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
 
 
 def _reference(value: Any) -> str:
-    """Reference values are 26-char ULID strings (target record ids)."""
+    """Reference values are 26-char ULID strings (target record ids).
+
+    多对多（relation=many_to_many）：接受 ULID 列表 → JSON 数组字符串；
+    存储层在 create/update 时拦截多对多字段转写 reference_link 中间表。
+    """
+    if isinstance(value, list):
+        if not value:
+            return "[]"
+        for v in value:
+            if not (isinstance(v, str) and _ULID_RE.match(v.upper())):
+                raise ValueError(f"invalid reference id in list: {v!r}")
+        return json.dumps([v.upper() for v in value])
     if isinstance(value, str) and _ULID_RE.match(value.upper()):
         return value.upper()
     raise ValueError(f"invalid reference (expected 26-char ULID): {value!r}")
