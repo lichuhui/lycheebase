@@ -93,6 +93,10 @@ export default function RecordsPage() {
   const serverState = useServer();
   const [collections, setCollections] = useState<Collection[]>([]);
   const nameParam = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("name") : null;
+  // 选择模式（?select=1&field=x&rel=one|many）：只读浏览目标集合，点击/勾选回填
+  const isPickerMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("select") === "1";
+  const pickField = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("field") : null;
+  const pickRel = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("rel") : null;
   const [collectionId, setCollectionId] = useState("");
   const [records, setRecords] = useState<RecordRow[]>([]);
   const [error, setError] = useState("");
@@ -106,14 +110,7 @@ export default function RecordsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [viewRecord, setViewRecord] = useState<RecordRow | null>(null);
   const [refOptions, setRefOptions] = useState<Record<string, Array<{ id: string; label: string }>>>({});
-  const [refPicker, setRefPicker] = useState<{ field: string; label: string; target: Collection | null } | null>(null);
-  const [pickerRecords, setPickerRecords] = useState<RecordRow[]>([]);
-  const [pickerSearch, setPickerSearch] = useState("");
-  const [pickerPage, setPickerPage] = useState(1);
-  const [pickerPageSize, setPickerPageSize] = useState(10);
-  const [pickerFilters, setPickerFilters] = useState<FilterRow[]>([]);
-  const [pickerDraft, setPickerDraft] = useState<FilterRow[]>([]);
-  const [pickerFiltersOpen, setPickerFiltersOpen] = useState(false);
+
   const [orderBy, setOrderBy] = useState("id");
   const [orderDir, setOrderDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
@@ -319,66 +316,18 @@ export default function RecordsPage() {
     }
     return rec.id;
   };
-  // 弹出目标集合只读页面：全量拉记录 + 前端搜索/分页，点击行回填
-  const openRefPicker = async (fieldName: string, fieldLabel: string, targetName: unknown) => {
-    const target = typeof targetName === "string" ? collections.find((c) => c.name === targetName) ?? null : null;
-    setRefPicker({ field: fieldName, label: fieldLabel, target });
-    setPickerSearch("");
-    setPickerPage(1);
-    setPickerFilters([]);
-    setPickerDraft([]);
-    setPickerFiltersOpen(false);
-    if (!target) {
-      setPickerRecords([]);
-      return;
-    }
-    try {
-      const all: RecordRow[] = [];
-      let cursor: string | undefined;
-      for (;;) {
-        const r = await apiPost<{ records: RecordRow[]; next_cursor: string | null }>(
-          `/api/v1/collections/${target.id}/records/list`,
-          { limit: 1000, cursor },
-        );
-        all.push(...r.records);
-        if (!r.next_cursor) break;
-        cursor = r.next_cursor;
+  // 已选引用的显示名（refOptions 反查；多选值为 JSON 数组字符串 → 多个 label）
+  const refLabel = (fieldName: string, value: string) => {
+    if (value.startsWith("[")) {
+      try {
+        const ids = JSON.parse(value) as string[];
+        return ids.map((id) => refOptions[fieldName]?.find((o) => o.id === id)?.label ?? id).join(", ");
+      } catch {
+        /* fallthrough */
       }
-      setPickerRecords(all);
-    } catch {
-      setPickerRecords([]);
     }
+    return refOptions[fieldName]?.find((o) => o.id === value)?.label ?? value;
   };
-
-  // 选择器前端过滤：单个条件匹配（内存 records 全量已拉取）
-  const pickerMatch = (rec: RecordRow, f: FilterRow): boolean => {
-    const raw = rec[f.field];
-    const s = raw === null || raw === undefined ? "" : String(raw);
-    switch (f.op) {
-      case "eq": return s === f.value.trim();
-      case "ne": return s !== f.value.trim();
-      case "gt": return Number(s) > Number(f.value);
-      case "gte": return Number(s) >= Number(f.value);
-      case "lt": return Number(s) < Number(f.value);
-      case "lte": return Number(s) <= Number(f.value);
-      case "like":
-      case "ilike": return s.toLowerCase().includes(f.value.trim().toLowerCase());
-      case "not_ilike": return !s.toLowerCase().includes(f.value.trim().toLowerCase());
-      case "is_null": return raw === null || raw === undefined || s === "";
-      case "not_null": return raw !== null && raw !== undefined && s !== "";
-      case "in": return f.value.split(",").map((x) => x.trim()).includes(s);
-      case "not_in": return !f.value.split(",").map((x) => x.trim()).includes(s);
-      case "between": {
-        const [lo, hi] = f.value.split(",").map((x) => x.trim());
-        return Number(s) >= Number(lo) && Number(s) <= Number(hi);
-      }
-      default: return true;
-    }
-  };
-
-  // 已选引用的显示名（refOptions 反查）
-  const refLabel = (fieldName: string, id: string) =>
-    refOptions[fieldName]?.find((o) => o.id === id)?.label ?? id;
 
   const loadRefOptions = async () => {
     const refs = (selected?.fields ?? []).filter(
@@ -428,6 +377,8 @@ export default function RecordsPage() {
     for (const field of selected?.fields ?? []) {
       const raw = form[field.name];
       if (raw === undefined || raw === "") continue;
+      // ponytail: 多对多（relation=many_to_many）存储需中间表，后端未实现 → 暂跳过提交
+      if (field.type === "reference" && field.options?.relation === "many_to_many") continue;
       if (field.type === "varchar") {
         const maxLength = field.options?.max_length ? Number(field.options.max_length) : 255;
         if (raw.length > maxLength) {
@@ -494,6 +445,66 @@ export default function RecordsPage() {
   const start = (curPage - 1) * pageSize;
   const pageSlice = records.slice(start, start + pageSize);
   const gotoPage = (p: number) => setPage(Math.max(1, Math.min(p, totalPages)));
+
+  // 选择模式：单选点击行 / 多选确认 → sessionStorage 回填 + 关闭标签
+  const pickSelectOne = (rec: RecordRow) => {
+    try {
+      sessionStorage.setItem(
+        "lb_pick_result",
+        JSON.stringify({ field: pickField, id: rec.id, label: pickLabel(rec) }),
+      );
+    } catch {
+      /* ignore */
+    }
+    window.close();
+  };
+  const pickConfirmMany = () => {
+    const ids = [...selectedIds];
+    if (!ids.length) return;
+    try {
+      const labels = ids
+        .map((id) => (selected?.fields ?? []).find((f) => f.name === pickField))
+        .map(() => "");
+      sessionStorage.setItem(
+        "lb_pick_result",
+        JSON.stringify({ field: pickField, ids, labels }),
+      );
+    } catch {
+      /* ignore */
+    }
+    window.close();
+  };
+
+  // 打开目标集合页面（选择模式）：window.open 新标签
+  const openPickerWindow = (field: { name: string; label?: string | null; options?: Record<string, unknown> }) => {
+    const targetName = field.options?.collection;
+    if (typeof targetName !== "string") return;
+    const rel = field.options?.relation === "many_to_many" ? "many" : "one";
+    const url = `/records?name=${encodeURIComponent(targetName)}&select=1&field=${encodeURIComponent(field.name)}&rel=${rel}`;
+    window.open(url, "_blank");
+  };
+
+  // 选择标签页 sessionStorage 回填（lb_pick_result）
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== "lb_pick_result" || !e.newValue) return;
+      try {
+        const r = JSON.parse(e.newValue) as { field?: string; id?: string; ids?: string[] };
+        if (!r.field) return;
+        if (Array.isArray(r.ids)) {
+          setForm((prev) => ({ ...prev, [r.field as string]: JSON.stringify(r.ids) }));
+        } else if (r.id) {
+          setForm((prev) => ({ ...prev, [r.field as string]: r.id as string }));
+          loadRefOptions();
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // 全选 / 批量删除（当前页全选）
   const pageIds = pageSlice.map((r) => r.id);
@@ -625,7 +636,7 @@ export default function RecordsPage() {
                   </>
                 ) : null}
                 <div className="flex-1" />
-                {selected?.data_source === "system" ? null : (
+                {selected?.data_source === "system" || isPickerMode ? null : (
                 <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={openCreate}>
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -770,7 +781,30 @@ export default function RecordsPage() {
             ) : records.length === 0 ? (
               <p className="text-base-content/50">{t("No records.")}</p>
             ) : null}
-            {records.length > 0 && selectedIds.size > 0 ? (
+            {isPickerMode ? (
+              <div className="flex items-center gap-2 px-6 py-2 bg-info/10 border-b border-base-200 text-sm">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-info" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
+                </svg>
+                {pickRel === "many"
+                  ? t("Pick mode: check records then confirm to return")
+                  : t("Pick mode: click a row to select and return")}
+              </div>
+            ) : null}
+            {isPickerMode && pickRel === "many" && selectedIds.size > 0 ? (
+              <div className="flex items-center gap-3 px-6 py-2 bg-primary/10 border-b border-base-200 text-sm">
+                <span className="text-base-content/70">
+                  {t("Selected {n} records", { n: selectedIds.size })}
+                </span>
+                <button type="button" className="btn btn-primary btn-xs rounded-lg" onClick={pickConfirmMany}>
+                  {t("Confirm selection")}
+                </button>
+                <button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setSelectedIds(new Set())}>
+                  {t("Clear selection")}
+                </button>
+              </div>
+            ) : null}
+            {!isPickerMode && records.length > 0 && selectedIds.size > 0 ? (
               <div className="flex items-center gap-3 px-6 py-2 bg-error/5 border-b border-base-200 text-sm">
                 <span className="text-base-content/70">
                   {t("Selected {n} records", { n: selectedIds.size })}
@@ -792,6 +826,7 @@ export default function RecordsPage() {
                 <table className="table">
                   <thead>
                     <tr>
+                      {isPickerMode && pickRel !== "many" ? null : (
                       <th className="w-10">
                         <input
                           type="checkbox"
@@ -801,6 +836,7 @@ export default function RecordsPage() {
                           title={t("Select all")}
                         />
                       </th>
+                      )}
                       {displayCols.map((c) => (
                         <th
                           key={c.key}
@@ -834,26 +870,33 @@ export default function RecordsPage() {
                           </span>
                         </th>
                       ))}
-                      <th className="w-36 lb-col-actions">
-                        <span className="inline-flex items-center gap-1">
-                          {t("Actions")}
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs btn-square"
-                            title={t("Column display")}
-                            onClick={() => setColPanel(true)}
-                          >
-                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
-                            </svg>
-                          </button>
-                        </span>
-                      </th>
+                      {isPickerMode ? null : (
+                        <th className="w-36 lb-col-actions">
+                          <span className="inline-flex items-center gap-1">
+                            {t("Actions")}
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-xs btn-square"
+                              title={t("Column display")}
+                              onClick={() => setColPanel(true)}
+                            >
+                              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
+                              </svg>
+                            </button>
+                          </span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
                     {pageSlice.map((record) => (
-                      <tr key={record.id} className={selectedIds.has(record.id) ? "bg-primary/5" : ""}>
+                      <tr
+                        key={record.id}
+                        className={`${selectedIds.has(record.id) ? "bg-primary/5" : ""} ${isPickerMode && pickRel !== "many" ? "cursor-pointer hover:bg-base-200" : ""}`}
+                        onClick={isPickerMode && pickRel !== "many" ? () => pickSelectOne(record) : undefined}
+                      >
+                        {isPickerMode && pickRel !== "many" ? null : (
                         <td>
                           <input
                             type="checkbox"
@@ -862,11 +905,13 @@ export default function RecordsPage() {
                             onChange={() => toggleOne(record.id)}
                           />
                         </td>
+                        )}
                         {displayCols.map((c) => (
                           <td key={c.key} className={`${c.pinned ? "lb-col-pin" : ""} font-mono text-sm text-base-content/70 whitespace-nowrap`}>
                             {formatCell(record[c.key], c.type)}
                           </td>
                         ))}
+                        {isPickerMode ? null : (
                         <td className="whitespace-nowrap lb-col-actions">
                           <button
                             type="button"
@@ -902,6 +947,7 @@ export default function RecordsPage() {
                             </svg>
                           </button>
                         </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -1048,7 +1094,7 @@ export default function RecordsPage() {
                     type="button"
                     className="btn btn-outline rounded-xl btn-sm"
                     title={t("Pick from {collection}", { collection: String(field.options?.collection ?? "") })}
-                    onClick={() => openRefPicker(field.name, field.label || camelize(field.name), field.options?.collection)}
+                    onClick={() => openPickerWindow(field)}
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
@@ -1082,298 +1128,7 @@ export default function RecordsPage() {
         </div>
       </Modal>
 
-      <Modal
-        open={!!refPicker}
-        onClose={() => setRefPicker(null)}
-        title={refPicker ? t("Select {label}", { label: refPicker.label }) : ""}
-        footer={null}
-        maxW="max-w-3xl"
-      >
-        <div className="p-4">
-          {(() => {
-            // 目标集合默认搜索字段 → placeholder（同目标集合页面）
-            const tgt = refPicker?.target;
-            const tgtFields = (tgt?.fields ?? []).filter((f) =>
-              f.options?.support_default_search === true ||
-              (f.options?.support_default_search === undefined && SEARCHABLE_TYPES.has(f.type)),
-            );
-            const ph =
-              tgtFields.length > 0
-                ? t("Keyword search fuzzy match: {fields}", {
-                    fields: tgtFields.slice(0, 4).map((f) => f.label || camelize(f.name)).join(" / ") +
-                      (tgtFields.length > 4 ? " …" : ""),
-                  })
-                : t("Search…");
-            const phChars = [...ph].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 2 : 1), 0);
-            return (
-              <div className="relative flex gap-2 mb-3">
-                <input
-                  type="text"
-                  className="input input-bordered input-sm rounded-xl"
-                  style={{ width: `${Math.max(26, phChars + 5)}ch` }}
-                  placeholder={ph}
-                  value={pickerSearch}
-                  onChange={(e) => {
-                    setPickerSearch(e.target.value);
-                    setPickerPage(1);
-                  }}
-                />
-                <div>
-                  <button
-                    type="button"
-                    className={`btn btn-outline rounded-xl btn-sm ${pickerFilters.length ? "btn-neutral" : ""}`}
-                    title={t("Filters")}
-                    onClick={() => setPickerFiltersOpen(!pickerFiltersOpen)}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
-                    </svg>
-                    {t("Filters")}
-                    {pickerFilters.length ? <span className="badge badge-sm">{pickerFilters.length}</span> : null}
-                  </button>
-                  {pickerFiltersOpen ? (
-                    <div
-                      className="absolute left-0 top-full mt-2 card bg-base-100 w-[30rem] max-h-[70vh] overflow-y-auto shadow-xl border border-base-300 z-50 p-4"
-                      style={{ position: "absolute" }}
-                    >
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-sm font-semibold">{t("Filters")}</span>
-                        <button
-                          type="button"
-                          className="btn btn-xs btn-neutral rounded-lg"
-                          onClick={() =>
-                            setPickerDraft((prev) => {
-                              const t = refPicker?.target?.fields ?? [];
-                              const f0 = t.filter((f) => !["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"].includes(f.name))[0];
-                              return [
-                                ...prev,
-                                { id: ++filterSeq.current, field: f0?.name ?? "", op: OP_BY_GROUP[typeGroup(f0?.type ?? "text")][0][0], value: "" },
-                              ];
-                            })
-                          }
-                        >
-                          + {t("Add filter")}
-                        </button>
-                      </div>
-                      {pickerDraft.length === 0 ? (
-                        <p className="text-sm text-base-content/50 py-2">{t("No filters yet.")}</p>
-                      ) : (
-                        <div className="space-y-2">
-                          {pickerDraft.map((f) => {
-                            const tgtFieldsAll = (refPicker?.target?.fields ?? []).filter((x) => !["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"].includes(x.name));
-                            const meta = tgtFieldsAll.find((x) => x.name === f.field);
-                            const group = typeGroup(meta?.type ?? "text");
-                            const [v1, v2] = f.value.split(",");
-                            return (
-                              <div key={f.id} className="flex items-center gap-2">
-                                <select
-                                  className="select select-bordered select-sm rounded-lg w-44"
-                                  value={f.field}
-                                  onChange={(e) => {
-                                    const m = tgtFieldsAll.find((x) => x.name === e.target.value);
-                                    setPickerDraft((prev) =>
-                                      prev.map((x) => (x.id === f.id ? { ...x, field: e.target.value, op: OP_BY_GROUP[typeGroup(m?.type ?? "text")][0][0] } : x)),
-                                    );
-                                  }}
-                                >
-                                  {tgtFieldsAll.map((x) => (
-                                    <option key={x.name} value={x.name}>{x.label || camelize(x.name)}</option>
-                                  ))}
-                                </select>
-                                <select
-                                  className="select select-bordered select-sm rounded-lg w-28"
-                                  value={f.op}
-                                  onChange={(e) =>
-                                    setPickerDraft((prev) => prev.map((x) => (x.id === f.id ? { ...x, op: e.target.value } : x)))
-                                  }
-                                >
-                                  {OP_BY_GROUP[group].map(([op, label]) => (
-                                    <option key={op} value={op}>{label}</option>
-                                  ))}
-                                </select>
-                                {isNullOp(f.op) ? (
-                                  <div className="flex-1" />
-                                ) : f.op === "between" ? (
-                                  <div className="flex items-center gap-1 flex-1">
-                                    <input
-                                      type={betweenType(meta?.type ?? "text")}
-                                      className="input input-bordered input-sm rounded-lg flex-1 font-mono"
-                                      value={v1 ?? ""}
-                                      onChange={(e) => setPickerDraft((prev) => prev.map((x) => (x.id === f.id ? { ...x, value: e.target.value + "," + (v2 ?? "") } : x)))}
-                                    />
-                                    <span className="text-base-content/50 shrink-0">—</span>
-                                    <input
-                                      type={betweenType(meta?.type ?? "text")}
-                                      className="input input-bordered input-sm rounded-lg flex-1 font-mono"
-                                      value={v2 ?? ""}
-                                      onChange={(e) => setPickerDraft((prev) => prev.map((x) => (x.id === f.id ? { ...x, value: (v1 ?? "") + "," + e.target.value } : x)))}
-                                    />
-                                  </div>
-                                ) : (
-                                  <input
-                                    type={betweenType(meta?.type ?? "text") === "datetime-local" ? "text" : betweenType(meta?.type ?? "text")}
-                                    className="input input-bordered input-sm rounded-lg flex-1 font-mono"
-                                    value={f.value}
-                                    onChange={(e) => setPickerDraft((prev) => prev.map((x) => (x.id === f.id ? { ...x, value: e.target.value } : x)))}
-                                  />
-                                )}
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-xs btn-square"
-                                  onClick={() => setPickerDraft((prev) => prev.filter((x) => x.id !== f.id))}
-                                >
-                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                                  </svg>
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                      <div className="flex justify-end gap-2 mt-4 border-t border-base-200 pt-3">
-                        <button
-                          type="button"
-                          className="btn btn-ghost rounded-xl btn-sm"
-                          onClick={() => {
-                            setPickerDraft([...pickerFilters]);
-                            setPickerFiltersOpen(false);
-                          }}
-                        >
-                          {t("Cancel")}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-neutral rounded-xl btn-sm"
-                          onClick={() => {
-                            setPickerFilters([...pickerDraft]);
-                            setPickerFiltersOpen(false);
-                            setPickerPage(1);
-                          }}
-                        >
-                          {t("Apply")}
-                        </button>
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-                {pickerFilters.length ? (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-xs rounded-xl"
-                    onClick={() => {
-                      setPickerFilters([]);
-                      setPickerDraft([]);
-                    }}
-                  >
-                    {t("Clear filters")}
-                  </button>
-                ) : null}
-              </div>
-            );
-          })()}
-          {(() => {
-            const q = pickerSearch.toLowerCase();
-            const filtered = pickerRecords.filter(
-              (rec) =>
-                (!q || Object.values(rec).some((v) => typeof v === "string" && v.toLowerCase().includes(q))) &&
-                pickerFilters.every((f) => pickerMatch(rec, f)),
-            );
-            const cols = (refPicker?.target?.fields ?? [])
-              .filter((f) => !["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"].includes(f.name))
-              .slice(0, 5);
-            const pages = Math.max(1, Math.ceil(filtered.length / pickerPageSize));
-            const cur = Math.min(pickerPage, pages);
-            const startP = (cur - 1) * pickerPageSize;
-            const rows = filtered.slice(startP, startP + pickerPageSize);
-            return (
-              <div>
-                <div className="overflow-x-auto max-h-[55vh]">
-                  <table className="table table-xs">
-                    <thead className="sticky top-0 bg-base-100">
-                      <tr>
-                        <th className="text-base-content/50">#</th>
-                        {cols.map((c) => (
-                          <th key={c.name} className="text-base-content/50 whitespace-nowrap">{c.label || c.name}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((rec, i) => (
-                        <tr
-                          key={rec.id}
-                          className="cursor-pointer hover:bg-base-200"
-                          onClick={() => {
-                            if (!refPicker) return;
-                            setForm((prev) => ({ ...prev, [refPicker.field]: rec.id }));
-                            setRefPicker(null);
-                          }}
-                        >
-                          <td className="text-base-content/40">{(cur - 1) * pageSize + i + 1}</td>
-                          {cols.map((c) => (
-                            <td key={c.name} className="font-mono text-sm whitespace-nowrap max-w-[16rem] truncate">
-                              {formatCell(rec[c.name], c.type)}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                      {rows.length === 0 ? (
-                        <tr>
-                          <td colSpan={cols.length + 1} className="text-center text-base-content/50 py-6">
-                            {t("No records to reference.")}
-                          </td>
-                        </tr>
-                      ) : null}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="mt-4 flex items-center gap-3 flex-wrap">
-                  <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
-                  <select
-                    className="select select-bordered select-sm rounded-lg"
-                    style={{ width: "4.5rem" }}
-                    value={pickerPageSize}
-                    onChange={(e) => {
-                      setPickerPageSize(parseInt(e.target.value, 10));
-                      setPickerPage(1);
-                    }}
-                  >
-                    {[10, 20, 50, 100].map((n) => (
-                      <option key={n} value={n}>{n}</option>
-                    ))}
-                  </select>
-                  <span className="text-sm text-base-content/50 whitespace-nowrap">
-                    {filtered.length > 0
-                      ? `${t("Showing")} ${startP + 1} ${t("to")} ${Math.min(startP + pickerPageSize, filtered.length)} ${t("of")} ${filtered.length} ${t("entries")}`
-                      : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
-                  </span>
-                  <div className="join ml-auto">
-                    <button type="button" className="join-item btn btn-sm" disabled={cur <= 1} onClick={() => setPickerPage(cur - 1)}>
-                      ‹ {t("Previous")}
-                    </button>
-                    {Array.from({ length: Math.min(pages, 7) }, (_, i) => {
-                      const p = i + Math.max(1, Math.min(cur - 3, pages - 6));
-                      return (
-                        <button
-                          key={p}
-                          type="button"
-                          className={`join-item btn btn-sm ${p === cur ? "btn-active btn-neutral" : ""}`}
-                          onClick={() => setPickerPage(p)}
-                        >
-                          {p}
-                        </button>
-                      );
-                    })}
-                    <button type="button" className="join-item btn btn-sm" disabled={cur >= pages} onClick={() => setPickerPage(cur + 1)}>
-                      {t("Next")} ›
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-        </div>
-      </Modal>
+
     </ConsoleShell>
   );
 }
