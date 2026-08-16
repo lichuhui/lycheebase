@@ -3,6 +3,7 @@
 // 纯展示 + 排序 + 分页 + 选择；搜索/过滤器/列设置留在使用方。
 import React from "react";
 import { useI18n } from "../lib/i18n";
+import { Pagination } from "./pagination";
 
 export type RecordsTableColumn = {
   key: string;
@@ -155,48 +156,13 @@ export function RecordsTable({
         </table>
       </div>
 
-      <div className="mt-4 flex items-center gap-3 flex-wrap">
-        <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
-        <select
-          className="select select-bordered select-sm rounded-lg"
-          style={{ width: "4.5rem" }}
-          value={pageSize}
-          onChange={(e) => {
-            onPageSizeChange(parseInt(e.target.value, 10));
-            onPageChange(1);
-          }}
-        >
-          {[10, 20, 50, 100].map((n) => (
-            <option key={n} value={n}>{n}</option>
-          ))}
-        </select>
-        <span className="text-sm text-base-content/50 whitespace-nowrap">
-          {total > 0
-            ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, total)} ${t("of")} ${total} ${t("entries")}`
-            : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
-        </span>
-        <div className="join ml-auto">
-          <button type="button" className="join-item btn btn-sm" disabled={cur <= 1} onClick={() => onPageChange(cur - 1)}>
-            ‹ {t("Previous")}
-          </button>
-          {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
-            const p = i + Math.max(1, Math.min(cur - 3, totalPages - 6));
-            return (
-              <button
-                key={p}
-                type="button"
-                className={`join-item btn btn-sm ${p === cur ? "btn-active btn-neutral" : ""}`}
-                onClick={() => onPageChange(p)}
-              >
-                {p}
-              </button>
-            );
-          })}
-          <button type="button" className="join-item btn btn-sm" disabled={cur >= totalPages} onClick={() => onPageChange(cur + 1)}>
-            {t("Next")} ›
-          </button>
-        </div>
-      </div>
+      <Pagination
+        total={total}
+        page={page}
+        pageSize={pageSize}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+      />
     </div>
   );
 }
