@@ -80,20 +80,25 @@ export default function RecordsPage() {
   // 集合切换 → 重置列设置（显示全部非 id 列）
   useEffect(() => {
     if (!selected) return;
+    let pinnedSet = new Set<string>();
+    try {
+      const raw = localStorage.getItem(`lb_pin_${selected.id}`);
+      if (raw) pinnedSet = new Set(JSON.parse(raw) as string[]);
+    } catch { /* ignore */ }
     setColumns([
       ...selected.fields.map((f) => ({
         key: f.name,
         label: f.label || camelize(f.name),
         type: f.type,
         visible: true,
-        pinned: false,
+        pinned: pinnedSet.has(f.name),
       })),
       ...SYSTEM_COLS.filter((c) => c.name !== "id").map((c) => ({
         key: c.name,
         label: t(c.labelKey),
         type: c.type,
         visible: true,
-        pinned: false,
+        pinned: pinnedSet.has(c.name),
       })),
     ]);
     setFilters([]);
@@ -767,7 +772,15 @@ export default function RecordsPage() {
                 orderBy={orderBy}
                 orderDir={orderDir}
                 onSort={toggleSort}
-                onTogglePin={(key) => setColumns((cols) => cols.map((x) => (x.key === key ? { ...x, pinned: !x.pinned } : x)))}
+                onTogglePin={(key) => {
+          setColumns((cols) => {
+            const next = cols.map((x) => (x.key === key ? { ...x, pinned: !x.pinned } : x));
+            try {
+              localStorage.setItem(`lb_pin_${selected?.id ?? ""}`, JSON.stringify(next.filter((c) => c.pinned).map((c) => c.key)));
+            } catch { /* ignore */ }
+            return next;
+          });
+        }}
                 selectionMode={isPickerMode && pickRel !== "many" ? "none" : "many"}
                 selectedIds={selectedIds}
                 onToggleOne={toggleOne}
