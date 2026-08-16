@@ -27,6 +27,10 @@ type Field = {
   supportDefaultSearch?: boolean;
   refCollection?: string;
   onDelete?: string;
+
+relation?: string;
+
+linkTable?: string;
   expression?: string;
   returnType?: string;
 };
@@ -209,7 +213,7 @@ export default function CollectionsPage() {
         unique: f.unique,
         defaultValue: f.options?.default_value != null ? String(f.options.default_value) : "",
         refCollection: f.options?.collection ? String(f.options.collection) : "",
-        relation: f.options?.relation ? String(f.options.relation) : "",
+        relation: f.options?.relation ? String(f.options.relation) : "", linkTable: f.options?.link_table ? String(f.options.link_table) : "reference_link",
         onDelete: f.options?.on_delete ? String(f.options.on_delete) : "",
         expression: f.options?.expression ? String(f.options.expression) : "",
         supportDefaultSearch: (f.options as { support_default_search?: boolean } | undefined)?.support_default_search === true,
@@ -331,7 +335,7 @@ export default function CollectionsPage() {
               default: f.defaultValue || undefined,
               options: {
                 ...(f.type === "VARCHAR" ? { max_length: f.maxLength ? Number(f.maxLength) : undefined, pattern: f.pattern?.trim() || undefined } : {}),
-                ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete, relation: f.relation || undefined } : {}),
+                ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete, relation: f.relation || undefined, link_table: f.relation === "many_to_many" ? f.linkTable || "reference_link" : undefined } : {}),
                 ...(f.type === "COMPUTED" ? { expression: f.expression, return_type: f.returnType } : {}),
                 ...(f.encrypted ? { encrypted: true } : {}),
               },
@@ -370,7 +374,7 @@ export default function CollectionsPage() {
             default: f.defaultValue || undefined,
             options: {
               ...(f.type === "VARCHAR" ? { max_length: f.maxLength ? Number(f.maxLength) : undefined, pattern: f.pattern?.trim() || undefined } : {}),
-              ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete, relation: f.relation || undefined } : {}),
+              ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete, relation: f.relation || undefined, link_table: f.relation === "many_to_many" ? f.linkTable || "reference_link" : undefined } : {}),
               ...(f.type === "COMPUTED" ? { expression: f.expression, return_type: f.returnType } : {}),
             },
           })),
@@ -737,7 +741,18 @@ export default function CollectionsPage() {
               <option value="">{t("Single (one-to-one/many)")}</option>
               <option value="many_to_many">{t("Many-to-many")}</option>
             </select>
-          </div>
+                    </div>
+          {f.relation === "many_to_many" ? (
+            <div>
+              <label className="text-sm font-medium">{t("Link Table")}</label>
+              <input
+                type="text"
+                className="input input-bordered input-sm rounded-xl w-full mt-2 font-mono"
+                value={f.linkTable || "reference_link"}
+                onChange={(e) => updateField(f._id!, { linkTable: e.target.value })}
+              />
+            </div>
+          ) : null}
             </div>
           </div>
         ) : null}

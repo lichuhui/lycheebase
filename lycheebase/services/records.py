@@ -8,6 +8,7 @@ to ``func``-style SQL (count/sum/avg/min/max + group by + having).
 """
 
 import json
+import re
 from typing import Any, Sequence
 
 from asyncpg import Range
@@ -25,6 +26,14 @@ from lycheebase.services.filters import QueryError, compile_filter  # noqa: F401
 
 # Allowed aggregate functions
 _AGGREGATES = ("count", "sum", "avg", "min", "max")
+
+def _link_table(opts: dict) -> str:
+    """多对多中间表名（options.link_table，默认统一 reference_link）。"""
+    name = opts.get("link_table") or "reference_link"
+    if not re.fullmatch(r"[a-z_][a-z0-9_]*", str(name)):
+        raise QueryError(f"invalid link_table name: {name!r}")
+    return str(name)
+
 
 def parse_opts(raw):
     """collection_field.options jsonb → dict（asyncpg 可能返回 dict 或 str）"""
@@ -454,7 +463,6 @@ class RecordService:
         )
         await self.db.conn.execute(sql, *params)
         if m2m:
-            await self._clear_links(collection.id, record_id, list(m2m))
             await self._write_links(collection, record_id, account_id, created_by, m2m, options)
         await self._verify_create_rule(collection, record_id, account_id, viewer)
         record = await self.get_record(
@@ -620,7 +628,7 @@ class RecordService:
             ):
                 raise RuleDenied("update denied by collection rule")
         if m2m:
-            await self._clear_links(collection.id, record_id, list(m2m))
+            await self._clear_links(collection.id, record_id, list(m2m), options)
             await self._write_links(collection, record_id, account_id, (viewer.user_id or account_id) if viewer else account_id, m2m, options)
         if not sets:
             # 仅多对多字段变更：无物理列 UPDATE
@@ -699,12 +707,7 @@ class RecordService:
         result = await self.db.conn.execute(sql, *[record_id, account_id])
         deleted = "DELETE 1" in (result or "")
         if deleted:
-            await self.db.conn.execute(
-                "DELETE FROM reference_link WHERE (source_collection_id = $1 AND source_record_id = $2) "
-                "OR (target_collection_id = $1 AND target_record_id = $2)",
-                collection.id,
-                record_id,
-            )
+            await self._cleanup_links(collection.id, record_id, account_id)
             await write_audit(
                 self.db,
                 account_id=account_id,
@@ -754,12 +757,7 @@ class RecordService:
         if isinstance(result, str) and result.startswith("DELETE "):
             count = int(result.split()[1])
         if count:
-            await self.db.conn.execute(
-                "DELETE FROM reference_link WHERE (source_collection_id = $1 AND source_record_id = ANY($2)) "
-                "OR (target_collection_id = $1 AND target_record_id = ANY($2))",
-                collection.id,
-                record_ids,
-            )
+            await self._cleanup_links(collection.id, record_ids, account_id)
             for record_id in record_ids:
                 await write_audit(
                     self.db,
@@ -791,6 +789,7 @@ class RecordService:
                 "collection_name": r["collection_name"],
                 "relation": opts.get("relation"),
                 "on_delete": opts.get("on_delete", "RESTRICT"),
+                "link_table": _link_table(opts),
             })
         return out
 
@@ -800,7 +799,7 @@ class RecordService:
         for ref in await self._referencing_fields(collection.name):
             if ref["relation"] == "many_to_many":
                 links = await self.db.conn.fetch(
-                    "SELECT source_record_id FROM reference_link WHERE target_collection_id = $1 AND target_record_id = $2",
+                    "SELECT source_record_id FROM {t} WHERE target_collection_id = $1 AND target_record_id = $2".format(t=ref["link_table"]),
                     collection.id,
                     record_id,
                 )
@@ -818,13 +817,13 @@ class RecordService:
                         account_id,
                     )
                     await self.db.conn.execute(
-                        "DELETE FROM reference_link WHERE source_collection_id = $1 AND source_record_id = ANY($2)",
+                        "DELETE FROM {t} WHERE source_collection_id = $1 AND source_record_id = ANY($2)".format(t=ref["link_table"]),
                         ref["collection_id"],
                         src_ids,
                     )
                 else:  # SET_NULL
                     await self.db.conn.execute(
-                        "DELETE FROM reference_link WHERE target_collection_id = $1 AND target_record_id = $2",
+                        "DELETE FROM {t} WHERE target_collection_id = $1 AND target_record_id = $2".format(t=ref["link_table"]),
                         collection.id,
                         record_id,
                     )
@@ -855,16 +854,46 @@ class RecordService:
                     account_id,
                 )
 
-    async def _clear_links(self, collection_id: str, record_id: str, fields: list[str]) -> None:
+    async def _cleanup_links(self, collection_id: str, record_ids: str | list[str], account_id: str) -> None:
+        """删除记录后清理所有多对多链接（源/目标侧，含自定义 link_table）。"""
+        rows = await self.db.conn.fetch(
+            "SELECT options FROM collection_field WHERE collection_id = $1 AND field_type = 'reference'",
+            collection_id,
+        )
+        tables: set[str] = set()
+        for r in rows:
+            opts = parse_opts(r["options"])
+            if opts.get("relation") == "many_to_many":
+                tables.add(_link_table(opts))
+        for tbl in tables:
+            if isinstance(record_ids, str):
+                await self.db.conn.execute(
+                    "DELETE FROM {t} WHERE (source_collection_id = $1 AND source_record_id = $2) OR (target_collection_id = $1 AND target_record_id = $2)".format(t=tbl),
+                    collection_id,
+                    record_ids,
+                )
+            else:
+                await self.db.conn.execute(
+                    "DELETE FROM {t} WHERE (source_collection_id = $1 AND source_record_id = ANY($2)) OR (target_collection_id = $1 AND target_record_id = ANY($2))".format(t=tbl),
+                    collection_id,
+                    record_ids,
+                )
+
+    async def _clear_links(self, collection_id: str, record_id: str, fields: list[str], options: dict[str, dict] | None = None) -> None:
         """删除某记录指定字段的多对多引用（update 前清旧）。"""
         if not fields:
             return
-        await self.db.conn.execute(
-            "DELETE FROM reference_link WHERE source_collection_id = $1 AND source_record_id = $2 AND field_name = ANY($3)",
-            collection_id,
-            record_id,
-            fields,
-        )
+        opts = options or {}
+        tables: dict[str, list[str]] = {}
+        for fn in fields:
+            tables.setdefault(_link_table(opts.get(fn, {})), []).append(fn)
+        for tbl, fns in tables.items():
+            await self.db.conn.execute(
+                "DELETE FROM {t} WHERE source_collection_id = $1 AND source_record_id = $2 AND field_name = ANY($3)".format(t=tbl),
+                collection_id,
+                record_id,
+                fns,
+            )
 
     async def _write_links(
         self,
@@ -879,6 +908,11 @@ class RecordService:
             for field_name, target_ids in m2m.items():
                 if not target_ids:
                     continue
+                link_table = _link_table(options.get(field_name, {}))
+                # 懒建表（同 reference_link 结构）；统一表已在迁移创建
+                await self.db.conn.execute(
+                    "CREATE TABLE IF NOT EXISTS {t} (id VARCHAR(26) PRIMARY KEY, account_id VARCHAR(26) NOT NULL, source_collection_id VARCHAR(26) NOT NULL, source_record_id VARCHAR(26) NOT NULL, field_name VARCHAR(255) NOT NULL, target_collection_id VARCHAR(26) NOT NULL, target_record_id VARCHAR(26) NOT NULL, created_by VARCHAR(26) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())".format(t=link_table)
+                )
                 target_name = options.get(field_name, {}).get("collection")
                 if not target_name:
                     continue
@@ -890,7 +924,7 @@ class RecordService:
                     continue
                 for tid in target_ids:
                     await self.db.conn.execute(
-                        "INSERT INTO reference_link (id, account_id, source_collection_id, source_record_id, field_name, target_collection_id, target_record_id, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+                        "INSERT INTO {t} (id, account_id, source_collection_id, source_record_id, field_name, target_collection_id, target_record_id, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)".format(t=link_table),
                         str(ULID()),
                         account_id,
                         collection.id,
@@ -1338,8 +1372,8 @@ class RecordService:
             # 多对多：reference_link 中间表 → 每条记录一个 id 数组（label 由前端 refOptions 反查）
             if options.get(field, {}).get("relation") == "many_to_many":
                 links = await self.db.conn.fetch(
-                    "SELECT source_record_id, target_record_id FROM reference_link "
-                    "WHERE source_collection_id = $1 AND field_name = $2 AND source_record_id = ANY($3)",
+                    ("SELECT source_record_id, target_record_id FROM {t} "
+             "WHERE source_collection_id = $1 AND field_name = $2 AND source_record_id = ANY($3)").format(t=_link_table(options.get(field, {}))),
                     collection.id,
                     field,
                     [row["id"] for row in rows],
