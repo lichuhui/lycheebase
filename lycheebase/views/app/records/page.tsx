@@ -1086,6 +1086,7 @@ export default function RecordsPage() {
         onClose={() => setRefPicker(null)}
         title={refPicker ? t("Select {label}", { label: refPicker.label }) : ""}
         footer={null}
+        maxW="max-w-3xl"
       >
         <div className="p-4">
           {(() => {
@@ -1104,7 +1105,7 @@ export default function RecordsPage() {
                 : t("Search…");
             const phChars = [...ph].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 2 : 1), 0);
             return (
-              <div className="flex gap-2 mb-3">
+              <div className="relative flex gap-2 mb-3">
                 <input
                   type="text"
                   className="input input-bordered input-sm rounded-xl"
@@ -1116,7 +1117,7 @@ export default function RecordsPage() {
                     setPickerPage(1);
                   }}
                 />
-                <div className="relative">
+                <div>
                   <button
                     type="button"
                     className={`btn btn-outline rounded-xl btn-sm ${pickerFilters.length ? "btn-neutral" : ""}`}
@@ -1130,7 +1131,7 @@ export default function RecordsPage() {
                     {pickerFilters.length ? <span className="badge badge-sm">{pickerFilters.length}</span> : null}
                   </button>
                   {pickerFiltersOpen ? (
-                    <div className="absolute left-0 top-full mt-2 card bg-base-100 w-[34rem] max-h-[70vh] overflow-y-auto shadow-xl border border-base-300 z-50 p-4">
+                    <div className="absolute left-0 top-full mt-2 card bg-base-100 w-[30rem] max-h-[70vh] overflow-y-auto shadow-xl border border-base-300 z-50 p-4">
                       <div className="flex items-center justify-between mb-3">
                         <span className="text-sm font-semibold">{t("Filters")}</span>
                         <button
