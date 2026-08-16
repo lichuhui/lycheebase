@@ -985,7 +985,7 @@ export default function RecordsPage() {
         onClose={() => setPickerOpen(false)}
         title={pickerTarget ? t("Select {label}", { label: pickerTarget.display_name || pickerTarget.name }) : ""}
         footer={
-          pickerTarget && pickerTarget.fields?.some((f) => f.type === "reference" && f.options?.relation === "many_to_many") && pickerSel.size > 0 ? (
+          pickerTarget && (selected?.fields ?? []).some((f) => f.type === "reference" && f.options?.relation === "many_to_many") && pickerSel.size > 0 ? (
             <>
               <span className="text-sm text-base-content/70 mr-2">{t("Selected {n} records", { n: pickerSel.size })}</span>
               <button type="button" className="btn btn-primary rounded-xl btn-sm" onClick={pickMany}>
@@ -1012,7 +1012,7 @@ export default function RecordsPage() {
                       (tgtFields.length > 4 ? " …" : ""),
                   })
                 : t("Search…");
-            const isMany = (pickerTarget?.fields ?? []).find((f) => f.name === pickerField)?.options?.relation === "many_to_many";
+            const isMany = (selected?.fields ?? []).find((f) => f.name === pickerField)?.options?.relation === "many_to_many";
             return (
               <>
                 <div className="relative flex gap-2 mb-3">
