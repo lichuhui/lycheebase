@@ -110,6 +110,7 @@ export default function RecordsPage() {
   const [pickerRecords, setPickerRecords] = useState<RecordRow[]>([]);
   const [pickerSearch, setPickerSearch] = useState("");
   const [pickerPage, setPickerPage] = useState(1);
+  const [pickerPageSize, setPickerPageSize] = useState(10);
   const [pickerFilters, setPickerFilters] = useState<FilterRow[]>([]);
   const [pickerDraft, setPickerDraft] = useState<FilterRow[]>([]);
   const [pickerFiltersOpen, setPickerFiltersOpen] = useState(false);
@@ -1131,7 +1132,10 @@ export default function RecordsPage() {
                     {pickerFilters.length ? <span className="badge badge-sm">{pickerFilters.length}</span> : null}
                   </button>
                   {pickerFiltersOpen ? (
-                    <div className="absolute left-0 top-full mt-2 card bg-base-100 w-[30rem] max-h-[70vh] overflow-y-auto shadow-xl border border-base-300 z-50 p-4">
+                    <div
+                      className="absolute left-0 top-full mt-2 card bg-base-100 w-[30rem] max-h-[70vh] overflow-y-auto shadow-xl border border-base-300 z-50 p-4"
+                      style={{ position: "absolute" }}
+                    >
                       <div className="flex items-center justify-between mb-3">
                         <span className="text-sm font-semibold">{t("Filters")}</span>
                         <button
@@ -1278,10 +1282,10 @@ export default function RecordsPage() {
             const cols = (refPicker?.target?.fields ?? [])
               .filter((f) => !["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"].includes(f.name))
               .slice(0, 5);
-            const pageSize = 10;
-            const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+            const pages = Math.max(1, Math.ceil(filtered.length / pickerPageSize));
             const cur = Math.min(pickerPage, pages);
-            const rows = filtered.slice((cur - 1) * pageSize, cur * pageSize);
+            const startP = (cur - 1) * pickerPageSize;
+            const rows = filtered.slice(startP, startP + pickerPageSize);
             return (
               <div>
                 <div className="overflow-x-auto max-h-[55vh]">
@@ -1323,27 +1327,45 @@ export default function RecordsPage() {
                     </tbody>
                   </table>
                 </div>
-                <div className="mt-3 flex items-center justify-between">
-                  <span className="text-xs text-base-content/50">
-                    {t("Rows per page")} 10 · {filtered.length} {t("records")}
+                <div className="mt-4 flex items-center gap-3 flex-wrap">
+                  <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
+                  <select
+                    className="select select-bordered select-sm rounded-lg"
+                    style={{ width: "4.5rem" }}
+                    value={pickerPageSize}
+                    onChange={(e) => {
+                      setPickerPageSize(parseInt(e.target.value, 10));
+                      setPickerPage(1);
+                    }}
+                  >
+                    {[10, 20, 50, 100].map((n) => (
+                      <option key={n} value={n}>{n}</option>
+                    ))}
+                  </select>
+                  <span className="text-sm text-base-content/50 whitespace-nowrap">
+                    {filtered.length > 0
+                      ? `${t("Showing")} ${startP + 1} ${t("to")} ${Math.min(startP + pickerPageSize, filtered.length)} ${t("of")} ${filtered.length} ${t("entries")}`
+                      : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
                   </span>
-                  <div className="join">
-                    <button
-                      type="button"
-                      className="join-item btn btn-xs"
-                      disabled={cur <= 1}
-                      onClick={() => setPickerPage(cur - 1)}
-                    >
-                      ‹
+                  <div className="join ml-auto">
+                    <button type="button" className="join-item btn btn-sm" disabled={cur <= 1} onClick={() => setPickerPage(cur - 1)}>
+                      ‹ {t("Previous")}
                     </button>
-                    <span className="join-item btn btn-xs btn-ghost no-animation">{cur} / {pages}</span>
-                    <button
-                      type="button"
-                      className="join-item btn btn-xs"
-                      disabled={cur >= pages}
-                      onClick={() => setPickerPage(cur + 1)}
-                    >
-                      ›
+                    {Array.from({ length: Math.min(pages, 7) }, (_, i) => {
+                      const p = i + Math.max(1, Math.min(cur - 3, pages - 6));
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          className={`join-item btn btn-sm ${p === cur ? "btn-active btn-neutral" : ""}`}
+                          onClick={() => setPickerPage(p)}
+                        >
+                          {p}
+                        </button>
+                      );
+                    })}
+                    <button type="button" className="join-item btn btn-sm" disabled={cur >= pages} onClick={() => setPickerPage(cur + 1)}>
+                      {t("Next")} ›
                     </button>
                   </div>
                 </div>
