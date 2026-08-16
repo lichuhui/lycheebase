@@ -106,8 +106,10 @@ export default function RecordsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [viewRecord, setViewRecord] = useState<RecordRow | null>(null);
   const [refOptions, setRefOptions] = useState<Record<string, Array<{ id: string; label: string }>>>({});
-  const [refPicker, setRefPicker] = useState<{ field: string; label: string } | null>(null);
-  const [refPickerSearch, setRefPickerSearch] = useState("");
+  const [refPicker, setRefPicker] = useState<{ field: string; label: string; target: Collection | null } | null>(null);
+  const [pickerRecords, setPickerRecords] = useState<RecordRow[]>([]);
+  const [pickerSearch, setPickerSearch] = useState("");
+  const [pickerPage, setPickerPage] = useState(1);
   const [orderBy, setOrderBy] = useState("id");
   const [orderDir, setOrderDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
@@ -313,6 +315,38 @@ export default function RecordsPage() {
     }
     return rec.id;
   };
+  // 弹出目标集合只读页面：全量拉记录 + 前端搜索/分页，点击行回填
+  const openRefPicker = async (fieldName: string, fieldLabel: string, targetName: unknown) => {
+    const target = typeof targetName === "string" ? collections.find((c) => c.name === targetName) ?? null : null;
+    setRefPicker({ field: fieldName, label: fieldLabel, target });
+    setPickerSearch("");
+    setPickerPage(1);
+    if (!target) {
+      setPickerRecords([]);
+      return;
+    }
+    try {
+      const all: RecordRow[] = [];
+      let cursor: string | undefined;
+      for (;;) {
+        const r = await apiPost<{ records: RecordRow[]; next_cursor: string | null }>(
+          `/api/v1/collections/${target.id}/records/list`,
+          { limit: 1000, cursor },
+        );
+        all.push(...r.records);
+        if (!r.next_cursor) break;
+        cursor = r.next_cursor;
+      }
+      setPickerRecords(all);
+    } catch {
+      setPickerRecords([]);
+    }
+  };
+
+  // 已选引用的显示名（refOptions 反查）
+  const refLabel = (fieldName: string, id: string) =>
+    refOptions[fieldName]?.find((o) => o.id === id)?.label ?? id;
+
   const loadRefOptions = async () => {
     const refs = (selected?.fields ?? []).filter(
       (f) => f.type === "reference" && typeof f.options?.collection === "string",
@@ -969,31 +1003,36 @@ export default function RecordsPage() {
                 {field.required ? " *" : ""}
               </Label>
               {field.type === "reference" ? (
-                <div className="flex gap-2">
-                  <select
-                    id={`f-${field.name}`}
-                    className="select select-bordered w-full rounded-xl font-mono"
-                    value={form[field.name] ?? ""}
-                    onChange={(e) => setForm({ ...form, [field.name]: e.target.value })}
-                  >
-                    <option value="">—</option>
-                    {(refOptions[field.name] ?? []).map((o) => (
-                      <option key={o.id} value={o.id}>{o.label}</option>
-                    ))}
-                  </select>
+                <div className="flex gap-2 items-center">
+                  <div className="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl bg-base-200/50 font-mono text-sm min-h-[2.5rem] truncate">
+                    {form[field.name] ? (
+                      <span title={form[field.name]}>{refLabel(field.name, form[field.name])}</span>
+                    ) : (
+                      <span className="text-base-content/40">—</span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     className="btn btn-outline rounded-xl btn-sm"
                     title={t("Pick from {collection}", { collection: String(field.options?.collection ?? "") })}
-                    onClick={() => {
-                      setRefPickerSearch("");
-                      setRefPicker({ field: field.name, label: field.label || camelize(field.name) });
-                    }}
+                    onClick={() => openRefPicker(field.name, field.label || camelize(field.name), field.options?.collection)}
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
                     </svg>
                   </button>
+                  {form[field.name] ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-outline rounded-xl btn-sm"
+                      title={t("Clear")}
+                      onClick={() => setForm((prev) => ({ ...prev, [field.name]: "" }))}
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  ) : null}
                 </div>
               ) : (
               <input
@@ -1021,31 +1060,94 @@ export default function RecordsPage() {
             type="text"
             className="input input-bordered input-sm rounded-xl w-full mb-3"
             placeholder={t("Search…")}
-            value={refPickerSearch}
-            onChange={(e) => setRefPickerSearch(e.target.value)}
+            value={pickerSearch}
+            onChange={(e) => {
+              setPickerSearch(e.target.value);
+              setPickerPage(1);
+            }}
           />
-          <div className="max-h-[60vh] overflow-y-auto space-y-1">
-            {(refOptions[refPicker?.field ?? ""] ?? [])
-              .filter((o) => !refPickerSearch || o.label.toLowerCase().includes(refPickerSearch.toLowerCase()))
-              .map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  className="w-full text-left px-3 py-2 rounded-lg hover:bg-base-200 font-mono text-sm"
-                  onClick={() => {
-                    if (!refPicker) return;
-                    setForm((prev) => ({ ...prev, [refPicker.field]: o.id }));
-                    setRefPicker(null);
-                  }}
-                >
-                  {o.label}
-                  <span className="text-base-content/40 text-xs ml-2">{o.id.slice(-6)}</span>
-                </button>
-              ))}
-            {(refOptions[refPicker?.field ?? ""] ?? []).length === 0 ? (
-              <p className="text-sm text-base-content/50 py-2">{t("No records to reference.")}</p>
-            ) : null}
-          </div>
+          {(() => {
+            const q = pickerSearch.toLowerCase();
+            const filtered = pickerRecords.filter(
+              (rec) =>
+                !q ||
+                Object.values(rec).some((v) => typeof v === "string" && v.toLowerCase().includes(q)),
+            );
+            const cols = (refPicker?.target?.fields ?? [])
+              .filter((f) => !["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"].includes(f.name))
+              .slice(0, 5);
+            const pageSize = 10;
+            const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+            const cur = Math.min(pickerPage, pages);
+            const rows = filtered.slice((cur - 1) * pageSize, cur * pageSize);
+            return (
+              <div>
+                <div className="overflow-x-auto max-h-[55vh]">
+                  <table className="table table-xs">
+                    <thead className="sticky top-0 bg-base-100">
+                      <tr>
+                        <th className="text-base-content/50">#</th>
+                        {cols.map((c) => (
+                          <th key={c.name} className="text-base-content/50 whitespace-nowrap">{c.label || c.name}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((rec, i) => (
+                        <tr
+                          key={rec.id}
+                          className="cursor-pointer hover:bg-base-200"
+                          onClick={() => {
+                            if (!refPicker) return;
+                            setForm((prev) => ({ ...prev, [refPicker.field]: rec.id }));
+                            setRefPicker(null);
+                          }}
+                        >
+                          <td className="text-base-content/40">{(cur - 1) * pageSize + i + 1}</td>
+                          {cols.map((c) => (
+                            <td key={c.name} className="font-mono text-sm whitespace-nowrap max-w-[16rem] truncate">
+                              {formatCell(rec[c.name], c.type)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                      {rows.length === 0 ? (
+                        <tr>
+                          <td colSpan={cols.length + 1} className="text-center text-base-content/50 py-6">
+                            {t("No records to reference.")}
+                          </td>
+                        </tr>
+                      ) : null}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="mt-3 flex items-center justify-between">
+                  <span className="text-xs text-base-content/50">
+                    {t("Rows per page")} 10 · {filtered.length} {t("records")}
+                  </span>
+                  <div className="join">
+                    <button
+                      type="button"
+                      className="join-item btn btn-xs"
+                      disabled={cur <= 1}
+                      onClick={() => setPickerPage(cur - 1)}
+                    >
+                      ‹
+                    </button>
+                    <span className="join-item btn btn-xs btn-ghost no-animation">{cur} / {pages}</span>
+                    <button
+                      type="button"
+                      className="join-item btn btn-xs"
+                      disabled={cur >= pages}
+                      onClick={() => setPickerPage(cur + 1)}
+                    >
+                      ›
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </Modal>
     </ConsoleShell>
