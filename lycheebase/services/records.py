@@ -25,6 +25,19 @@ from lycheebase.services.filters import QueryError, compile_filter  # noqa: F401
 
 # Allowed aggregate functions
 _AGGREGATES = ("count", "sum", "avg", "min", "max")
+
+def parse_opts(raw):
+    """collection_field.options jsonb → dict（asyncpg 可能返回 dict 或 str）"""
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        try:
+            return json.loads(raw)
+        except Exception:
+            return {}
+    return {}
+
+
 class RecordService:
     """CRUD + query over dynamic collection tables, account-scoped."""
 
@@ -633,6 +646,7 @@ class RecordService:
                 check_params,
             ):
                 raise RuleDenied("delete denied by collection rule")
+        await self._apply_delete_behavior(collection, record_id, account_id, viewer)
         sql = (
             f'DELETE FROM "{collection.physical_table}" '
             "WHERE id = $1 AND account_id = $2"
@@ -683,6 +697,8 @@ class RecordService:
         if not record_ids:
             return 0
         await self._set_account_context(account_id)
+        for rid in record_ids:
+            await self._apply_delete_behavior(collection, rid, account_id, viewer)
         result = await self.db.conn.execute(
             f'DELETE FROM "{collection.physical_table}" '
             "WHERE id = ANY($1) AND account_id = $2",
@@ -711,6 +727,89 @@ class RecordService:
                     payload=None,
                 )
         return count
+    async def _referencing_fields(self, collection_name: str) -> list[dict]:
+        """所有指向本集合的 reference 字段（单对多物理列 + 多对多中间表）。"""
+        rows = await self.db.conn.fetch(
+            "SELECT cf.collection_id, cf.name, cf.options, cf.field_type, c.physical_table, c.name AS collection_name "
+            "FROM collection_field cf JOIN collection c ON c.id = cf.collection_id "
+            "WHERE cf.field_type = 'reference' AND cf.options->>'collection' = $1 AND NOT c.is_deleted",
+            collection_name,
+        )
+        out: list[dict] = []
+        for r in rows:
+            opts = parse_opts(r["options"])
+            out.append({
+                "collection_id": r["collection_id"],
+                "field": r["name"],
+                "field_type": r["field_type"],
+                "physical_table": r["physical_table"],
+                "collection_name": r["collection_name"],
+                "relation": opts.get("relation"),
+                "on_delete": opts.get("on_delete", "RESTRICT"),
+            })
+        return out
+
+    async def _apply_delete_behavior(self, collection: Any, record_id: str, account_id: str, viewer: Any) -> None:
+        """删除记录前按引用字段 on_delete 处理（RESTRICT 拒绝 / CASCADE 级联删 / SET_NULL 置空）。
+        ponytail: CASCADE 只级联一层（被删记录自身的引用不做递归）；环引用场景需升级。"""
+        for ref in await self._referencing_fields(collection.name):
+            if ref["relation"] == "many_to_many":
+                links = await self.db.conn.fetch(
+                    "SELECT source_record_id FROM reference_link WHERE target_collection_id = $1 AND target_record_id = $2",
+                    collection.id,
+                    record_id,
+                )
+                if not links:
+                    continue
+                if ref["on_delete"] == "RESTRICT":
+                    raise QueryError(
+                        f"cannot delete record: referenced by {ref['collection_name']}.{ref['field']} (RESTRICT)"
+                    )
+                if ref["on_delete"] == "CASCADE":
+                    src_ids = [l["source_record_id"] for l in links]
+                    await self.db.conn.execute(
+                        f'DELETE FROM "{ref["physical_table"]}" WHERE id = ANY($1) AND account_id = $2',
+                        src_ids,
+                        account_id,
+                    )
+                    await self.db.conn.execute(
+                        "DELETE FROM reference_link WHERE source_collection_id = $1 AND source_record_id = ANY($2)",
+                        ref["collection_id"],
+                        src_ids,
+                    )
+                else:  # SET_NULL
+                    await self.db.conn.execute(
+                        "DELETE FROM reference_link WHERE target_collection_id = $1 AND target_record_id = $2",
+                        collection.id,
+                        record_id,
+                    )
+                continue
+            # 单对多/单对单：物理列引用
+            count_row = await self.db.conn.fetchrow(
+                f'SELECT count(*) AS n FROM "{ref["physical_table"]}" WHERE "{ref["field"]}" = $1 AND account_id = $2',
+                record_id,
+                account_id,
+            )
+            n = int(count_row["n"]) if count_row and count_row["n"] else 0
+            if not n:
+                continue
+            if ref["on_delete"] == "RESTRICT":
+                raise QueryError(
+                    f"cannot delete record: referenced by {ref['collection_name']}.{ref['field']} (RESTRICT)"
+                )
+            if ref["on_delete"] == "CASCADE":
+                await self.db.conn.execute(
+                    f'DELETE FROM "{ref["physical_table"]}" WHERE "{ref["field"]}" = $1 AND account_id = $2',
+                    record_id,
+                    account_id,
+                )
+            else:  # SET_NULL
+                await self.db.conn.execute(
+                    f'UPDATE "{ref["physical_table"]}" SET "{ref["field"]}" = NULL WHERE "{ref["field"]}" = $1 AND account_id = $2',
+                    record_id,
+                    account_id,
+                )
+
     async def _clear_links(self, collection_id: str, record_id: str, fields: list[str]) -> None:
         """删除某记录指定字段的多对多引用（update 前清旧）。"""
         if not fields:
