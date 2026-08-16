@@ -360,6 +360,49 @@ class RecordService:
                             f"field {name!r}: does not match pattern {pattern!r}"
                         )
         return normalized
+    async def _validate_reference_targets(
+        self,
+        field_types: dict[str, str],
+        options: dict[str, dict],
+        values: dict[str, Any],
+        m2m: dict[str, list[str]],
+        account_id: str,
+        ) -> None:
+            """reference 值必须指向真实存在的目标记录（单对多物理列 + 多对多中间表）。"""
+            refs: dict[str, list[str]] = {}
+            for name, v in values.items():
+                if v is None or field_types.get(name) != "reference":
+                    continue
+                if isinstance(v, str) and v.startswith("["):
+                    try:
+                        refs[name] = json.loads(v)
+                    except (ValueError, TypeError):
+                        refs[name] = [v]
+                else:
+                    refs[name] = [v]
+            refs.update(m2m)
+            for name, ids in refs.items():
+                if not ids:
+                    continue
+                target_name = options.get(name, {}).get("collection")
+                if not isinstance(target_name, str):
+                    continue
+                target = await self.db.conn.fetchrow(
+                    "SELECT id, physical_table, account_id FROM collection WHERE name = $1 AND NOT is_deleted",
+                    target_name,
+                )
+                if target is None:
+                    continue
+                for tid in ids:
+                    row = await self.db.conn.fetchrow(
+                        f'SELECT 1 FROM "{target["physical_table"]}" WHERE id = $1 AND account_id = $2',
+                        tid,
+                        account_id,
+                    )
+                    if row is None:
+                        raise QueryError(f"reference field {name!r}: target record not found: {tid}")
+
+
 
     async def create_record(
         self,
@@ -387,6 +430,7 @@ class RecordService:
                     except (ValueError, TypeError):
                         val = [val]
                 m2m[name] = [v for v in (val or []) if v]
+        await self._validate_reference_targets(field_types, options, normalized, m2m, account_id)
         record_id = str(ULID())
         insert_data: dict[str, Any] = {
             "id": record_id,
@@ -543,6 +587,7 @@ class RecordService:
                     except (ValueError, TypeError):
                         val = [val]
                 m2m[name] = [v for v in (val or []) if v]
+        await self._validate_reference_targets(field_types, options, normalized, m2m, account_id)
         sets: list[str] = []
         params: list[Any] = []
         for name, value in normalized.items():

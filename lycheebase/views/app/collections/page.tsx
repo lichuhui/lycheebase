@@ -209,6 +209,8 @@ export default function CollectionsPage() {
         unique: f.unique,
         defaultValue: f.options?.default_value != null ? String(f.options.default_value) : "",
         refCollection: f.options?.collection ? String(f.options.collection) : "",
+        relation: f.options?.relation ? String(f.options.relation) : "",
+        onDelete: f.options?.on_delete ? String(f.options.on_delete) : "",
         expression: f.options?.expression ? String(f.options.expression) : "",
         supportDefaultSearch: (f.options as { support_default_search?: boolean } | undefined)?.support_default_search === true,
       }))
@@ -329,7 +331,7 @@ export default function CollectionsPage() {
               default: f.defaultValue || undefined,
               options: {
                 ...(f.type === "VARCHAR" ? { max_length: f.maxLength ? Number(f.maxLength) : undefined, pattern: f.pattern?.trim() || undefined } : {}),
-                ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete } : {}),
+                ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete, relation: f.relation || undefined } : {}),
                 ...(f.type === "COMPUTED" ? { expression: f.expression, return_type: f.returnType } : {}),
                 ...(f.encrypted ? { encrypted: true } : {}),
               },
@@ -368,7 +370,7 @@ export default function CollectionsPage() {
             default: f.defaultValue || undefined,
             options: {
               ...(f.type === "VARCHAR" ? { max_length: f.maxLength ? Number(f.maxLength) : undefined, pattern: f.pattern?.trim() || undefined } : {}),
-              ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete } : {}),
+              ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete, relation: f.relation || undefined } : {}),
               ...(f.type === "COMPUTED" ? { expression: f.expression, return_type: f.returnType } : {}),
             },
           })),
@@ -724,7 +726,18 @@ export default function CollectionsPage() {
                     {l}
                   </option>
                 ))}
-              </select>
+                        </select>
+          <div>
+            <label className="text-sm font-medium">{t("Relation")}</label>
+            <select
+              className="select select-bordered select-sm rounded-xl w-full mt-2"
+              value={f.relation || ""}
+              onChange={(e) => updateField(f._id!, { relation: e.target.value })}
+            >
+              <option value="">{t("Single (one-to-one/many)")}</option>
+              <option value="many_to_many">{t("Many-to-many")}</option>
+            </select>
+          </div>
             </div>
           </div>
         ) : null}
