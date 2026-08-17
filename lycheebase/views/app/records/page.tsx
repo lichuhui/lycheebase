@@ -1045,7 +1045,7 @@ export default function RecordsPage() {
         }
         maxW="max-w-5xl"
       >
-        <div className="p-4 min-h-[540px] max-h-[75vh] overflow-y-auto">
+        <div className="p-4">
           {(() => {
             const tgtFields = (pickerTarget?.fields ?? []).filter((f) =>
               f.options?.support_default_search === true ||
@@ -1062,16 +1062,6 @@ export default function RecordsPage() {
             return (
               <>
                 <div className="relative flex gap-2 mb-3">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-xs btn-square"
-                    title={t("Column display")}
-                    onClick={() => setPickerColPanel(true)}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
-                    </svg>
-                  </button>
                   <SearchBox
                     placeholder={ph}
                     value={pickerSearch}
@@ -1105,6 +1095,16 @@ export default function RecordsPage() {
                       {t("Clear filters")}
                     </button>
                   ) : null}
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs btn-square"
+                    title={t("Column display")}
+                    onClick={() => setPickerColPanel(true)}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
+                    </svg>
+                  </button>
                   {pickerFiltersOpen ? (
                     <FilterPanel
                       fields={pickerFields}
@@ -1120,6 +1120,7 @@ export default function RecordsPage() {
                   ) : null}
                   </div>
                 </div>
+                <div className="max-h-[52vh] overflow-y-auto overscroll-contain">
                 <RecordsTable
                   columns={pickerDispCols}
                   records={pickerSlice}
@@ -1166,6 +1167,7 @@ export default function RecordsPage() {
                   onPageChange={setPickerPage}
                   onPageSizeChange={setPickerPageSize}
                 />
+                </div>
               </>
             );
           })()}
