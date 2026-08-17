@@ -261,9 +261,22 @@ async def _require_admin(db: DBConnection, user: User) -> str:
     return account_id
 
 
+def _unwrap_exc(exc: Exception) -> Exception:
+    """Peel iceaxe/asyncpg TaskGroup wrappers so the real error surfaces."""
+    while type(exc).__name__ in ("ExceptionGroup", "BaseExceptionGroup") and getattr(exc, "exceptions", None):
+        exc = getattr(exc, "exceptions")[0]
+    return exc
+
+
 def _as_http_error(exc: Exception) -> HTTPException:
+    exc = _unwrap_exc(exc)
     if isinstance(exc, HTTPException):
         return exc
+    if type(exc).__name__ == "UniqueViolationError":
+        return HTTPException(
+            status_code=422,
+            detail=f"duplicate value violates unique constraint: {getattr(getattr(exc, 'diag', None), 'constraint_name', None) or 'unique'}"
+        )
     if isinstance(exc, RuleDenied):
         return HTTPException(status_code=403, detail=str(exc))
     if isinstance(exc, (QueryError, ValueError)):
@@ -311,7 +324,7 @@ async def api_create_collection(
             description=request.description,
             is_public=request.is_public,
         )
-    except (ValueError, QueryError) as exc:
+    except Exception as exc:
         raise _as_http_error(exc) from exc
     return collection.model_dump(mode="json")
 
@@ -381,7 +394,7 @@ async def api_add_fields(
         created = await engine.add_fields(
             collection, [f.model_dump() for f in request.fields]
         )
-    except (ValueError, QueryError) as exc:
+    except Exception as exc:
         raise _as_http_error(exc) from exc
     return {"fields": [f.model_dump(mode="json") for f in created]}
 
@@ -408,7 +421,7 @@ async def api_update_collection(
             is_public=request.is_public,
             data_source=request.data_source,
         )
-    except (ValueError, QueryError) as exc:
+    except Exception as exc:
         raise _as_http_error(exc) from exc
     return updated.model_dump(mode="json")
 
@@ -427,7 +440,7 @@ async def api_remove_field(
         raise HTTPException(status_code=404, detail="collection not found")
     try:
         await engine.remove_field(collection, request.field_name)
-    except (ValueError, QueryError) as exc:
+    except Exception as exc:
         raise _as_http_error(exc) from exc
     return {"ok": True}
 
@@ -454,7 +467,7 @@ async def api_update_field(
         encrypted=request.encrypted,
         options=request.options,
         )
-    except (ValueError, QueryError) as exc:
+    except Exception as exc:
         raise _as_http_error(exc) from exc
     return field.model_dump(mode="json")
 
@@ -523,7 +536,7 @@ async def api_create_record(
             data=request.data,
             viewer=await _viewer_context(db, user, resolved),
         )
-    except (ValueError, QueryError) as exc:
+    except Exception as exc:
         raise _as_http_error(exc) from exc
 
 
@@ -554,7 +567,7 @@ async def api_create_many_records(
             records=request.records,
             viewer=await _viewer_context(db, user, resolved),
         )
-    except (ValueError, QueryError) as exc:
+    except Exception as exc:
         raise _as_http_error(exc) from exc
     return {"records": records}
 
@@ -584,7 +597,7 @@ async def api_list_records(
             scoped=scoped,
             viewer=await _viewer_context(db, user, account_id),
         )
-    except (ValueError, QueryError) as exc:
+    except Exception as exc:
         raise _as_http_error(exc) from exc
     return ListRecordsResponse(records=records, next_cursor=next_cursor)
 
@@ -641,7 +654,7 @@ async def api_update_record(
             data={k: v for k, v in request.data.items() if k != "id"},
             viewer=await _viewer_context(db, user, resolved),
         )
-    except (ValueError, QueryError) as exc:
+    except Exception as exc:
         raise _as_http_error(exc) from exc
     if record is None:
         raise HTTPException(status_code=404, detail="record not found")
@@ -674,7 +687,7 @@ async def api_delete_record(
             record_id=request.record_id,
             viewer=await _viewer_context(db, user, resolved),
         )
-    except (ValueError, QueryError) as exc:
+    except Exception as exc:
         raise _as_http_error(exc) from exc
     if not deleted:
         raise HTTPException(status_code=404, detail="record not found")
@@ -707,7 +720,7 @@ async def api_delete_many_records(
             record_ids=request.record_ids,
             viewer=await _viewer_context(db, user, resolved),
         )
-    except (ValueError, QueryError) as exc:
+    except Exception as exc:
         raise _as_http_error(exc) from exc
     return {"deleted": deleted}
 
@@ -751,7 +764,7 @@ async def api_aggregate_records(
             having=request.having,
             scoped=scoped,
         )
-    except (ValueError, QueryError) as exc:
+    except Exception as exc:
         raise _as_http_error(exc) from exc
     return {"rows": rows}
 

@@ -295,6 +295,7 @@ class SchemaEngine:
             # Best-effort rollback of the physical table if metadata insert fails.
             await self.db.conn.execute(f'DROP TABLE IF EXISTS "{physical_table}"')
             raise
+        await self._sync_composite_unique(collection)
         return collection
 
     async def add_fields(
@@ -334,6 +335,7 @@ class SchemaEngine:
                 )
                 created.append(record)
         await self.db.insert(created)
+        await self._sync_composite_unique(collection)
         return created
 
     async def update_collection(
@@ -496,8 +498,53 @@ class SchemaEngine:
                 field_name,
             )
             field.options = merged
+            await self._sync_composite_unique(collection)
         return field
 
+    async def _sync_composite_unique(self, collection: Collection) -> None:
+        """Rebuild composite-unique indexes from field options.composite_unique.
+        Index name: uq_<table>_<sorted field join> (hash-suffixed if > 60 chars).
+        """
+        rows = await self.db.conn.fetch(
+            "SELECT name, options FROM collection_field WHERE collection_id = $1",
+            collection.id,
+        )
+        valid = {r["name"] for r in rows}
+        targets: dict[str, list[str]] = {}
+        for r in rows:
+            opts = r["options"] or {}
+            if isinstance(opts, str):
+                try:
+                    opts = json.loads(opts)
+                except Exception:
+                    opts = {}
+            fields = opts.get("composite_unique") or []
+            if isinstance(fields, str):
+                fields = [f.strip() for f in fields.split(",") if f.strip()]
+            if not isinstance(fields, list):
+                continue
+            cleaned = [str(f).strip() for f in fields if str(f).strip() in valid]
+            if len(cleaned) < 2:
+                continue
+            key = "_".join(sorted(cleaned))
+            name = f"uq_{collection.physical_table}_{key}"
+            if len(name) > 60:  # PG identifier cap is 63
+                import hashlib
+                name = f"uq_{collection.physical_table}_{hashlib.sha1(key.encode()).hexdigest()[:10]}"
+            targets[name] = cleaned
+        existing = await self.db.conn.fetch(
+            "SELECT indexname FROM pg_indexes WHERE tablename = $1 AND indexname LIKE 'uq\\_%'",
+            collection.physical_table,
+        )
+        for ex in existing:
+            if ex["indexname"] not in targets:
+                await self.db.conn.execute(f'DROP INDEX IF EXISTS "{ex["indexname"]}"')
+        for name, fields in targets.items():
+            cols = ", ".join(f'"{f}"' for f in fields)
+            await self.db.conn.execute(
+                f'CREATE UNIQUE INDEX IF NOT EXISTS "{name}" '
+                f'ON "{collection.physical_table}" ({cols}) WHERE account_id IS NOT NULL'
+            )
     async def delete_collection(self, collection: Collection) -> int:
         """Two-phase delete, phase 1: soft-delete metadata, keep the table."""
         count = await self.db.conn.fetchval(

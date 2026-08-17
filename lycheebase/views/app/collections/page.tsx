@@ -31,6 +31,7 @@ type Field = {
 relation?: string;
 
 linkTable?: string;
+  compositeUnique?: string;
   expression?: string;
   returnType?: string;
 };
@@ -217,6 +218,7 @@ export default function CollectionsPage() {
         defaultValue: f.options?.default_value != null ? String(f.options.default_value) : "",
         refCollection: f.options?.collection ? String(f.options.collection) : "",
         relation: f.options?.relation ? String(f.options.relation) : "", linkTable: f.options?.link_table ? String(f.options.link_table) : "reference_link",
+    compositeUnique: Array.isArray((f.options as { composite_unique?: unknown } | undefined)?.composite_unique) ? String((f.options as { composite_unique?: string[] } | undefined)!.composite_unique!.join(", ")) : "",
         onDelete: f.options?.on_delete ? String(f.options.on_delete) : "",
         expression: f.options?.expression ? String(f.options.expression) : "",
         supportDefaultSearch: (f.options as { support_default_search?: boolean } | undefined)?.support_default_search === true,
@@ -341,6 +343,7 @@ export default function CollectionsPage() {
                 ...(f.type === "REFERENCE" ? { collection: f.refCollection, on_delete: f.onDelete, relation: f.relation || undefined, link_table: f.relation === "many_to_many" ? f.linkTable || "reference_link" : undefined } : {}),
                 ...(f.type === "COMPUTED" ? { expression: f.expression, return_type: f.returnType } : {}),
                 ...(f.encrypted ? { encrypted: true } : {}),
+        composite_unique: f.compositeUnique ? f.compositeUnique.split(",").map((s) => s.trim()).filter(Boolean) : undefined,
               },
             })),
           });
@@ -350,7 +353,8 @@ export default function CollectionsPage() {
           const oldSds = (old?.options as { support_default_search?: boolean } | undefined)?.support_default_search === true;
           const oldEnc = (old?.options as { encrypted?: boolean } | undefined)?.encrypted === true;
           const oldRef = (old?.options as { collection?: string; relation?: string; on_delete?: string; link_table?: string } | undefined) || {};
-    const optsChanged = (oldRef.collection || "") !== (f.refCollection || "") || (oldRef.relation || "") !== (f.relation || "") || (oldRef.on_delete || "RESTRICT") !== (f.onDelete || "RESTRICT") || (oldRef.link_table || "reference_link") !== (f.linkTable || "reference_link");
+    const oldCmp = Array.isArray((old?.options as { composite_unique?: unknown } | undefined)?.composite_unique) ? String((old?.options as { composite_unique?: string[] } | undefined)!.composite_unique!.join(", ")) : "";
+    const optsChanged = (oldRef.collection || "") !== (f.refCollection || "") || (oldRef.relation || "") !== (f.relation || "") || (oldRef.on_delete || "RESTRICT") !== (f.onDelete || "RESTRICT") || (oldRef.link_table || "reference_link") !== (f.linkTable || "reference_link") || oldCmp !== (f.compositeUnique || "");
     if (old && (old.required !== f.required || old.unique !== f.unique || oldSds !== !!f.supportDefaultSearch || oldEnc !== !!f.encrypted || optsChanged)) {
             await apiPost(`/api/v1/collections/${editingId}/fields/update`, {
               field_name: f.name.trim(),
@@ -366,6 +370,7 @@ export default function CollectionsPage() {
                     on_delete: f.onDelete || "RESTRICT",
                     relation: f.relation || undefined,
                     link_table: f.relation === "many_to_many" ? f.linkTable || "reference_link" : undefined,
+                    composite_unique: f.compositeUnique ? f.compositeUnique.split(",").map((s) => s.trim()).filter(Boolean) : undefined,
                   }
                 : {}),
             }
@@ -711,6 +716,21 @@ export default function CollectionsPage() {
               />
               <p className="text-xs text-base-content/50 mt-1.5">{t("Full-match regex enforced in record forms and the API.")}</p>
             </div>
+          </div>
+        ) : null}
+        {open ? (
+          <div className="px-4 pb-1 pt-1 ml-9">
+            <label className="text-sm font-medium">
+              {t("Composite Unique")}{" "}
+              <span className="text-base-content/40 font-normal">({t("field names, comma separated")})</span>
+            </label>
+            <input
+              type="text"
+              placeholder="field_a, field_b"
+              className="input input-bordered input-sm rounded-xl w-full mt-2 font-mono"
+              value={f.compositeUnique ?? ""}
+              onChange={(e) => updateField(f._id!, { compositeUnique: e.target.value })}
+            />
           </div>
         ) : null}
         {isRef && open ? (

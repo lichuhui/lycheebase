@@ -694,6 +694,8 @@ const DICT_ZH: Record<string, string> = {
  "Single (one-to-one/many)": "单选（一对一/一对多）",
  "Many-to-many": "多对多",
  "Link Table": "中间表",
+"Composite Unique": "联合唯一",
+"field names, comma separated": "字段名，逗号分隔",
  "Expression": "表达式",
   "Return Type": "返回类型",
   "Move up": "上移",
