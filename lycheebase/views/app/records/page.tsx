@@ -356,7 +356,7 @@ export default function RecordsPage() {
           }
         }
       }
-      if (jsonTypes.has(field.type)) {
+      if (jsonTypes.has(field.type) || field.type.endsWith("_array")) {
         try {
           data[field.name] = JSON.parse(raw);
         } catch {
@@ -593,6 +593,7 @@ export default function RecordsPage() {
   const pad2 = (n: number) => String(n).padStart(2, "0");
   const formatCell = (value: unknown, type: string) => {
     if (value === null || value === undefined) return "—";
+    if (Array.isArray(value)) return JSON.stringify(value).slice(0, 80);
     if (typeof value === "object") {
       const o = value as Record<string, unknown>;
       // reference expand 对象 → 取名称字段（display_name/name/email/常见业务名），
@@ -983,7 +984,7 @@ export default function RecordsPage() {
                 id={`f-${field.name}`}
                 className="input input-bordered w-full rounded-xl font-mono"
                 value={form[field.name] ?? ""}
-                placeholder={jsonTypes.has(field.type) ? "JSON" : field.type}
+                placeholder={jsonTypes.has(field.type) || field.type.endsWith("_array") ? "JSON" : field.type}
                 maxLength={field.type === "varchar" ? (field.options?.max_length ? Number(field.options.max_length) : 255) : undefined}
                 onChange={(e) => setForm({ ...form, [field.name]: e.target.value })}
               />

@@ -48,7 +48,7 @@ type Collection = {
   fields?: Array<{ name: string; type: string; field_type?: string; label?: string | null; tips?: string | null; required: boolean; unique: boolean; options?: Record<string, unknown> }>;
 };
 
-const UPPER_TYPES = ["TEXT", "VARCHAR", "NUMBER", "BOOLEAN", "DATETIME", "DATE", "EMAIL", "URL", "JSON", "JSONB", "FILE", "INET", "CIDR", "MACADDR", "MACADDR8", "UUID", "MONEY", "BIT", "INTERVAL", "XML", "INT4RANGE", "NUMRANGE", "TSRANGE", "TSTZRANGE", "DATERANGE", "TSVECTOR", "TSQUERY", "REFERENCE", "COMPUTED"];
+const UPPER_TYPES = ["TEXT", "VARCHAR", "NUMBER", "BOOLEAN", "DATETIME", "DATE", "EMAIL", "URL", "JSON", "JSONB", "FILE", "INET", "CIDR", "MACADDR", "MACADDR8", "UUID", "MONEY", "BIT", "INTERVAL", "XML", "INT4RANGE", "NUMRANGE", "TSRANGE", "TSTZRANGE", "DATERANGE", "TSVECTOR", "TSQUERY", "REFERENCE", "COMPUTED", "INT_ARRAY", "BIGINT_ARRAY", "NUMBER_ARRAY", "BOOLEAN_ARRAY", "TEXT_ARRAY", "DATETIME_ARRAY", "DATE_ARRAY", "UUID_ARRAY", "INET_ARRAY"];
 const SEARCHABLE_TYPES = new Set(["TEXT", "VARCHAR", "EMAIL", "URL", "XML", "TSVECTOR", "INET", "CIDR", "MACADDR", "MACADDR8", "UUID"]);
 const TYPE_LABELS: Record<string, string> = {
   TEXT: "Text", VARCHAR: "Varchar", NUMBER: "Number", BOOLEAN: "Boolean", DATE: "Date", DATETIME: "Datetime",

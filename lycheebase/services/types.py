@@ -148,6 +148,52 @@ def _file(value: Any) -> str:
     raise ValueError(f"invalid file metadata (dict with 'name' required): {value!r}")
 
 
+def _int(value: Any) -> int:
+    if isinstance(value, bool):
+        raise ValueError(f"invalid integer: {value!r}")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str) and value.strip().lstrip("-").isdigit():
+        return int(value.strip())
+    raise ValueError(f"invalid integer: {value!r}")
+
+
+def _array(elem: Callable[[Any], Any]) -> Callable[[Any], str]:
+    """Validate a Python list into a Postgres array literal, e.g. "{1,2,3}" / "{\"a\",\"b\"}".
+
+    Accepts a list/tuple, or a JSON array string like '[1,2,3]'. Elements are
+    validated by elem(); strings are double-quoted with escapes so commas,
+    quotes and braces survive the literal.
+    """
+
+    def validate(value: Any) -> str:
+        if isinstance(value, str):
+            try:
+                parsed = json.loads(value)
+            except Exception as exc:
+                raise ValueError(f"invalid array: {value!r}") from exc
+            if not isinstance(parsed, list):
+                raise ValueError(f"invalid array: {value!r}")
+            value = parsed
+        if not isinstance(value, (list, tuple)):
+            raise ValueError(f"invalid array: {value!r}")
+        items: list[str] = []
+        for v in value:
+            nv = elem(v)
+            if isinstance(nv, bool):
+                items.append("true" if nv else "false")
+            elif isinstance(nv, (int, float)):
+                items.append(str(nv))
+            else:
+                s = str(nv)
+                items.append('"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"')
+        return "{" + ",".join(items) + "}"
+
+    return validate
+
+
 def _string(value: Any) -> str:
     if isinstance(value, str):
         return value
@@ -202,6 +248,16 @@ FIELD_TYPES: dict[str, FieldTypeDef] = {
     "daterange": FieldTypeDef("DATERANGE", cast=_cast("daterange"), validate=_string),
     "tsvector": FieldTypeDef("TSVECTOR", cast=_cast("tsvector"), validate=_string),
     "tsquery": FieldTypeDef("TSQUERY", cast=_cast("tsquery"), validate=_string),
+    # Postgres array types (element validators reuse the scalar ones)
+    "int_array": FieldTypeDef("INTEGER[]", cast=_cast("integer[]"), validate=_array(_int)),
+    "bigint_array": FieldTypeDef("BIGINT[]", cast=_cast("bigint[]"), validate=_array(_int)),
+    "number_array": FieldTypeDef("DOUBLE PRECISION[]", cast=_cast("double precision[]"), validate=_array(_number)),
+    "boolean_array": FieldTypeDef("BOOLEAN[]", cast=_cast("boolean[]"), validate=_array(_boolean)),
+    "text_array": FieldTypeDef("TEXT[]", cast=_cast("text[]"), validate=_array(_string)),
+    "datetime_array": FieldTypeDef("TIMESTAMP WITH TIME ZONE[]", cast=_cast("timestamptz[]"), validate=_array(_datetime)),
+    "date_array": FieldTypeDef("DATE[]", cast=_cast("date[]"), validate=_array(_date)),
+    "uuid_array": FieldTypeDef("UUID[]", cast=_cast("uuid[]"), validate=_array(_uuid)),
+    "inet_array": FieldTypeDef("INET[]", cast=_cast("inet[]"), validate=_array(_inet)),
     # Virtual field: no physical column; expression compiled at read time.
     "computed": FieldTypeDef("TEXT"),
 }
