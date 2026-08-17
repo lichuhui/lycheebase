@@ -443,6 +443,8 @@ export default function RecordsPage() {
   const [pickerFilters, setPickerFilters] = useState<FilterRow[]>([]);
   const [pickerDraft, setPickerDraft] = useState<FilterRow[]>([]);
   const [pickerFiltersOpen, setPickerFiltersOpen] = useState(false);
+  const [pickerCols, setPickerCols] = useState<ColDef[]>([]);
+  const [pickerColPanel, setPickerColPanel] = useState(false);
   const [pickerSel, setPickerSel] = useState<Set<string>>(new Set());
   const [pickerPage, setPickerPage] = useState(1);
   const [pickerPageSize, setPickerPageSize] = useState(10);
@@ -463,6 +465,27 @@ export default function RecordsPage() {
     setPickerPage(1);
     setPickerOrderBy("");
     setPickerOrderDir("asc");
+    const pinnedSet = new Set<string>();
+    try {
+      const raw = localStorage.getItem(`lb_pin_${target?.id ?? ""}`);
+      if (raw) (JSON.parse(raw) as string[]).forEach((k) => pinnedSet.add(k));
+    } catch { /* ignore */ }
+    setPickerCols([
+      ...(target?.fields ?? []).map((f) => ({
+        key: f.name,
+        label: f.label || camelize(f.name),
+        type: f.type,
+        visible: true,
+        pinned: pinnedSet.has(f.name),
+      })),
+      ...SYSTEM_COLS.filter((c) => c.name !== "id").map((c) => ({
+        key: c.name,
+        label: t(c.labelKey),
+        type: c.type,
+        visible: true,
+        pinned: pinnedSet.has(c.name),
+      })),
+    ]);
     if (!target) {
       setPickerRecords([]);
       return;
@@ -513,10 +536,10 @@ export default function RecordsPage() {
   const pickerFields: FilterField[] = (pickerTarget?.fields ?? [])
     .filter((f) => !["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"].includes(f.name))
     .map((f) => ({ key: f.name, label: f.label || camelize(f.name), type: f.type }));
-  const pickerCols = (pickerTarget?.fields ?? [])
-    .filter((f) => !["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"].includes(f.name))
-    .slice(0, 6)
-    .map((f) => ({ key: f.name, label: f.label || camelize(f.name), type: f.type, visible: true, pinned: false }));
+  const pickerDispCols = [
+    ...pickerCols.filter((c) => c.pinned && c.visible),
+    ...pickerCols.filter((c) => !c.pinned && c.visible),
+  ];
   const pickerFiltered = pickerRecords.filter((rec) => {
     const q = pickerSearch.trim().toLowerCase();
     return (
@@ -535,6 +558,15 @@ export default function RecordsPage() {
   const pickerPages = Math.max(1, Math.ceil(pickerSorted.length / pickerPageSize));
   const pickerCur = Math.min(pickerPage, pickerPages);
   const pickerSlice = pickerSorted.slice((pickerCur - 1) * pickerPageSize, pickerCur * pickerPageSize);
+  const pickerPageIds = pickerSlice.map((r) => r.id);
+  const pickerAllSel = pickerPageIds.length > 0 && pickerPageIds.every((id) => pickerSel.has(id));
+  const pickerToggleAll = () =>
+    setPickerSel((prev) => {
+      const next = new Set(prev);
+      if (pickerAllSel) pickerPageIds.forEach((id) => next.delete(id));
+      else pickerPageIds.forEach((id) => next.add(id));
+      return next;
+    });
   const pickSingle = (rec: RecordRow) => {
     setForm((prev) => ({ ...prev, [pickerField]: rec.id }));
     loadRefOptions();
@@ -1013,7 +1045,7 @@ export default function RecordsPage() {
         }
         maxW="max-w-5xl"
       >
-        <div className="p-4">
+        <div className="p-4 min-h-[540px] max-h-[75vh] overflow-y-auto">
           {(() => {
             const tgtFields = (pickerTarget?.fields ?? []).filter((f) =>
               f.options?.support_default_search === true ||
@@ -1030,6 +1062,16 @@ export default function RecordsPage() {
             return (
               <>
                 <div className="relative flex gap-2 mb-3">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs btn-square"
+                    title={t("Column display")}
+                    onClick={() => setPickerColPanel(true)}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125Z" />
+                    </svg>
+                  </button>
                   <SearchBox
                     placeholder={ph}
                     value={pickerSearch}
@@ -1038,6 +1080,7 @@ export default function RecordsPage() {
                       setPickerPage(1);
                     }}
                   />
+                <div className="relative">
                   <button
                     type="button"
                     className={`btn btn-outline rounded-xl btn-sm ${pickerFilters.length ? "btn-neutral" : ""}`}
@@ -1075,9 +1118,10 @@ export default function RecordsPage() {
                       onCancel={() => setPickerFiltersOpen(false)}
                     />
                   ) : null}
+                  </div>
                 </div>
                 <RecordsTable
-                  columns={pickerCols}
+                  columns={pickerDispCols}
                   records={pickerSlice}
                   total={pickerSorted.length}
                   formatCell={formatCell}
@@ -1095,6 +1139,19 @@ export default function RecordsPage() {
                   }
                   selectionMode={isMany ? "many" : "none"}
                   selectedIds={pickerSel}
+                  onToggleAll={isMany ? pickerToggleAll : undefined}
+                  onTogglePin={(key) =>
+                    setPickerCols((cols) => {
+                      const next = cols.map((x) => (x.key === key ? { ...x, pinned: !x.pinned } : x));
+                      try {
+                        localStorage.setItem(
+                          `lb_pin_${pickerTarget?.id ?? ""}`,
+                          JSON.stringify(next.filter((c) => c.pinned).map((c) => c.key)),
+                        );
+                      } catch { /* ignore */ }
+                      return next;
+                    })
+                  }
                   onToggleOne={(id) =>
                     setPickerSel((prev) => {
                       const next = new Set(prev);
@@ -1112,6 +1169,36 @@ export default function RecordsPage() {
               </>
             );
           })()}
+        </div>
+      </Modal>
+
+      <Modal
+        open={pickerColPanel}
+        onClose={() => setPickerColPanel(false)}
+        title={t("Column display")}
+        footer={null}
+      >
+        <div className="space-y-1 max-h-[70vh] overflow-y-auto">
+          {pickerCols.map((c) => (
+            <div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60">
+              <input
+                type="checkbox"
+                className="checkbox checkbox-sm"
+                checked={c.visible}
+                onChange={() =>
+                  setPickerCols((cols) => cols.map((x) => (x.key === c.key ? { ...x, visible: !x.visible } : x)))
+                }
+              />
+              <span className="flex-1 text-sm truncate">{c.label}</span>
+              {c.pinned ? (
+                <span className="badge badge-xs badge-primary gap-1" title={t("Pinned")}>
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z" />
+                  </svg>
+                </span>
+              ) : null}
+            </div>
+          ))}
         </div>
       </Modal>
     </ConsoleShell>
