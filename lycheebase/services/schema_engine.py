@@ -418,6 +418,7 @@ class SchemaEngine:
         unique: bool | None = None,
         support_default_search: bool | None = None,
         encrypted: bool | None = None,
+        options: dict | None = None,
     ) -> CollectionField:
         """Toggle required (NOT NULL) / unique constraint on a column."""
         row = await self.db.conn.fetchrow(
@@ -479,6 +480,22 @@ class SchemaEngine:
                 new_options, collection.id, field_name,
             )
             field.options = {**(field.options or {}), "encrypted": encrypted}
+        if options is not None:
+            current = field.options or {}
+            if isinstance(current, str):
+                import json as _json
+                try:
+                    current = _json.loads(current)
+                except Exception:
+                    current = {}
+            merged = {**current, **options}
+            await self.db.conn.execute(
+                "UPDATE collection_field SET options = $1 WHERE collection_id = $2 AND name = $3",
+                json.dumps(merged),
+                collection.id,
+                field_name,
+            )
+            field.options = merged
         return field
 
     async def delete_collection(self, collection: Collection) -> int:

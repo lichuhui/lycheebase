@@ -346,14 +346,27 @@ export default function CollectionsPage() {
           const old = oldFields.find((o) => o.name === f.name.trim());
           const oldSds = (old?.options as { support_default_search?: boolean } | undefined)?.support_default_search === true;
           const oldEnc = (old?.options as { encrypted?: boolean } | undefined)?.encrypted === true;
-          if (old && (old.required !== f.required || old.unique !== f.unique || oldSds !== !!f.supportDefaultSearch || oldEnc !== !!f.encrypted)) {
+          const oldRef = (old?.options as { collection?: string; relation?: string; on_delete?: string; link_table?: string } | undefined) || {};
+    const optsChanged = (oldRef.collection || "") !== (f.refCollection || "") || (oldRef.relation || "") !== (f.relation || "") || (oldRef.on_delete || "RESTRICT") !== (f.onDelete || "RESTRICT") || (oldRef.link_table || "reference_link") !== (f.linkTable || "reference_link");
+    if (old && (old.required !== f.required || old.unique !== f.unique || oldSds !== !!f.supportDefaultSearch || oldEnc !== !!f.encrypted || optsChanged)) {
             await apiPost(`/api/v1/collections/${editingId}/fields/update`, {
               field_name: f.name.trim(),
               required: f.required,
               unique: f.unique,
               support_default_search: f.supportDefaultSearch ?? undefined,
               encrypted: f.encrypted || undefined,
-            });
+        options: optsChanged
+          ? {
+              ...(f.type === "REFERENCE"
+                ? {
+                    collection: f.refCollection,
+                    on_delete: f.onDelete || "RESTRICT",
+                    relation: f.relation || undefined,
+                    link_table: f.relation === "many_to_many" ? f.linkTable || "reference_link" : undefined,
+                  }
+                : {}),
+            }
+          : undefined});
           }
         }
         toast(t('Collection "{name}" updated', { name: trimmed }));

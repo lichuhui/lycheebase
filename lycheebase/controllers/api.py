@@ -90,6 +90,7 @@ class UpdateFieldRequest(BaseModel):
     unique: bool | None = None
     support_default_search: bool | None = None
     encrypted: bool | None = None
+    options: dict | None = None
 
 
 class DeleteCollectionRequest(BaseModel):
@@ -451,6 +452,7 @@ async def api_update_field(
             unique=request.unique,
             support_default_search=request.support_default_search,
         encrypted=request.encrypted,
+        options=request.options,
         )
     except (ValueError, QueryError) as exc:
         raise _as_http_error(exc) from exc
