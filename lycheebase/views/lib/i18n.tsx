@@ -660,7 +660,7 @@ const DICT_ZH: Record<string, string> = {
   "No filters yet.": "暂无过滤器。",
   "Columns": "列设置",
   "Pin column": "固定列",
-  "Column display": "列显示",
+  "Column display": "列显示设置",
   "Only text-like fields can be searched": '仅文本类字段可设置默认搜索', 
   "Default search field": '默认搜索字段', 
   "Pinned": '已固定',
