@@ -57,7 +57,10 @@ const TYPE_LABELS: Record<string, string> = {
   MONEY: "Money", BIT: "Bit", INTERVAL: "Interval", XML: "XML",
   INT4RANGE: "Int4range", NUMRANGE: "Numrange", TSRANGE: "Tsrange", TSTZRANGE: "Tstzrange",
   DATERANGE: "Daterange", TSVECTOR: "TSVector", TSQUERY: "TSQuery",
-  REFERENCE: "Reference", COMPUTED: "Computed",
+REFERENCE: "Reference", COMPUTED: "Computed",
+  INT_ARRAY: "Int Array", BIGINT_ARRAY: "Bigint Array", NUMBER_ARRAY: "Number Array",
+  BOOLEAN_ARRAY: "Boolean Array", TEXT_ARRAY: "Text Array", DATETIME_ARRAY: "Datetime Array",
+  DATE_ARRAY: "Date Array", UUID_ARRAY: "UUID Array", INET_ARRAY: "INET Array",
 };
 const ON_DELETE_OPTIONS: Array<[string, string]> = [["RESTRICT", "Restrict"], ["CASCADE", "Cascade"], ["SET_NULL", "Set Null"]];
 const MASK_TYPE_OPTIONS: Array<[string, string]> = [["email", "Email"], ["ssn", "SSN"], ["phone", "Phone"], ["name", "Name"], ["full", "Full"]];
