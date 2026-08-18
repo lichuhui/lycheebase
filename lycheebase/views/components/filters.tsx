@@ -179,10 +179,12 @@ type SearchBoxProps = {
   placeholder: string;
   value: string;
   onChange: (v: string) => void;
+  disabled?: boolean;
+  hint?: string;
 };
 
 // 关键字搜索框（图标 + 宽度随 placeholder 自适应，中文按 2ch 估算）
-export function SearchBox({ placeholder, value, onChange }: SearchBoxProps) {
+export function SearchBox({ placeholder, value, onChange, disabled, hint }: SearchBoxProps) {
   const phChars = [...placeholder].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 2 : 1), 0);
   return (
     <div className="flex items-center gap-2">
@@ -191,12 +193,20 @@ export function SearchBox({ placeholder, value, onChange }: SearchBoxProps) {
       </svg>
       <input
         type="text"
-        className="input input-bordered input-sm rounded-xl"
-        style={{ width: `${Math.max(26, phChars + 5)}ch` }}
+        disabled={disabled}
+        className="input input-bordered input-sm rounded-xl disabled:opacity-60"
+        style={{ width: `${Math.max(26, phChars + 5)}ch`, minWidth: "35rem" }}
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
+      {hint ? (
+        <span className="tooltip tooltip-bottom" data-tip={hint}>
+          <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40 shrink-0 cursor-help" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
+          </svg>
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -739,9 +739,13 @@ export default function RecordsPage() {
                     ) : null}
                   </div>
                 ) : null}
-                {searchFields().length > 0 ? (
-                  <SearchBox placeholder={searchPlaceholder} value={search} onChange={setSearch} />
-                  ) : null}
+ <SearchBox
+ placeholder={searchFields().length ? searchPlaceholder : t("Default search not configured")}
+ value={search}
+ onChange={setSearch}
+ disabled={searchFields().length === 0}
+ hint={searchFields().length ? searchPlaceholder : t("Default search not configured")}
+ />
                 <div className="flex-1" />
                 {selected?.data_source === "system" || isPickerMode ? null : (
                 <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={openCreate}>

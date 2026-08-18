@@ -645,6 +645,7 @@ const DICT_ZH: Record<string, string> = {
   'Field "{name}" exceeds max length {n}': '字段 "{name}" 超过最大长度 {n}',
   'Field "{name}" does not match pattern': '字段 "{name}" 不符合正则规则',
   "Search records…": "搜索记录…",
+"Default search not configured": "未设置默认搜索字段不支持默认搜索！",
   "Keyword search fuzzy match: {fields}": "关键字搜索模糊匹配：{fields}",
   "Collection management": "集合管理",
   "Edit record in {name}": "编辑 {name} 的记录",
