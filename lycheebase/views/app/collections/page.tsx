@@ -355,13 +355,15 @@ export default function CollectionsPage() {
           const oldRef = (old?.options as { collection?: string; relation?: string; on_delete?: string; link_table?: string } | undefined) || {};
     const oldCmp = Array.isArray((old?.options as { composite_unique?: unknown } | undefined)?.composite_unique) ? String((old?.options as { composite_unique?: string[] } | undefined)!.composite_unique!.join(", ")) : "";
     const optsChanged = (oldRef.collection || "") !== (f.refCollection || "") || (oldRef.relation || "") !== (f.relation || "") || (oldRef.on_delete || "RESTRICT") !== (f.onDelete || "RESTRICT") || (oldRef.link_table || "reference_link") !== (f.linkTable || "reference_link") || oldCmp !== (f.compositeUnique || "");
-    if (old && (old.required !== f.required || old.unique !== f.unique || oldSds !== !!f.supportDefaultSearch || oldEnc !== !!f.encrypted || optsChanged)) {
+    if (old && (old.required !== f.required || old.unique !== f.unique || oldSds !== !!f.supportDefaultSearch || oldEnc !== !!f.encrypted || (old.label ?? "") !== (f.label ?? "") || (old.tips ?? "") !== (f.tips ?? "") || optsChanged)) {
             await apiPost(`/api/v1/collections/${editingId}/fields/update`, {
               field_name: f.name.trim(),
               required: f.required,
               unique: f.unique,
               support_default_search: f.supportDefaultSearch ?? undefined,
               encrypted: f.encrypted || undefined,
+              label: f.label?.trim() || undefined,
+              tips: f.tips?.trim() || undefined,
         options: optsChanged
           ? {
               ...(f.type === "REFERENCE"
@@ -1220,7 +1222,7 @@ export default function CollectionsPage() {
             </button>
           </div>
 
-          <div className="px-8 py-6 max-h-[62vh] overflow-y-auto space-y-8">
+          <div className="px-8 py-6 max-h-[63vh] overflow-y-auto space-y-8">
             <section>
               <div className="flex items-end justify-between">
                 <div>

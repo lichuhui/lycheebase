@@ -465,6 +465,8 @@ async def api_update_field(
             unique=request.unique,
             support_default_search=request.support_default_search,
         encrypted=request.encrypted,
+            label=request.label,
+            tips=request.tips,
         options=request.options,
         )
     except Exception as exc:

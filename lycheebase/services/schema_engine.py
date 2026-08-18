@@ -420,6 +420,8 @@ class SchemaEngine:
         unique: bool | None = None,
         support_default_search: bool | None = None,
         encrypted: bool | None = None,
+        label: str | None = None,
+        tips: str | None = None,
         options: dict | None = None,
     ) -> CollectionField:
         """Toggle required (NOT NULL) / unique constraint on a column."""
@@ -482,6 +484,18 @@ class SchemaEngine:
                 new_options, collection.id, field_name,
             )
             field.options = {**(field.options or {}), "encrypted": encrypted}
+        if label is not None and label != field.label:
+            await self.db.conn.execute(
+                "UPDATE collection_field SET label = $1 WHERE collection_id = $2 AND name = $3",
+                label or None, collection.id, field_name,
+            )
+            field.label = label or None
+        if tips is not None and tips != field.tips:
+            await self.db.conn.execute(
+                "UPDATE collection_field SET tips = $1 WHERE collection_id = $2 AND name = $3",
+                tips or None, collection.id, field_name,
+            )
+            field.tips = tips or None
         if options is not None:
             current = field.options or {}
             if isinstance(current, str):
