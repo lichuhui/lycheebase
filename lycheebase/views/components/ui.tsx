@@ -1269,9 +1269,63 @@ export function Modal({
             </svg>
           </button>
         </div>
-        <div className="px-6 py-5 max-h-[62vh] overflow-y-auto">{children}</div>
+        <div className="px-6 py-5 max-h-[70vh] overflow-y-auto">{children}</div>
         {footer ? <div className="flex justify-end gap-2 px-6 py-4 border-t border-base-300">{footer}</div> : null}
       </div>
     </dialog>
+  );
+}
+
+
+export function TagInput({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string[];
+  onChange: (v: string[]) => void;
+  placeholder?: string;
+}) {
+  const [draft, setDraft] = useState("");
+  const add = (raw: string) => {
+    const v = raw.trim();
+    if (!v) return;
+    if (!value.includes(v)) onChange([...value, v]);
+    setDraft("");
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 w-full px-2 py-1.5 rounded-xl bg-base-200/50 border border-base-300 focus-within:border-primary/50 min-h-[2.5rem]">
+      {value.map((v) => (
+        <span key={v} className="inline-flex items-center gap-1 badge badge-neutral badge-sm rounded-lg px-2 py-1.5">
+          {v}
+          <button
+            type="button"
+            aria-label={"Remove " + v}
+            className="btn btn-ghost btn-xs btn-square p-0 h-3.5 min-h-0 w-3.5 rounded"
+            onClick={() => onChange(value.filter((x) => x !== v))}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </span>
+      ))}
+      <input
+        type="text"
+        value={draft}
+        placeholder={value.length ? "" : placeholder}
+        className="flex-1 min-w-[6rem] bg-transparent outline-none text-sm px-1 py-0.5"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === ",") {
+            e.preventDefault();
+            add(draft);
+          } else if (e.key === "Backspace" && !draft && value.length) {
+            onChange(value.slice(0, -1));
+          }
+        }}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => add(draft)}
+      />
+    </div>
   );
 }

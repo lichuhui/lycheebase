@@ -3,7 +3,7 @@
 // - 动态过滤器：任意字段 + 按类型生成操作符（文本 等于/包含/不包含/空/非空；数字 比较/范围；时间 比较/区间）
 // - 列设置：显示/隐藏 + 固定列；每列排序
 import { useEffect, useRef, useState } from "react";
-import { Card, ConsoleShell, ErrorNote, Label, Modal } from "../../components/ui";
+import { Card, ConsoleShell, ErrorNote, Label, Modal, TagInput } from "../../components/ui";
 import { RecordsTable } from "../../components/records-table";
 import { FilterPanel, SearchBox, OP_BY_GROUP, OP_LABELS, typeGroup, isNullOp, betweenType, SEARCHABLE_TYPES, type FilterRow, type FilterField } from "../../components/filters";
 import { apiPost } from "../../lib/api";
@@ -64,7 +64,7 @@ export default function RecordsPage() {
   const [pageSize, setPageSize] = useState(10);
   const [modalOpen, setModalOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
-  const [form, setForm] = useState<Record<string, string>>({});
+  const [form, setForm] = useState<Record<string, string | string[]>>({});
 
   const selected = collections.find((c) => c.id === collectionId);
 
@@ -306,13 +306,13 @@ export default function RecordsPage() {
   };
 
   const openEdit = (record: RecordRow) => {
-    const f: Record<string, string> = {};
+    const f: Record<string, string | string[]> = {};
     for (const field of selected?.fields ?? []) {
       const v = record[field.name];
       if (v === null || v === undefined) {
         f[field.name] = "";
       } else if (typeof v === "object") {
-        f[field.name] = v && "id" in v ? String((v as { id: unknown }).id) : JSON.stringify(v);
+      f[field.name] = field.type.endsWith("_array") && Array.isArray(v) ? (v as unknown[]).map(String) : (v && "id" in v ? String((v as { id: unknown }).id) : JSON.stringify(v));
       } else {
         f[field.name] = String(v);
       }
@@ -332,7 +332,7 @@ export default function RecordsPage() {
       // 多对多（relation=many_to_many）：值存 JSON 数组字符串 → 提交数组（后端转写 reference_link 中间表）
       if (field.type === "reference" && field.options?.relation === "many_to_many") {
         try {
-          data[field.name] = JSON.parse(raw);
+      data[field.name] = JSON.parse(raw as string);
         } catch {
           data[field.name] = [];
         }
@@ -347,7 +347,7 @@ export default function RecordsPage() {
         const pattern = field.options?.pattern as string | undefined;
         if (pattern) {
           try {
-            if (!new RegExp(pattern).test(raw)) {
+      if (!new RegExp(pattern).test(raw as string)) {
               setError(t('Field "{name}" does not match pattern', { name: field.label || camelize(field.name) }));
               return;
             }
@@ -356,9 +356,11 @@ export default function RecordsPage() {
           }
         }
       }
-      if (jsonTypes.has(field.type) || field.type.endsWith("_array")) {
+      if (field.type.endsWith("_array")) {
+        data[field.name] = Array.isArray(raw) ? raw : [];
+      } else if (jsonTypes.has(field.type)) {
         try {
-          data[field.name] = JSON.parse(raw);
+      data[field.name] = JSON.parse(raw as string);
         } catch {
           setError(`Field ${field.name} must be valid JSON`);
           return;
@@ -918,7 +920,7 @@ export default function RecordsPage() {
         <div className="space-y-1 max-h-[70vh] overflow-y-auto">
           {columns.map((c) => (
             <div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60">
-              <input
+          <input
                 type="checkbox"
                 className="checkbox checkbox-sm"
                 checked={c.visible}
@@ -983,7 +985,7 @@ export default function RecordsPage() {
                 <div className="flex gap-2 items-center">
                   <div className="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl bg-base-200/50 font-mono text-sm min-h-[2.5rem] truncate">
                     {form[field.name] ? (
-                      <span title={form[field.name]}>{refLabel(field.name, form[field.name])}</span>
+ <span title={form[field.name] as string}>{refLabel(field.name, form[field.name] as string)}</span>
                     ) : (
                       <span className="text-base-content/40">—</span>
                     )}
@@ -1011,16 +1013,22 @@ export default function RecordsPage() {
                     </button>
                   ) : null}
                 </div>
-              ) : (
-              <input
-                id={`f-${field.name}`}
-                className="input input-bordered w-full rounded-xl font-mono"
-                value={form[field.name] ?? ""}
-                placeholder={jsonTypes.has(field.type) || field.type.endsWith("_array") ? "JSON" : field.type}
-                maxLength={field.type === "varchar" ? (field.options?.max_length ? Number(field.options.max_length) : 255) : undefined}
-                onChange={(e) => setForm({ ...form, [field.name]: e.target.value })}
-              />
-              )}
+      ) : field.type.endsWith("_array") ? (
+        <TagInput
+          value={Array.isArray(form[field.name]) ? (form[field.name] as string[]) : []}
+          onChange={(arr) => setForm({ ...form, [field.name]: arr })}
+          placeholder={`${field.type.replace("_array", "")} tags, press Enter`}
+        />
+      ) : (
+        <input
+          id={`f-${field.name}`}
+          className="input input-bordered w-full rounded-xl font-mono"
+          value={typeof form[field.name] === "string" ? (form[field.name] as string) : ""}
+          placeholder={jsonTypes.has(field.type) ? "JSON" : field.type}
+          maxLength={field.type === "varchar" ? (field.options?.max_length ? Number(field.options.max_length) : 255) : undefined}
+          onChange={(e) => setForm({ ...form, [field.name]: e.target.value })}
+        />
+      )}
             </div>
           ))}
         </div>
@@ -1121,7 +1129,7 @@ export default function RecordsPage() {
                   ) : null}
                   </div>
                 </div>
-                <div className="max-h-[calc(52vh+200px)] overflow-y-auto overscroll-contain">
+                <div className="max-h-[58vh] overflow-y-auto overscroll-contain">
                 <RecordsTable
                   columns={pickerDispCols}
                   records={pickerSlice}
@@ -1184,7 +1192,7 @@ export default function RecordsPage() {
         <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">
           {pickerCols.map((c) => (
             <div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60">
-              <input
+          <input
                 type="checkbox"
                 className="checkbox checkbox-sm"
                 checked={c.visible}
