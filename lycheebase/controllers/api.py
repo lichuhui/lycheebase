@@ -90,6 +90,8 @@ class UpdateFieldRequest(BaseModel):
     unique: bool | None = None
     support_default_search: bool | None = None
     encrypted: bool | None = None
+    label: str | None = None
+    tips: str | None = None
     options: dict | None = None
 
 
