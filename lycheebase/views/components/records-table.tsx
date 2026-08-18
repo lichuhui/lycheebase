@@ -139,7 +139,7 @@ export function RecordsTable({
                 ) : null}
                 {columns.map((c) => (
                   <td key={c.key} className={`${c.pinned ? "lb-col-pin" : ""} font-mono text-sm text-base-content/70 whitespace-nowrap`}>
-                    {formatCell(record[c.key], c.type)}
+                    {formatCell(record[c.key], c.type, c.key)}
                   </td>
                 ))}
                 {renderActions ? <td className="whitespace-nowrap lb-col-actions">{renderActions(record)}</td> : null}

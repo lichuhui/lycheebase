@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Card, ConsoleShell, ErrorNote, Label, Modal, TagInput } from "../../components/ui";
 import { RecordsTable } from "../../components/records-table";
+import { RelatedRecordsModal } from "../../components/related-modal";
 import { FilterPanel, SearchBox, OP_BY_GROUP, OP_LABELS, typeGroup, isNullOp, betweenType, SEARCHABLE_TYPES, type FilterRow, type FilterField } from "../../components/filters";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
@@ -55,6 +56,7 @@ export default function RecordsPage() {
   const [colPanel, setColPanel] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [related, setRelated] = useState<{ label: string; target: string; ids: string[] } | null>(null);
   const [viewRecord, setViewRecord] = useState<RecordRow | null>(null);
   const [refOptions, setRefOptions] = useState<Record<string, Array<{ id: string; label: string }>>>({});
 
@@ -625,9 +627,59 @@ export default function RecordsPage() {
   ];
 
   const pad2 = (n: number) => String(n).padStart(2, "0");
-  const formatCell = (value: unknown, type: string) => {
+  const formatCell = (value: unknown, type: string, key?: string) => {
     if (value === null || value === undefined) return "—";
-    if (Array.isArray(value)) return JSON.stringify(value).slice(0, 80);
+    // reference → 名称 + 「查看关联记录」按钮（single=对象；many_to_many=id 数组）
+    if (type === "reference" && key) {
+      const field = selected?.fields?.find((f) => f.name === key);
+      const target = field?.options?.collection as string | undefined;
+      if (target) {
+        const openBtn = (ids: string[]) => (
+          <button
+            type="button"
+            className="btn btn-link btn-xs p-0 h-auto min-h-0 rounded-none text-primary no-underline hover:underline"
+            onClick={(e) => {
+              e.stopPropagation();
+              setRelated({ label: field?.label || field?.name || key, target, ids });
+            }}
+          >
+            {t("View related records")}
+          </button>
+        );
+        if (Array.isArray(value)) {
+          return (
+            <span className="inline-flex items-center gap-2">
+              <span className="badge badge-sm badge-neutral rounded-lg font-mono">{value.length}</span>
+              {openBtn(value.map(String))}
+            </span>
+          );
+        }
+        if (typeof value === "object") {
+          const o = value as Record<string, unknown>;
+          const id = String((o as { id?: unknown }).id ?? "");
+          const label = ["display_name", "name", "email", "device_name", "account_name", "title", "full_name"]
+            .map((k) => o[k])
+            .find((v) => typeof v === "string") as string | undefined;
+          return (
+            <span className="inline-flex items-center gap-2">
+              <span className="font-mono">{label ?? id}</span>
+              {id ? openBtn([id]) : null}
+            </span>
+          );
+        }
+      }
+    }
+    if (Array.isArray(value)) {
+      const shown = value.slice(0, 8);
+      return (
+        <span className="flex flex-wrap gap-1">
+          {shown.map((v) => (
+            <span key={String(v)} className="badge badge-sm badge-neutral rounded-lg font-mono">{String(v)}</span>
+          ))}
+          {value.length > 8 ? <span className="badge badge-sm badge-outline">+{value.length - 8}</span> : null}
+        </span>
+      );
+    }
     if (typeof value === "object") {
       const o = value as Record<string, unknown>;
       // reference expand 对象 → 取名称字段（display_name/name/email/常见业务名），
@@ -904,12 +956,20 @@ export default function RecordsPage() {
             <div key={c.key} className="flex gap-3 items-start">
               <span className="w-36 shrink-0 text-sm text-base-content/50 pt-0.5">{c.label}</span>
               <span className="flex-1 font-mono text-sm text-base-content/80 break-all">
-                {viewRecord ? formatCell(viewRecord[c.key], c.type) : ""}
+                {viewRecord ? formatCell(viewRecord[c.key], c.type, c.key) : ""}
               </span>
             </div>
           ))}
         </div>
       </Modal>
+
+      <RelatedRecordsModal
+        open={!!related}
+        onClose={() => setRelated(null)}
+        fieldLabel={related?.label ?? ""}
+        targetCollection={related?.target ?? ""}
+        ids={related?.ids ?? []}
+      />
 
       <Modal
         open={colPanel}
