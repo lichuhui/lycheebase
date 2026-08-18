@@ -70,11 +70,10 @@ type FilterPanelProps = {
   onChange: (draft: FilterRow[]) => void; // 任意 draft 变更
   onApply: (draft: FilterRow[]) => void; // 应用 → 父存 active + 关面板
   onCancel: () => void;
-  align?: "left" | "right";
 };
 
 // 过滤器弹出面板（absolute 定位，父需 relative 容器）
-export function FilterPanel({ fields, draft, onChange, onApply, onCancel, align = "left" }: FilterPanelProps) {
+export function FilterPanel({ fields, draft, onChange, onApply, onCancel }: FilterPanelProps) {
   const { t } = useI18n();
   const add = () =>
     onChange([
@@ -88,7 +87,7 @@ export function FilterPanel({ fields, draft, onChange, onApply, onCancel, align 
   return (
     <div
       className="card bg-base-100 w-[34rem] max-h-[70vh] overflow-y-auto shadow-xl border border-base-300 z-50 p-4"
-      style={{ position: "absolute", top: "calc(100% + 4px)", right: align === "right" ? 0 : undefined, left: align === "left" ? 0 : undefined }}
+      style={{ position: "fixed", bottom: 0, left: "50%", transform: "translateX(-50%)", zIndex: 9999 }}
     >
       <div className="flex items-center justify-between mb-3">
         <span className="text-sm font-semibold">{t("Filters")}</span>

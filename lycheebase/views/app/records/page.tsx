@@ -124,6 +124,14 @@ export default function RecordsPage() {
     });
   })();
   // 搜索框宽度随 placeholder 长度自适应（中文按 2ch 估算）
+  // ? 图标 tooltip：完整字段列表（不省略）
+  const searchHint = (() => {
+    const sf = searchFields();
+    if (!sf.length) return t("Default search not configured");
+    return t("Keyword search fuzzy match: {fields}", {
+      fields: sf.map((f) => f.label || camelize(f.name)).join(" / "),
+    });
+  })();
   const phChars = [...searchPlaceholder].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 2 : 1), 0);
 
   const buildSearchFilters = (kw: string) => {
@@ -744,7 +752,7 @@ export default function RecordsPage() {
  value={search}
  onChange={setSearch}
  disabled={searchFields().length === 0}
- hint={searchFields().length ? searchPlaceholder : t("Default search not configured")}
+ hint={searchHint}
  />
                 <div className="flex-1" />
                 {selected?.data_source === "system" || isPickerMode ? null : (
@@ -779,7 +787,6 @@ export default function RecordsPage() {
                           setFiltersOpen(false);
                         }}
                         onCancel={() => setFiltersOpen(false)}
-                      align="right"
                       />
                     ) : null}
                   </div>
