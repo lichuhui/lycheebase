@@ -1121,7 +1121,7 @@ export default function RecordsPage() {
                   ) : null}
                   </div>
                 </div>
-                <div className="max-h-[calc(52vh+50px)] overflow-y-auto overscroll-contain">
+                <div className="max-h-[calc(52vh+200px)] overflow-y-auto overscroll-contain">
                 <RecordsTable
                   columns={pickerDispCols}
                   records={pickerSlice}
@@ -1181,7 +1181,7 @@ export default function RecordsPage() {
         title={t("Column display")}
         footer={null}
       >
-        <div className="space-y-1 max-h-[70vh] overflow-y-auto">
+        <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">
           {pickerCols.map((c) => (
             <div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60">
               <input

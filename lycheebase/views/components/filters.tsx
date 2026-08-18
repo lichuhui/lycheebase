@@ -87,7 +87,7 @@ export function FilterPanel({ fields, draft, onChange, onApply, onCancel }: Filt
   return (
     <div
       className="card bg-base-100 w-[34rem] max-h-[70vh] overflow-y-auto shadow-xl border border-base-300 z-50 p-4"
-      style={{ position: "absolute", top: "calc(100% + 4px)", right: 0 }}
+      style={{ position: "absolute", top: "calc(100% + 4px)", left: 0 }}
     >
       <div className="flex items-center justify-between mb-3">
         <span className="text-sm font-semibold">{t("Filters")}</span>
