@@ -903,3 +903,19 @@ main button:not(.btn):hover {
 #app aside button.bg-neutral svg {
   color: var(--color-neutral-content);
 }
+
+/* Modal 进场动效（react-bits/apple-design: 克制位移 + 淡入） */
+dialog.modal[open] .modal-box {
+  animation: lb-modal-in 0.18s ease-out;
+}
+dialog.modal[open]::backdrop {
+  animation: lb-fade-in 0.18s ease-out;
+}
+@keyframes lb-modal-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lb-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

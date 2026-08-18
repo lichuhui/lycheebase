@@ -711,6 +711,7 @@ export function ConsoleShell({
           </button>
           <button
             id="searchBtnSm"
+ aria-label="Search"
             type="button"
             className="btn btn-ghost btn-sm btn-square md:hidden"
             data-search-open
@@ -1262,7 +1263,7 @@ export function Modal({
             <h3 className="text-lg font-bold">{title}</h3>
             {subtitle ? <p className="text-sm text-base-content/60 mt-0.5">{subtitle}</p> : null}
           </div>
-          <button type="button" className="btn btn-ghost btn-sm btn-square" onClick={onClose}>
+          <button type="button" aria-label="Close" className="btn btn-ghost btn-sm btn-square" onClick={onClose}>
             <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
             </svg>

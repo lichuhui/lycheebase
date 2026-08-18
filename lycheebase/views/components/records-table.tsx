@@ -124,7 +124,7 @@ export function RecordsTable({
             {records.map((record) => (
               <tr
                 key={record.id}
-                className={`${selectedIds?.has(record.id) ? "bg-primary/5" : ""} ${onRowClick ? "cursor-pointer hover:bg-base-200" : ""}`}
+                className={`${selectedIds?.has(record.id) ? "bg-primary/5" : ""} ${onRowClick ? "cursor-pointer" : ""} hover:bg-base-200/70 transition-colors`}
                 onClick={onRowClick ? () => onRowClick(record) : undefined}
               >
                 {selectionMode === "many" ? (
