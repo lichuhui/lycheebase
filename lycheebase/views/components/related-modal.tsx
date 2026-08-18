@@ -218,6 +218,7 @@ export function RelatedRecordsModal({ open, onClose, fieldLabel, targetCollectio
                       setFiltersOpen(false);
                     }}
                     onCancel={() => setFiltersOpen(false)}
+                    align="right"
                   />
                 ) : null}
               </div>
