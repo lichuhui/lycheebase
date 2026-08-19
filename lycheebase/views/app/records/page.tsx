@@ -660,6 +660,7 @@ export default function RecordsPage() {
         );
         if (Array.isArray(value)) {
           const ids = value.map(String);
+          if (!ids.length) return "—";
           const labels = ids.map((id) => refOptions[key]?.find((o) => o.id === id)?.label ?? id);
           const shown = labels.slice(0, 5);
           return (
