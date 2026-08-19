@@ -108,6 +108,7 @@ export default function RecordsPage() {
     setSearch("");
     setOrderBy("id");
     setOrderDir("asc");
+  loadRefOptions();
   }, [selected]);
 
   // 搜索：仅集合字段显式勾选了"默认搜索"才启用（否则只走过滤器）
@@ -267,14 +268,17 @@ export default function RecordsPage() {
   };
 
   // 引用字段目标记录（id + 名称）——渲染下拉/弹出选择器
-  const pickLabel = (rec: RecordRow) => {
-    for (const k of ["display_name", "name", "email", "device_name", "title", "label"]) {
-      const v = rec[k];
+  const SYSTEM_FIELDS = new Set(["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"]);
+  // label = 目标集合第一个非系统默认字段值
+  const pickLabel = (rec: RecordRow, fields?: Array<{ name: string }>) => {
+    if (fields?.length) {
+      const first = fields.find((f) => !SYSTEM_FIELDS.has(f.name));
+      const v = first ? rec[first.name] : undefined;
       if (typeof v === "string" && v) return v;
     }
-    for (const [k, v] of Object.entries(rec)) {
-      if (["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"].includes(k)) continue;
-      if (typeof v === "string" && v && v.length < 60) return v;
+    for (const [k, val] of Object.entries(rec)) {
+      if (SYSTEM_FIELDS.has(k)) continue;
+      if (typeof val === "string" && val && val.length < 60) return val;
     }
     return rec.id;
   };
@@ -306,7 +310,7 @@ export default function RecordsPage() {
         if (!target) return;
         try {
           const r = await apiPost<{ records: RecordRow[] }>(`/api/v1/collections/${target.id}/records/list`, { limit: 500 });
-          map[f.name] = r.records.map((rec) => ({ id: rec.id, label: pickLabel(rec) }));
+          map[f.name] = r.records.map((rec) => ({ id: rec.id, label: pickLabel(rec, (target as { fields?: Array<{ name: string }> }).fields) }));
         } catch {
           map[f.name] = [];
         }
@@ -655,10 +659,16 @@ export default function RecordsPage() {
           </button>
         );
         if (Array.isArray(value)) {
+          const ids = value.map(String);
+          const labels = ids.map((id) => refOptions[key]?.find((o) => o.id === id)?.label ?? id);
+          const shown = labels.slice(0, 5);
           return (
-            <span className="inline-flex items-center gap-2">
-              <span className="badge badge-sm badge-neutral rounded-lg font-mono">{value.length}</span>
-              {openBtn(value.map(String))}
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              {shown.map((l) => (
+                <span key={l} className="badge badge-sm badge-neutral rounded-lg font-mono">{l}</span>
+              ))}
+              {ids.length > 5 ? <span className="badge badge-sm badge-outline">+{ids.length - 5}</span> : null}
+              {openBtn(ids)}
             </span>
           );
         }
