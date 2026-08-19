@@ -141,16 +141,10 @@ export function RelatedRecordsModal({ open, onClose, fieldLabel, targetCollectio
   const cur = Math.min(page, totalPages);
   const pageRecords = filtered.slice((cur - 1) * pageSize, cur * pageSize);
 
+  // 只显示目标集合业务字段（首列为第一个非系统默认字段），不含系统列
   const columns = useMemo(() => {
-    const sys = [
-      { key: "created_at", label: t("Created at"), type: "datetime", visible: true, pinned: false },
-      { key: "updated_at", label: t("Updated at"), type: "datetime", visible: true, pinned: false },
-    ];
-    return [
-      ...fields.map((f: any) => ({ key: f.name, label: f.label || f.name, type: f.type, visible: true, pinned: false })),
-      ...sys.filter((s) => !fields.some((f: any) => f.name === s.key)),
-    ];
-  }, [fields, t]);
+    return fields.map((f: any) => ({ key: f.name, label: f.label || f.name, type: f.type, visible: true, pinned: false }));
+  }, [fields]);
 
   const pad2 = (n: number) => String(n).padStart(2, "0");
   const formatCell = (value: unknown, type: string) => {
