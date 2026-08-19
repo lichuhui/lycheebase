@@ -29,6 +29,7 @@ export default function MacrosPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [spinning, setSpinning] = useState(false);
+  const [selIds, setSelIds] = useState<Set<string>>(new Set());
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   // 表格态：排序 / 列固定 / 列显示 / 过滤
@@ -253,6 +254,23 @@ export default function MacrosPage() {
     }
   };
 
+  const removeMany = async () => {
+    const names = [...selIds];
+    if (!names.length) return;
+    if (!window.confirm(`Delete ${names.length} selected macro(s)?`)) return;
+    try {
+      for (const n of names) {
+        await apiPost("/api/v1/macros/delete", { name: n });
+      }
+      toast(`${names.length} macro(s) deleted`, "info");
+      setSelIds(new Set());
+      setError("");
+      load();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
   const runTest = async () => {
     if (!test) return;
     try {
@@ -280,98 +298,70 @@ export default function MacrosPage() {
         {/* Macro Library card */}
         <div className="card bg-base-100 border border-base-300 rounded-2xl">
           <div className="card-body p-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="min-w-0">
                 <h2 className="card-title text-xl font-bold">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" />
-                  </svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" /></svg>
                   {t("Macro Library")}
                 </h2>
-                <p className="text-base-content/50 mt-1">
+                <p className="text-base-content/50 mt-0.5 text-sm">
                   {t("Custom SQL snippets that can be referenced as")} <span className="font-mono">@macro_name</span> {t("in permission rules")}
                 </p>
               </div>
-              <div className="flex items-center gap-3">
-                <button type="button" className="btn btn-outline rounded-xl" onClick={refresh}>
-                  <svg
-                    className={`w-4 h-4 ${spinning ? "spin-once" : ""}`}
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    strokeWidth="2"
-                    stroke="currentColor"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
-                  </svg>
-                  {t("Refresh")}
-                </button>
-                <button type="button" className="btn btn-primary rounded-xl" onClick={openCreate}>
-                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                  </svg>
-                  {t("Create Macro")}
-                </button>
-              </div>
-            </div>
-
-            <label className="input input-bordered rounded-xl w-full mt-4 flex items-center gap-2.5">
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-              </svg>
-              <input
-                type="text"
-                className="grow"
-                placeholder={t("Search macros by name or description...")}
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-              />
-            </label>
-
-                        <div className="flex items-center gap-2 flex-wrap mt-3">
+              <div className="flex-1" />
+              <label className="input input-bordered rounded-xl flex items-center gap-2.5 w-64 shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+                <input type="text" className="grow min-w-0" placeholder={t("Search macros by name or description...")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+              </label>
               <div className="relative">
-                <button
-                  type="button"
-                  className={`btn btn-outline rounded-xl btn-sm ${filters.length ? "btn-neutral" : ""}`}
-                  title={t("Filters")}
-                  onClick={() => setFiltersOpen(!filtersOpen)}
-                >
+                <button type="button" className={`btn btn-outline rounded-xl ${filters.length ? "btn-neutral" : ""}`} title={t("Filters")} onClick={() => setFiltersOpen(!filtersOpen)}>
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" /></svg>
                   {t("Filters")}
                   {filters.length ? <span className="badge badge-sm">{filters.length}</span> : null}
                 </button>
                 {filtersOpen ? (
-                  <FilterPanel
-                    fields={filterableFields}
-                    draft={draftFilters}
-                    onChange={setDraftFilters}
-                    onApply={(d) => { setFilters([...d]); setFiltersOpen(false); setPage(1); }}
-                    onCancel={() => setFiltersOpen(false)}
-                  />
+                  <FilterPanel fields={filterableFields} draft={draftFilters} onChange={setDraftFilters} onApply={(d) => { setFilters([...d]); setFiltersOpen(false); setPage(1); }} onCancel={() => setFiltersOpen(false)} />
                 ) : null}
               </div>
-              {filters.map((f) => {
-                const meta = filterableFields.find((x) => x.key === f.field);
-                const opLabel = OP_LABELS[f.op] ?? f.op;
-                const val = isNullOp(f.op) ? "" : f.value;
-                return (
-                  <span key={f.id} className="badge badge-outline badge-sm gap-1 px-2.5 py-2 font-mono">
-                    {meta?.label ?? f.field} <span className="text-primary">{opLabel}</span> {val}
-                  </span>
-                );
-              })}
-              {filters.length ? (
+              <button type="button" className="btn btn-outline rounded-xl" onClick={refresh}>
+                <svg className={`w-4 h-4 ${spinning ? "spin-once" : ""}`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
+                {t("Refresh")}
+              </button>
+              <button type="button" className="btn btn-primary rounded-xl" onClick={openCreate}>
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                {t("Create Macro")}
+              </button>
+            </div>
+
+
+                                    {selIds.size > 0 ? (
+              <div className="flex items-center gap-3 mt-3 px-3 py-2 bg-error/5 border border-base-200 rounded-xl text-sm">
+                <span className="text-base-content/70">{t("Selected {n} records", { n: selIds.size })}</span>
+                <button type="button" className="btn btn-error btn-xs rounded-lg" onClick={removeMany}>
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L3.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" /></svg>
+                  {t("Delete selected")}
+                </button>
+                <button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setSelIds(new Set())}>{t("Clear selection")}</button>
+              </div>
+            ) : null}
+            {filters.length ? (
+              <div className="flex items-center gap-2 flex-wrap mt-3">
+                {filters.map((f) => {
+                  const meta = filterableFields.find((x) => x.key === f.field);
+                  const opLabel = OP_LABELS[f.op] ?? f.op;
+                  const val = isNullOp(f.op) ? "" : f.value;
+                  return (
+                    <span key={f.id} className="badge badge-outline badge-sm gap-1 px-2.5 py-2 font-mono">
+                      {meta?.label ?? f.field} <span className="text-primary">{opLabel}</span> {val}
+                    </span>
+                  );
+                })}
                 <button type="button" className="btn btn-ghost btn-xs rounded-lg text-error" onClick={() => setFilters([])}>
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
                   {t("Clear filters")}
                 </button>
-              ) : null}
-              <button type="button" className="btn btn-outline rounded-xl btn-sm" title={t("Column display")} onClick={() => setColPanel(true)}>
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15M3 4.5h18M3 19.5h18" /></svg>
-                {t("Column display")}
-              </button>
-              <div className="flex-1" />
-            </div>
+              </div>
+            ) : null}
 
             <div className="mt-3">
               <RecordsTable
@@ -384,7 +374,18 @@ export default function MacrosPage() {
                 onSort={onSort}
                 onTogglePin={togglePin}
                 renderActions={renderActions}
-                selectionMode="none"
+                renderActionsHeader={() => (
+                  <div className="flex items-center justify-end gap-1.5">
+                    {t("Actions")}
+                    <button type="button" className="btn btn-ghost btn-xs btn-square" title={t("Column display")} onClick={() => setColPanel(true)}>
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15M3 4.5h18M3 19.5h18" /></svg>
+                    </button>
+                  </div>
+                )}
+                selectionMode="many"
+                selectedIds={selIds}
+                onToggleOne={(id) => setSelIds((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
+                onToggleAll={() => setSelIds((prev) => (prev.size === slice.length ? new Set() : new Set(slice.map((r) => r.id))))}
                 page={page}
                 pageSize={pageSize}
                 onPageChange={setPage}
