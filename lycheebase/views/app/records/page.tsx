@@ -274,7 +274,7 @@ export default function RecordsPage() {
     if (fields?.length) {
       const first = fields.find((f) => !SYSTEM_FIELDS.has(f.name));
       const v = first ? rec[first.name] : undefined;
-      if (typeof v === "string" && v) return v;
+      if (v !== null && v !== undefined && v !== "") return String(v).slice(0, 60);
     }
     for (const [k, val] of Object.entries(rec)) {
       if (SYSTEM_FIELDS.has(k)) continue;
