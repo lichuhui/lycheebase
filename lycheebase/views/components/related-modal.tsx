@@ -28,6 +28,7 @@ export function RelatedRecordsModal({ open, onClose, fieldLabel, targetCollectio
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [error, setError] = useState("");
+  const [refLabels, setRefLabels] = useState<Record<string, Record<string, string>>>({});
 
   useEffect(() => {
     if (!open) return;
@@ -54,6 +55,31 @@ export function RelatedRecordsModal({ open, onClose, fieldLabel, targetCollectio
           cursor = rr.next_cursor;
         }
         setRecords(all);
+        // reference 目标集合 label 映射（badge 显示第一个非系统字段）
+        const refs = (c.fields ?? []).filter((f: any) => f.type === "reference" && typeof f.options?.collection === "string");
+        const labels: Record<string, Record<string, string>> = {};
+        const sys = new Set(["id", "account_id", "created_by", "updated_by", "created_at", "updated_at"]);
+        const labelOf = (rec: any, flds: any[]) => {
+          const first = (flds ?? []).find((f: any) => !sys.has(f.name));
+          const v = first ? rec[first.name] : undefined;
+          if (v !== null && v !== undefined && v !== "") return String(v).slice(0, 60);
+          for (const [k, val] of Object.entries(rec)) {
+            if (sys.has(k)) continue;
+            if (typeof val === "string" && val && val.length < 60) return val;
+          }
+          return rec.id;
+        };
+        for (const rf of refs) {
+          const target = r.collections.find((x: any) => x.name === rf.options?.collection);
+          if (!target) continue;
+          try {
+            const rr = await apiPost<{ records: any[] }>(`/api/v1/collections/${target.id}/records/list`, { limit: 500 });
+            labels[rf.name] = Object.fromEntries(rr.records.map((rec) => [rec.id, labelOf(rec, target.fields)]));
+          } catch {
+            /* skip */
+          }
+        }
+        setRefLabels(labels);
       })
       .catch((e: Error) => setError(e.message));
   }, [open, targetCollection]);
@@ -147,8 +173,20 @@ export function RelatedRecordsModal({ open, onClose, fieldLabel, targetCollectio
   }, [fields]);
 
   const pad2 = (n: number) => String(n).padStart(2, "0");
-  const formatCell = (value: unknown, type: string) => {
+  const formatCell = (value: unknown, type: string, key?: string) => {
     if (value === null || value === undefined) return "—";
+    if (type === "reference" && Array.isArray(value) && key) {
+      const labels = value.map((v) => refLabels[key]?.[String(v)] ?? String(v));
+      const shown = labels.slice(0, 8);
+      return (
+        <span className="flex flex-wrap gap-1">
+          {shown.map((v) => (
+            <span key={v} className="badge badge-sm badge-neutral rounded-lg font-mono">{v}</span>
+          ))}
+          {labels.length > 8 ? <span className="badge badge-sm badge-outline">+{labels.length - 8}</span> : null}
+        </span>
+      );
+    }
     if (Array.isArray(value)) {
       const shown = value.slice(0, 8);
       return (
