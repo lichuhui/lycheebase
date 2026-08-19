@@ -180,10 +180,11 @@ type SearchBoxProps = {
   onChange: (v: string) => void;
   disabled?: boolean;
   hint?: string;
+  minW?: string;
 };
 
 // 关键字搜索框（图标 + 宽度随 placeholder 自适应，中文按 2ch 估算）
-export function SearchBox({ placeholder, value, onChange, disabled, hint }: SearchBoxProps) {
+export function SearchBox({ placeholder, value, onChange, disabled, hint, minW = "35rem" }: SearchBoxProps) {
   const phChars = [...placeholder].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 2 : 1), 0);
   return (
     <div className="flex items-center gap-2">
@@ -194,7 +195,7 @@ export function SearchBox({ placeholder, value, onChange, disabled, hint }: Sear
         type="text"
         disabled={disabled}
         className="input input-bordered input-sm rounded-xl disabled:opacity-60"
-        style={{ width: `${Math.max(26, phChars + 5)}ch`, minWidth: "35rem" }}
+        style={{ width: `${Math.max(26, phChars + 5)}ch`, minWidth: minW }}
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}

@@ -749,7 +749,7 @@ export default function RecordsPage() {
           <Card
             bodyClassName="p-0"
             title={
-              <div className="flex items-center gap-3 w-full">
+ <div className="flex flex-wrap items-center gap-3 w-full">
                 {selected ? (
                   <div className="flex items-baseline gap-2 shrink-0">
                     <h2 className="text-base font-bold">{selected.display_name || selected.name}</h2>

@@ -186,14 +186,14 @@ export function RelatedRecordsModal({ open, onClose, fieldLabel, targetCollectio
 
   return (
     <Modal open={open} onClose={onClose} title={fieldLabel ? `${fieldLabel} — ${t("Related records")}` : t("Related records")} footer={null}>
-      <div className="p-4 max-h-[70vh] overflow-y-auto">
+      <div className="p-4 max-h-[70vh] overflow-y-auto overflow-x-hidden">
         {error ? <p className="text-error text-sm mb-2">{error}</p> : null}
         {!collection ? (
           <p className="text-base-content/50 text-sm">{t("Loading…")}</p>
         ) : (
           <>
-            <div className="flex items-center gap-2 mb-2">
-              <SearchBox placeholder={t("Search")} value={search} onChange={setSearch} />
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <SearchBox placeholder={t("Search")} value={search} onChange={setSearch} minW="16rem" />
               <div className="flex-1" />
               <div className="relative">
                 <button

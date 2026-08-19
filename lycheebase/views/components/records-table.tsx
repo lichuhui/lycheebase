@@ -70,7 +70,7 @@ export function RecordsTable({
   const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds?.has(id) ?? false);
 
   return (
-    <div>
+    <div className="w-full max-w-full">
       <div className="overflow-x-auto">
         <table className="table">
           <thead>
