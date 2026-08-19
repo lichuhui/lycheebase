@@ -154,7 +154,12 @@ export default function MacrosPage() {
       );
     }
     if (key === "updated_at")
-      return <span className="text-base-content/60 text-sm whitespace-nowrap">{value ? new Date(String(value)).toLocaleString() : "—"}</span>;
+      return <span className="text-base-content/60 text-sm whitespace-nowrap">{value ? (() => {
+        const d = new Date(String(value));
+        if (Number.isNaN(d.getTime())) return String(value);
+        const p2 = (n: number) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+      })() : "—"}</span>;
     return String(value ?? "");
   };
 
@@ -394,7 +399,7 @@ export default function MacrosPage() {
             </div>
 
             <Modal open={colPanel} onClose={() => setColPanel(false)} title={t("Column display")} footer={null}>
-              <div className="space-y-1 max-h-[70vh] overflow-y-auto">
+              <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">
                 {cols.map((c) => (
                   <div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60">
                     <input type="checkbox" className="checkbox checkbox-sm" checked={c.visible} onChange={() => toggleVisible(c.key)} />

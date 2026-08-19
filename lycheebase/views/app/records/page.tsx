@@ -1002,7 +1002,7 @@ export default function RecordsPage() {
         title={t("Column display")}
         footer={null}
       >
-        <div className="space-y-1 max-h-[70vh] overflow-y-auto">
+        <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">
           {columns.map((c) => (
             <div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60">
           <input
