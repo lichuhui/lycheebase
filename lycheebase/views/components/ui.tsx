@@ -95,7 +95,7 @@ export function Card({
       {title ? (
         <div className="flex items-center justify-between border-b border-base-200 px-5 py-3">
           <h3 className="card-title text-sm">{title}</h3>
-          {actions ? <div className="flex items-center gap-2 flex-none">{actions}</div> : null}
+          {actions ? <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">{actions}</div> : null}
         </div>
       ) : null}
       <div className={cn("card-body", bodyClassName)}>{children}</div>

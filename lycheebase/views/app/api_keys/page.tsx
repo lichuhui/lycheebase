@@ -30,6 +30,7 @@ export default function ApiKeysPage() {
   const [draftFilters, setDraftFilters] = useState<FilterRow[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [colPanel, setColPanel] = useState(false);
+  const [selIds, setSelIds] = useState<Set<string>>(new Set());
   const KEY_COLS = [
     { key: "name", label: t("Name"), type: "text" },
     { key: "scopes", label: t("Scopes"), type: "text" },
@@ -109,6 +110,16 @@ const slice = filtered.slice(start, start + pageSize);
     }
   };
 
+  const revokeMany = async () => {
+    const ids = [...selIds];
+    if (!ids.length) return;
+    if (!window.confirm(`${ids.length} ${t("key(s)")}?`)) return;
+    try {
+      for (const id of ids) await apiPost("/api/v1/api_keys/revoke", { key_id: id });
+      setSelIds(new Set()); setError(""); load();
+    } catch (err) { setError((err as Error).message); }
+  };
+
   const revoke = async (key: ApiKey) => {
     if (!window.confirm(t('Revoke key "{name}"?', { name: key.name }))) return;
     try {
@@ -163,8 +174,9 @@ const slice = filtered.slice(start, start + pageSize);
             </>
           }>
               {filters.length ? (<div className="flex items-center gap-2 flex-wrap mt-3">{filters.map((f)=>{const meta=filterableFields.find(x=>x.key===f.field);const opLabel=OP_LABELS[f.op]??f.op;const val=isNullOp(f.op)?"":f.value;return (<span key={f.id} className="badge badge-outline badge-sm gap-1 px-2.5 py-2 font-mono">{meta?.label??f.field} <span className="text-primary">{opLabel}</span> {val}</span>);})}<button type="button" className="btn btn-ghost btn-xs rounded-lg text-error" onClick={()=>setFilters([])}>{t("Clear filters")}</button></div>):null}
+              {selIds.size > 0 ? (<div className="flex items-center gap-3 mt-3 px-3 py-2 bg-error/5 border border-base-200 rounded-xl text-sm"><span className="text-base-content/70">{t("Selected {n} records", { n: selIds.size })}</span><button type="button" className="btn btn-error btn-xs rounded-lg" onClick={revokeMany}>{t("Revoke selected")}</button><button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setSelIds(new Set())}>{t("Clear selection")}</button></div>):null}
               <div className="mt-3">
-                <RecordsTable columns={displayCols} records={slice} total={filtered.length} formatCell={formatCell} orderBy={orderBy} orderDir={orderDir} onSort={onSort} onTogglePin={togglePin} renderActions={renderActions} renderActionsHeader={() => (<div className="flex items-center justify-end gap-1.5">{t("Actions")}<button type="button" className="btn btn-ghost btn-xs btn-square" title={t("Column display")} onClick={() => setColPanel(true)}><svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15M3 4.5h18M3 19.5h18" /></svg></button></div>)} selectionMode="none" page={curPage} pageSize={pageSize} onPageChange={setCurPage} onPageSizeChange={setPageSize} />
+                <RecordsTable columns={displayCols} records={slice} total={filtered.length} formatCell={formatCell} orderBy={orderBy} orderDir={orderDir} onSort={onSort} onTogglePin={togglePin} renderActions={renderActions} renderActionsHeader={() => (<div className="flex items-center justify-end gap-1.5">{t("Actions")}<button type="button" className="btn btn-ghost btn-xs btn-square" title={t("Column display")} onClick={() => setColPanel(true)}><svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15M3 4.5h18M3 19.5h18" /></svg></button></div>)} selectionMode="many" selectedIds={selIds} onToggleOne={(id)=>setSelIds(prev=>{const n=new Set(prev); if(n.has(id))n.delete(id); else n.add(id); return n;})} onToggleAll={()=>setSelIds(prev=>prev.size===slice.length?new Set():new Set(slice.map(r=>r.id)))} page={curPage} pageSize={pageSize} onPageChange={setCurPage} onPageSizeChange={setPageSize} />
               </div>
               <Modal open={colPanel} onClose={() => setColPanel(false)} title={t("Column display")} footer={null}>
                 <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">{cols.map((c)=>(<div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60"><input type="checkbox" className="checkbox checkbox-sm" checked={c.visible} onChange={()=>toggleVisible(c.key)} /><span className="flex-1 text-sm truncate">{c.label}</span>{c.pinned?<span className="badge badge-xs badge-primary">{t("Pinned")}</span>:null}</div>))}</div>
