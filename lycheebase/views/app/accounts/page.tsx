@@ -1,6 +1,8 @@
 // Accounts: membership + switch default (ui/accounts.html 设计语言复刻 — 卡片头 + 搜索 + 表格 + 分页).
 import { useEffect, useMemo, useState } from "react";
 import { Badge, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
+import { RecordsTable } from "../../components/records-table";
+import { FilterPanel, OP_LABELS, isNullOp, type FilterRow, type FilterField } from "../../components/filters";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -22,6 +24,29 @@ export default function AccountsPage() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [search, setSearch] = useState("");
   const [spinning, setSpinning] = useState(false);
+  const [orderBy, setOrderBy] = useState("");
+  const [orderDir, setOrderDir] = useState<"asc" | "desc">("asc");
+  const [filters, setFilters] = useState<FilterRow[]>([]);
+  const [draftFilters, setDraftFilters] = useState<FilterRow[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [colPanel, setColPanel] = useState(false);
+  const ACC_COLS = [
+    { key: "code", label: t("Code"), type: "text" },
+    { key: "name", label: t("Name"), type: "text" },
+    { key: "role", label: t("Role"), type: "text" },
+    { key: "mode", label: t("Mode"), type: "text" },
+  ] as const;
+  const loadCols = () => {
+    let pinned: string[] = []; let hidden: string[] = [];
+    try { pinned = JSON.parse(localStorage.getItem("lb_pin_accounts") ?? "[]"); hidden = JSON.parse(localStorage.getItem("lb_hide_accounts") ?? "[]"); } catch {}
+    return ACC_COLS.map((d) => ({ key: d.key, label: d.label, type: d.type, visible: !hidden.includes(d.key), pinned: pinned.includes(d.key) }));
+  };
+  const [cols, setColsState] = useState(loadCols);
+  useEffect(() => { localStorage.setItem("lb_pin_accounts", JSON.stringify(cols.filter((c)=>c.pinned).map((c)=>c.key))); localStorage.setItem("lb_hide_accounts", JSON.stringify(cols.filter((c)=>!c.visible).map((c)=>c.key))); }, [cols]);
+  const togglePin = (key: string) => setColsState((cs) => cs.map((c) => (c.key === key ? { ...c, pinned: !c.pinned } : c)));
+  const toggleVisible = (key: string) => setColsState((cs) => cs.map((c) => (c.key === key ? { ...c, visible: !c.visible } : c)));
+  const displayCols = [...cols.filter((c) => c.pinned), ...cols.filter((c) => !c.pinned)].filter((c) => c.visible);
+  const filterableFields: FilterField[] = [{ key: "code", label: t("Code"), type: "text" }, { key: "name", label: t("Name"), type: "text" }];
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [error, setError] = useState("");
@@ -70,13 +95,37 @@ export default function AccountsPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return accounts.filter((a) => !q || a.code.toLowerCase().includes(q) || a.name.toLowerCase().includes(q));
-  }, [accounts, search]);
+    let out = accounts.filter((a) => !q || a.code.toLowerCase().includes(q) || a.name.toLowerCase().includes(q));
+    if (filters.length) {
+      out = out.filter((a) => filters.every((f) => {
+        if (!f.field || !f.op) return false;
+        const v = f.field === "code" ? (a.code ?? "") : (a.name ?? "");
+        switch (f.op) {
+          case "eq": return String(v) === f.value;
+          case "ne": return String(v) !== f.value;
+          case "ilike": case "like": return String(v).toLowerCase().includes(String(f.value).toLowerCase());
+          case "is_null": return v === null || v === ""; default: return true;
+        }
+      }));
+    }
+    if (orderBy) out = [...out].sort((a, b) => { const av = String(a[orderBy as keyof Account] ?? ""); const bv = String(b[orderBy as keyof Account] ?? ""); const n = av.localeCompare(bv); return orderDir === "asc" ? n : -n; });
+    return out;
+  }, [accounts, search, filters, orderBy, orderDir]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const curPage = Math.min(page, totalPages);
   const start = (curPage - 1) * pageSize;
   const slice = filtered.slice(start, start + pageSize);
+
+  const onSort = (k: string) => { if (orderBy === k) setOrderDir(orderDir === "asc" ? "desc" : "asc"); else { setOrderBy(k); setOrderDir("asc"); } setPage(1); };
+  const formatCell = (value: unknown, type: string, key?: string) => {
+    if (key === "name") return <span className="font-medium">{String(value ?? "")}</span>;
+    if (key === "role") return <Badge kind={String(value) === "admin" ? "info" : "ok"}>{String(value ?? "")}</Badge>;
+    if (key === "mode") return <span className="text-sm text-base-content/50">{value ? "single-tenant" : "multi"}</span>;
+    if (key === "code") return <code className="font-mono text-sm">{String(value ?? "")}</code>;
+    return <span className="text-sm">{String(value ?? "")}</span>;
+  };
+  const renderActions = (rec: any) => rec.is_default ? <Badge kind="ok">{t("default")}</Badge> : <button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => switchAccount(rec.id)}>{t("Make default")}</button>;
 
   return (
     <ConsoleShell active="/accounts">
@@ -104,105 +153,54 @@ export default function AccountsPage() {
               </button>
             </div>
 
-            {/* search row */}
-            <div className="flex items-center gap-3 mt-4">
-              <label className="input input-bordered rounded-xl flex items-center gap-2 flex-1 bg-base-100">
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-                </svg>
-                <input type="text" className="grow" placeholder={t("Search by name or code...")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4">
+              <label className="input input-bordered rounded-xl flex items-center gap-2.5 w-64 shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-40 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+                <input type="text" className="grow min-w-0" placeholder={t("Search by name or code...")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
               </label>
-            </div>
-
-            {/* table */}
-            <div className="overflow-x-auto mt-4 border border-base-300 rounded-xl">
-              <table className="table">
-                <thead>
-                  <tr className="border-base-300">
-                    <th className="text-base-content font-semibold">{t("Code")}</th>
-                    <th className="text-base-content font-semibold">{t("Name")}</th>
-                    <th className="text-base-content font-semibold">{t("Role")}</th>
-                    <th className="text-base-content font-semibold">{t("Mode")}</th>
-                    <th className="text-base-content font-semibold">{t("Default")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {slice.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="text-center text-base-content/60 py-20">
-                        {t("No accounts found.")}
-                      </td>
-                    </tr>
-                  ) : (
-                    slice.map((a) => (
-                      <tr key={a.id} className="border-base-200">
-                        <td>
-                          <code className="font-mono text-sm">{a.code}</code>
-                        </td>
-                        <td className="font-medium">{a.name}</td>
-                        <td>
-                          <Badge kind={a.role === "admin" ? "info" : "ok"}>{a.role}</Badge>
-                        </td>
-                        <td className="text-sm text-base-content/50">{a.is_single_tenant ? "single-tenant" : "multi"}</td>
-                        <td>
-                          {a.is_default ? (
-                            <Badge kind="ok">{t("default")}</Badge>
-                          ) : (
-                            <button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => switchAccount(a.id)}>
-                              {t("Make default")}
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* pagination */}
-            <div className="flex flex-wrap items-center gap-4 mt-4">
-              <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
-              <select className="select select-bordered select-sm rounded-lg w-20" value={pageSize} onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setPage(1); }}>
-                {PAGE_SIZES.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-              <span className="text-sm text-base-content/50">
-                {filtered.length
-                  ? `${t("Showing")} ${start + 1} ${t("to")} ${Math.min(start + pageSize, filtered.length)} ${t("of")} ${filtered.length} ${t("entries")}`
-                  : `${t("Showing")} 0 ${t("to")} 0 ${t("of")} 0 ${t("entries")}`}
-              </span>
-              <div className="flex-1"></div>
-              <div className="join">
-                <button type="button" className="join-item btn btn-sm" disabled={curPage <= 1} onClick={() => setPage(curPage - 1)}>‹ {t("Previous")}</button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                  <button key={p} type="button" className={`join-item btn btn-sm ${p === curPage ? "btn-active btn-neutral" : ""}`} onClick={() => setPage(p)}>
-                    {p}
-                  </button>
-                ))}
-                <button type="button" className="join-item btn btn-sm" disabled={curPage >= totalPages} onClick={() => setPage(curPage + 1)}>{t("Next")} ›</button>
+              <div className="relative">
+                <button type="button" className={`btn btn-outline rounded-xl ${filters.length ? "btn-neutral" : ""}`} title={t("Filters")} onClick={() => setFiltersOpen(!filtersOpen)}>
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" /></svg>
+                  {t("Filters")}
+                  {filters.length ? <span className="badge badge-sm">{filters.length}</span> : null}
+                </button>
+                {filtersOpen ? (<FilterPanel fields={filterableFields} draft={draftFilters} onChange={setDraftFilters} onApply={(d) => { setFilters([...d]); setFiltersOpen(false); setPage(1); }} onCancel={() => setFiltersOpen(false)} />) : null}
               </div>
+              <div className="flex-1" />
+              <button type="button" className="btn btn-outline rounded-xl btn-sm" title={t("Column display")} onClick={() => setColPanel(true)}>
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15M3 4.5h18M3 19.5h18" /></svg>
+                {t("Column display")}
+              </button>
+              <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setCreateOpen(true)}>
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                {t("Create account")}
+              </button>
+            </div>
+            {filters.length ? (
+              <div className="flex items-center gap-2 flex-wrap mt-3">
+                {filters.map((f) => { const meta = filterableFields.find((x) => x.key === f.field); const opLabel = OP_LABELS[f.op] ?? f.op; const val = isNullOp(f.op) ? "" : f.value; return (<span key={f.id} className="badge badge-outline badge-sm gap-1 px-2.5 py-2 font-mono">{meta?.label ?? f.field} <span className="text-primary">{opLabel}</span> {val}</span>); })}
+                <button type="button" className="btn btn-ghost btn-xs rounded-lg text-error" onClick={() => setFilters([])}>{t("Clear filters")}</button>
+              </div>
+            ) : null}
+            <div className="mt-3">
+              <RecordsTable columns={displayCols} records={slice} total={filtered.length} formatCell={formatCell} orderBy={orderBy} orderDir={orderDir} onSort={onSort} onTogglePin={togglePin} renderActions={renderActions} selectionMode="none" page={curPage} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} />
+            </div>
+            <Modal open={colPanel} onClose={() => setColPanel(false)} title={t("Column display")} footer={null}>
+              <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">
+                {cols.map((c) => (<div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60"><input type="checkbox" className="checkbox checkbox-sm" checked={c.visible} onChange={() => toggleVisible(c.key)} /><span className="flex-1 text-sm truncate">{c.label}</span>{c.pinned ? <span className="badge badge-xs badge-primary">{t("Pinned")}</span> : null}</div>))}
+              </div>
+            </Modal>
             </div>
           </div>
         </div>
       </div>
-    </div>
-      <Modal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        title={t("Create account")}
-        footer={
-          <>
-            <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setCreateOpen(false)}>
-              {t("Cancel")}
-            </button>
-            <button type="button" className="btn btn-neutral rounded-xl" onClick={createAccount} disabled={!nName.trim()}>
-              {t("Create")}
-            </button>
-          </>
-        }
-      >
+
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title={t("Create account")} footer={
+        <>
+          <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setCreateOpen(false)}>{t("Cancel")}</button>
+          <button type="button" className="btn btn-neutral rounded-xl" onClick={createAccount} disabled={!nName.trim()}>{t("Create")}</button>
+        </>
+      }>
         <div className="space-y-4">
           <div>
             <Label htmlFor="acc-name">{t("Account name")}</Label>
