@@ -1,6 +1,8 @@
 // API Keys: issue (plaintext shown once), list, revoke (PRD M5/M10).
 import { useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
+import { RecordsTable } from "../../components/records-table";
+import { FilterPanel, OP_LABELS, isNullOp, type FilterRow, type FilterField } from "../../components/filters";
 import { apiPost } from "../../lib/api";
 import { Pagination } from "../../components/pagination";
 import { useServer } from "./_server";
@@ -22,14 +24,55 @@ export default function ApiKeysPage() {
   const [pageSize, setPageSize] = useState(10);
     const [search, setSearch] = useState("");
   const [spinning, setSpinning] = useState(false);
+  const [orderBy, setOrderBy] = useState("");
+  const [orderDir, setOrderDir] = useState<"asc" | "desc">("asc");
+  const [filters, setFilters] = useState<FilterRow[]>([]);
+  const [draftFilters, setDraftFilters] = useState<FilterRow[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [colPanel, setColPanel] = useState(false);
+  const KEY_COLS = [
+    { key: "name", label: t("Name"), type: "text" },
+    { key: "scopes", label: t("Scopes"), type: "text" },
+    { key: "created_at", label: t("Created"), type: "datetime" },
+    { key: "is_revoked", label: t("Status"), type: "text" },
+  ] as const;
+  const loadCols = () => { let p: string[]=[]; let h: string[]=[]; try { p=JSON.parse(localStorage.getItem("lb_pin_keys") ?? "[]"); h=JSON.parse(localStorage.getItem("lb_hide_keys") ?? "[]"); } catch{} return KEY_COLS.map((d)=>({key:d.key,label:d.label,type:d.type,visible:!h.includes(d.key),pinned:p.includes(d.key)})); };
+  const [cols,setColsState]=useState(loadCols);
+  useEffect(()=>{ localStorage.setItem("lb_pin_keys",JSON.stringify(cols.filter(c=>c.pinned).map(c=>c.key))); localStorage.setItem("lb_hide_keys",JSON.stringify(cols.filter(c=>!c.visible).map(c=>c.key))); },[cols]);
+  const togglePin=(k:string)=>setColsState(cs=>cs.map(c=>c.key===k?{...c,pinned:!c.pinned}:c));
+  const toggleVisible=(k:string)=>setColsState(cs=>cs.map(c=>c.key===k?{...c,visible:!c.visible}:c));
+  const displayCols=[...cols.filter(c=>c.pinned),...cols.filter(c=>!c.pinned)].filter(c=>c.visible);
+  const filterableFields: FilterField[]=[{key:"name",label:t("Name"),type:"text"},{key:"is_revoked",label:t("Status"),type:"text"}];
   const filtered = keys.filter((key_) => {
     const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return (key_.name ?? "").toLowerCase().includes(q);
+    if (q && !(key_.name ?? "").toLowerCase().includes(q)) return false;
+    if (filters.length) {
+      return filters.every((f) => {
+        if (!f.field || !f.op) return false;
+        const v = f.field === "name" ? (key_.name ?? "") : (key_.is_revoked ? t("revoked") : t("active"));
+        switch (f.op) {
+          case "eq": return String(v) === f.value;
+          case "ne": return String(v) !== f.value;
+          case "ilike": case "like": return String(v).toLowerCase().includes(String(f.value).toLowerCase());
+          case "is_null": return v === null || v === ""; default: return true;
+        }
+      });
+    }
+    return true;
   });
 const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const start = (curPage - 1) * pageSize;
 const slice = filtered.slice(start, start + pageSize);
+  const onSort=(k:string)=>{ if(orderBy===k) setOrderDir(orderDir==="asc"?"desc":"asc"); else{ setOrderBy(k); setOrderDir("asc"); } setCurPage(1); };
+  const pad2=(n:number)=>String(n).padStart(2,"0");
+  const formatCell=(value:unknown,type:string,key?:string)=>{
+    if(key==="name") return <span className="font-mono">{String(value??"")}</span>;
+    if(key==="scopes") return <span className="text-sm text-base-content/50">{(value as string[]|undefined)?.length? (value as string[]).join(", "):"all"}</span>;
+    if(key==="created_at") { const d=new Date(String(value??"")); return <span className="text-sm text-base-content/50">{Number.isNaN(d.getTime())?String(value??""):`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`}</span>; }
+    if(key==="is_revoked") return (value as boolean)? <Badge kind="warn">{t("revoked")}</Badge> : <Badge kind="ok">{t("active")}</Badge>;
+    return <span className="text-sm">{String(value??"")}</span>;
+  };
+  const renderActions=(rec:any)=> !rec.is_revoked ? <button type="button" className="btn btn-ghost btn-xs btn-error" title={t("Revoke")} onClick={()=>revoke(rec)}><svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" /></svg></button> : null;
   const refresh = () => {
     setSpinning(true);
     load();
@@ -107,74 +150,36 @@ const slice = filtered.slice(start, start + pageSize);
               </button>
             </>
           }>
-            <div className="mb-4 flex items-center gap-2">
-                <label className="input input-bordered rounded-xl flex-1 max-w-sm flex items-center gap-2.5">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-                  </svg>
-                  <input type="text" className="grow" placeholder={t("Search...")} value={search} onChange={(e) => {{ setSearch(e.target.value); setCurPage(1); }}} />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <label className="input input-bordered rounded-xl flex items-center gap-2.5 w-64 shrink-0">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-40 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+                  <input type="text" className="grow min-w-0" placeholder={t("Search...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
                 </label>
+                <div className="relative">
+                  <button type="button" className={`btn btn-outline rounded-xl ${filters.length ? "btn-neutral" : ""}`} title={t("Filters")} onClick={() => setFiltersOpen(!filtersOpen)}>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" /></svg>
+                    {t("Filters")}
+                    {filters.length ? <span className="badge badge-sm">{filters.length}</span> : null}
+                  </button>
+                  {filtersOpen ? (<FilterPanel fields={filterableFields} draft={draftFilters} onChange={setDraftFilters} onApply={(d) => { setFilters([...d]); setFiltersOpen(false); setCurPage(1); }} onCancel={() => setFiltersOpen(false)} />) : null}
+                </div>
+                <div className="flex-1" />
+                <button type="button" className="btn btn-outline rounded-xl btn-sm" title={t("Column display")} onClick={() => setColPanel(true)}>
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15M3 4.5h18M3 19.5h18" /></svg>
+                  {t("Column display")}
+                </button>
+                <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => setIssueOpen(true)}>
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                  {t("Issue API key")}
+                </button>
               </div>
-<div className="overflow-x-auto">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>{t("Name")}</th>
-                    <th>{t("Scopes")}</th>
-                    <th>{t("Created")}</th>
-                    <th>{t("Status")}</th>
-                    <th className="w-32">{t("Actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {slice.map((k) => (
-                    <tr key={k.id}>
-                      <td className="font-mono">{k.name}</td>
-                      <td className="text-sm text-base-content/50">
-                        {k.scopes?.length ? k.scopes.join(", ") : "all"}
-                      </td>
-                      <td className="text-sm text-base-content/50">{String(k.created_at).slice(0, 10)}</td>
-                      <td>
-                        {k.is_revoked ? (
-                          <Badge kind="warn">{t("revoked")}</Badge>
-                        ) : (
-                          <Badge kind="ok">{t("active")}</Badge>
-                        )}
-                      </td>
-                      <td>
-                        {!k.is_revoked ? (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs btn-error"
-                            title={t("Revoke")}
-                            onClick={() => revoke(k)}
-                          >
-                            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
-                            </svg>
-                          </button>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))}
-                  {keys.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="text-base-content/50">
-                        {t("No API keys yet.")}
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
-                        {/* Pagination */}
-<Pagination
-  total={filtered.length}
-  page={curPage}
-  pageSize={pageSize}
-  onPageChange={setCurPage}
-  onPageSizeChange={setPageSize}
-/>
+              {filters.length ? (<div className="flex items-center gap-2 flex-wrap mt-3">{filters.map((f)=>{const meta=filterableFields.find(x=>x.key===f.field);const opLabel=OP_LABELS[f.op]??f.op;const val=isNullOp(f.op)?"":f.value;return (<span key={f.id} className="badge badge-outline badge-sm gap-1 px-2.5 py-2 font-mono">{meta?.label??f.field} <span className="text-primary">{opLabel}</span> {val}</span>);})}<button type="button" className="btn btn-ghost btn-xs rounded-lg text-error" onClick={()=>setFilters([])}>{t("Clear filters")}</button></div>):null}
+              <div className="mt-3">
+                <RecordsTable columns={displayCols} records={slice} total={filtered.length} formatCell={formatCell} orderBy={orderBy} orderDir={orderDir} onSort={onSort} onTogglePin={togglePin} renderActions={renderActions} selectionMode="none" page={curPage} pageSize={pageSize} onPageChange={setCurPage} onPageSizeChange={setPageSize} />
+              </div>
+              <Modal open={colPanel} onClose={() => setColPanel(false)} title={t("Column display")} footer={null}>
+                <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">{cols.map((c)=>(<div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60"><input type="checkbox" className="checkbox checkbox-sm" checked={c.visible} onChange={()=>toggleVisible(c.key)} /><span className="flex-1 text-sm truncate">{c.label}</span>{c.pinned?<span className="badge badge-xs badge-primary">{t("Pinned")}</span>:null}</div>))}</div>
+              </Modal>
 
 
           </Card>
