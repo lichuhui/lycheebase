@@ -1373,20 +1373,26 @@ class RecordService:
             if options.get(field, {}).get("relation") == "many_to_many":
                 links = await self.db.conn.fetch(
                     ("SELECT source_record_id, target_record_id FROM {t} "
-             "WHERE source_collection_id = $1 AND field_name = $2 AND source_record_id = ANY($3)").format(t=_link_table(options.get(field, {}))),
+                     "WHERE source_collection_id = $1 AND field_name = $2 AND source_record_id = ANY($3)").format(t=_link_table(options.get(field, {}))),
                     collection.id,
                     field,
                     [row["id"] for row in rows],
                 )
-                if not links:
-                    for row in rows:
-                        row[field] = []
-                    continue
+                # 反向：本集合记录作为 target（对方集合写入的 link）→ device 侧自动可见
+                rev = await self.db.conn.fetch(
+                    ("SELECT source_record_id, target_record_id FROM {t} "
+                     "WHERE target_collection_id = $1 AND source_collection_id = $2 AND target_record_id = ANY($3)").format(t=_link_table(options.get(field, {}))),
+                    collection.id,
+                    target["id"],
+                    [row["id"] for row in rows],
+                )
                 by_src: dict[str, list[str]] = {}
                 for lnk in links:
                     by_src.setdefault(lnk["source_record_id"], []).append(lnk["target_record_id"])
+                for lnk in rev:
+                    by_src.setdefault(lnk["target_record_id"], []).append(lnk["source_record_id"])
                 for row in rows:
-                    row[field] = by_src.get(row["id"], [])
+                    row[field] = list(dict.fromkeys(by_src.get(row["id"], [])))
                 continue
             ids = [row[field] for row in rows if row.get(field)]
             if not ids:
