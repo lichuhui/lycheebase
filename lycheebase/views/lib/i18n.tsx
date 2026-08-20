@@ -791,3 +791,5 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 export function useI18n() {
   return useContext(I18nContext);
 }
+  "permission(s)": "个权限",
+  "Search permissions...": "搜索权限...",
