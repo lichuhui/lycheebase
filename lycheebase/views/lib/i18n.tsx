@@ -487,7 +487,7 @@ const DICT_ZH: Record<string, string> = {
   "Create group": "创建用户组",
   "Create macro": "创建宏",
   "Create template": "创建模板",
-  "Create role": "创建角色", "Leave empty to auto-generate": "留空自动生成", "Account code": "账户代码", "Account name": "账户名称", "Remove": "移除", "Compose a workflow from built-in actions (Waymark DAG).": "由内置动作组合工作流（Waymark DAG）。", "Add step": "添加步骤", "Steps": "步骤", "Workflow name": "工作流名称", "Create workflow": "创建工作流", "New webhook": "新建 Webhook", "Cron expression": "Cron 表达式", "Select workflow...": "选择工作流...", "Select collection...": "选择集合...", "Pending": "待处理", "Applied": "已应用", "Search migrations...": "搜索迁移...", "Search audit...": "搜索审计...", "Search workflows...": "搜索工作流...", "Search groups...": "搜索用户组...", "Search schedules...": "搜索计划...", "Search hooks...": "搜索钩子...", "Search permissions...": "搜索权限...", "Search roles...": "搜索角色...", "Create hook": "创建钩子", "Create permission": "创建权限", "Roles group permissions granted to account members.": "角色分组，授予账户成员一组权限。",
+  "Create role": "创建角色", "Leave empty to auto-generate": "留空自动生成", "Account code": "账户代码", "Account name": "账户名称", "Remove": "移除", "Compose a workflow from built-in actions (Waymark DAG).": "由内置动作组合工作流（Waymark DAG）。", "Add step": "添加步骤", "Steps": "步骤", "Workflow name": "工作流名称", "Create workflow": "创建工作流", "New webhook": "新建 Webhook", "Cron expression": "Cron 表达式", "Select workflow...": "选择工作流...", "Select collection...": "选择集合...", "Pending": "待处理", "Applied": "已应用", "Search migrations...": "搜索迁移...", "Search audit...": "搜索审计...", "Search workflows...": "搜索工作流...", "Search groups...": "搜索用户组...", "Search schedules...": "搜索计划...", "Search hooks...": "搜索钩子...", "Search permissions...": "搜索权限...", "Search roles...": "搜索角色...", "Create hook": "创建钩子", "Create permission": "创建权限", "Roles group permissions granted to account members.": "角色分组，授予账户成员一组权限。", "permission(s)": "个权限",
   "Edit permissions": "编辑权限",
   "No roles yet": "暂无角色",
   "Search roles...": "搜索角色...",
@@ -791,5 +791,3 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 export function useI18n() {
   return useContext(I18nContext);
 }
-  "permission(s)": "个权限",
-  "Search permissions...": "搜索权限...",
