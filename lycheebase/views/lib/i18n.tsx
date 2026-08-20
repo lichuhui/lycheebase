@@ -249,6 +249,7 @@ const DICT_ZH: Record<string, string> = {
   "Account": "账户",
   "Manage users across all accounts": "管理所有账户下的用户",
   "User Management": "用户管理",
+  "user(s)": "个用户",
   "Create User": "创建用户",
   "View and manage users, reset passwords, and deactivate accounts": "查看和管理用户、重置密码、停用账户",
   "Search": "搜索",
