@@ -188,6 +188,7 @@ const DICT_ZH: Record<string, string> = {
   "Status": "状态",
   "active": "启用",
   "Delete": "删除",
+  "account(s)": "个账号",
   "Create": "创建",
   "Workflow": "工作流",
   "Collection": "集合",

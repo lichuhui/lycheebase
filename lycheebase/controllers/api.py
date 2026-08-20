@@ -1099,6 +1099,34 @@ async def api_switch_account(
         )
     return {"switched": request.id}
 
+@router.post("/accounts/delete")
+async def api_delete_account(
+    request: DeleteIdRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """Delete an account the caller belongs to (and the account entity when it
+    has no other members). The caller's default account is protected."""
+    member = await db.conn.fetchrow(
+        "SELECT id, is_default FROM user_account_membership "
+        "WHERE user_id = $1 AND account_id = $2",
+        user.id, request.id,
+    )
+    if member is None:
+        raise HTTPException(status_code=404, detail="not a member of this account")
+    if member["is_default"]:
+        raise HTTPException(status_code=400, detail="cannot delete your default account")
+    members = await db.conn.fetchval(
+        "SELECT count(*) FROM user_account_membership WHERE account_id = $1",
+        request.id,
+    )
+    await db.conn.execute(
+        "DELETE FROM user_account_membership WHERE account_id = $1", request.id
+    )
+    if members == 1:  # this caller was the only member -> drop the account entity
+        await db.conn.execute("DELETE FROM account WHERE id = $1;", request.id)
+    return {"deleted": request.id}
+
 
 @router.post("/users/list")
 async def api_list_users(
