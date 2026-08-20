@@ -216,7 +216,7 @@ export default function UsersPage() {
       ? <span className="badge badge-neutral rounded-full px-3">{t("Active")}</span>
       : <span className="badge rounded-full px-3 bg-base-200 text-base-content/60 border-0">{t("Inactive")}</span>;
     if (key === "verified") return value ? <span className="badge badge-success badge-outline rounded-full px-3 gap-1">{t("Verified")}</span> : <span className="badge badge-ghost rounded-full px-3 text-base-content/50">{t("Unverified")}</span>;
-    if (key === "created_at") return <span className="text-sm text-base-content/70">{String(value ?? "")}</span>;
+    if (key === "created_at") return <span className="text-sm text-base-content/70">{fmtDate(String(value ?? ""))}</span>;
     return <span className="text-sm">{String(value ?? "")}</span>;
   };
 
