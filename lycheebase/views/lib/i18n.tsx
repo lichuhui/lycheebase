@@ -686,6 +686,7 @@ const DICT_ZH: Record<string, string> = {
   "Delete {n} records?": '删除选中的 {n} 条记录？',
   "Clear selection": '取消选择',
   "Delete selected": '删除所选',
+  "Delete selected {n} group(s)?": "删除所选 {n} 个用户组？",
   "Revoke selected": "吊销所选",
   "Selected {n} records": '已选 {n} 条记录',
   "Select all": '全选',
