@@ -11,6 +11,7 @@ import { useI18n } from "../../lib/i18n";
 type Group = { id: string; name: string; description: string | null; member_count: number; account_id: string; account_name: string };
 type User = { id: string; email: string; role: string };
 type Account = { id: string; name: string; is_default: boolean };
+type Member = { id: string; email: string };
 
 export default function GroupsPage() {
   const { t } = useI18n();
@@ -102,7 +103,11 @@ export default function GroupsPage() {
   const [fDesc, setFDesc] = useState("");
   const [fAccount, setFAccount] = useState("");
   const openCreate = () => { setEditing(null); setFName(""); setFDesc(""); setFAccount(accounts.find((a) => a.is_default)?.id ?? accounts[0]?.id ?? ""); setFormOpen(true); };
-  const openEdit = (g: Group) => { setEditing(g); setFName(g.name); setFDesc(g.description ?? ""); setFAccount(g.account_id); setFormOpen(true); };
+  const openEdit = (g: Group) => {
+    setEditing(g); setFName(g.name); setFDesc(g.description ?? ""); setFAccount(g.account_id); setMemberAdd(""); setFormOpen(true);
+    apiPost<{ members: Member[] }>(`/api/v1/groups/${g.id}/members/list`, { account_id: g.account_id })
+      .then((r) => setGrpMembers(r.members)).catch((err: Error) => setError(err.message));
+  };
   const saveGroup = async () => {
     if (!fName.trim()) return;
     try {
@@ -114,11 +119,22 @@ export default function GroupsPage() {
 
   // member add (edit modal)
   const [memberAdd, setMemberAdd] = useState("");
+  const [grpMembers, setGrpMembers] = useState<Member[]>([]);
   const addMember = async (groupId: string, accountId: string) => {
     if (!memberAdd) return;
     try {
       await apiPost(`/api/v1/groups/${groupId}/members/add`, { user_ids: [memberAdd], account_id: accountId });
-      setMemberAdd(""); setError(""); load();
+      setMemberAdd(""); setError(""); load(); if (editing) loadMembers(groupId, accountId);
+    } catch (err) { setError((err as Error).message); }
+  };
+  const loadMembers = (groupId: string, accountId: string) => {
+    apiPost<{ members: Member[] }>(`/api/v1/groups/${groupId}/members/list`, { account_id: accountId })
+      .then((r) => setGrpMembers(r.members)).catch((err: Error) => setError(err.message));
+  };
+  const removeMember = async (groupId: string, accountId: string, userId: string) => {
+    try {
+      await apiPost(`/api/v1/groups/${groupId}/members/remove`, { user_ids: [userId], account_id: accountId });
+      setError(""); load(); loadMembers(groupId, accountId);
     } catch (err) { setError((err as Error).message); }
   };
 
@@ -226,6 +242,9 @@ export default function GroupsPage() {
           </div>
           {editing ? (
             <div>
+              <label className="text-sm font-semibold">{t("Members")} ({editing.member_count})</label>
+              {grpMembers.length ? (<div className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-base-200 divide-y divide-base-100">{grpMembers.map((m) => (<div key={m.id} className="flex items-center justify-between px-3 py-1.5 text-sm"><span className="truncate">{m.email}</span><button type="button" className="btn btn-ghost btn-xs text-error rounded-lg" title={t("Remove")} onClick={() => removeMember(editing.id, editing.account_id, m.id)}><svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" /></svg></button></div>))}</div>) : (<p className="text-sm text-base-content/40 mt-1">{t("No members yet.")}</p>)}
+              <div className="mt-2">
               <label className="text-sm font-semibold">{t("Add member")}</label>
               <div className="flex items-center gap-2 mt-1">
                 <select className="select select-bordered rounded-xl select-sm flex-1" value={memberAdd} onChange={(e) => setMemberAdd(e.target.value)}>
@@ -234,7 +253,7 @@ export default function GroupsPage() {
                 </select>
                 <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={() => addMember(editing.id, editing.account_id)}>{t("Add")}</button>
               </div>
-              <p className="text-xs text-base-content/50 mt-1">{t("Members")}: {editing.member_count}</p>
+            </div>
             </div>
           ) : null}
         </div>

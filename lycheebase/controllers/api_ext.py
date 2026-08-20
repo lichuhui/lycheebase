@@ -487,7 +487,7 @@ async def api_ext_get_user(
     user: User = Depends(require_valid_user),
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> dict[str, Any]:
-    account_id = _require_account(await _default_account_id(db, user.id))
+    account_id = await _require_admin_for(db, user, request.account_id)
     row = await db.conn.fetchrow(
         "SELECT u.id, u.email, m.role FROM \"user\" u "
         "JOIN user_account_membership m ON m.user_id = u.id AND m.account_id = $2 "
@@ -632,6 +632,7 @@ async def api_ext_update_group(
 
 @router.post("/groups/{group_id}/members/list")
 async def api_ext_list_group_members(
+    request: GroupMemberListRequest,
     group_id: str,
     user: User = Depends(require_valid_user),
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
@@ -731,6 +732,9 @@ async def api_ext_delete_file(
 # ---------------------------------------------------------------------------
 # Hooks / custom endpoints / webhooks / schedules / workflows
 # ---------------------------------------------------------------------------
+
+class GroupMemberListRequest(BaseModel):
+ account_id: str | None = None
 
 
 class HookGetRequest(BaseModel):

@@ -337,6 +337,7 @@ const DICT_ZH: Record<string, string> = {
   "Edit group": "编辑用户组",
   "Delete group": "删除用户组",
   "Groups bundle account members for shared access.": "用户组将账号成员归入以共享访问权限。",
+  "No members yet.": "暂无成员",
   "Add member": "添加成员",
   "— select user —": "— 选择用户 —",
   "Add": "添加",
