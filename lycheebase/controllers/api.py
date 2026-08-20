@@ -263,6 +263,18 @@ async def _require_admin(db: DBConnection, user: User) -> str:
     return account_id
 
 
+
+async def _require_admin_for(db: DBConnection, user: User, account_id: str | None) -> str:
+    """Resolve an account (explicit id or caller default) and require the admin role."""
+    aid = _require_account(account_id or await _default_account_id(db, user.id))
+    row = await db.conn.fetchrow(
+        "SELECT role FROM user_account_membership WHERE user_id = $1 AND account_id = $2",
+        user.id, aid,
+    )
+    if row is None or row["role"] != "admin":
+        raise HTTPException(status_code=403, detail="admin role required")
+    return aid
+
 def _unwrap_exc(exc: Exception) -> Exception:
     """Peel iceaxe/asyncpg TaskGroup wrappers so the real error surfaces."""
     while type(exc).__name__ in ("ExceptionGroup", "BaseExceptionGroup") and getattr(exc, "exceptions", None):
@@ -1988,14 +2000,17 @@ async def api_list_migrations(
 class CreateGroupRequest(BaseModel):
     name: str
     description: str | None = None
+    account_id: str | None = None
 
 
 class GroupMembersRequest(BaseModel):
     user_ids: list[str]
+    account_id: str | None = None
 
 
 class DeleteGroupRequest(BaseModel):
     group_id: str
+    account_id: str | None = None
 
 
 @router.post("/groups/create")
@@ -2004,7 +2019,7 @@ async def api_create_group(
     user: User = Depends(require_valid_user),
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> dict[str, Any]:
-    account_id = await _require_admin(db, user)
+    account_id = await _require_admin_for(db, user, request.account_id)
     from ulid import ULID
 
     import re as _re
@@ -2030,11 +2045,11 @@ async def api_list_groups(
 ) -> dict[str, Any]:
     account_id = _require_account(await _default_account_id(db, user.id))
     rows = await db.conn.fetch(
-        "SELECT g.id, g.name, g.description, "
+        "SELECT g.id, g.name, g.description, a.name AS account_name, "
         "count(gm.id)::int AS member_count FROM user_group g "
+        "JOIN account a ON a.id = g.account_id "
         "LEFT JOIN group_membership gm ON gm.group_id = g.id "
-        "WHERE g.account_id = $1 GROUP BY g.id ORDER BY g.name",
-        account_id,
+        "GROUP BY g.id, a.name ORDER BY g.name",
     )
     return {"groups": [dict(row) for row in rows]}
 
@@ -2046,7 +2061,7 @@ async def api_add_group_members(
     user: User = Depends(require_valid_user),
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> dict[str, Any]:
-    account_id = await _require_admin(db, user)
+    account_id = await _require_admin_for(db, user, request.account_id)
     from ulid import ULID
 
     group = await db.conn.fetchrow(
@@ -2082,7 +2097,7 @@ async def api_remove_group_members(
     user: User = Depends(require_valid_user),
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> dict[str, Any]:
-    await _require_admin(db, user)
+    await _require_admin_for(db, user, request.account_id)
     await db.conn.execute(
         "DELETE FROM group_membership WHERE group_id = $1 AND user_id = ANY($2)",
         group_id,
@@ -2097,7 +2112,7 @@ async def api_delete_group(
     user: User = Depends(require_valid_user),
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> dict[str, Any]:
-    account_id = await _require_admin(db, user)
+    account_id = await _require_admin_for(db, user, request.account_id)
     result = await db.conn.execute(
         "DELETE FROM user_group WHERE id = $1 AND account_id = $2",
         request.group_id,

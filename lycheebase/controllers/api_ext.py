@@ -27,6 +27,7 @@ from lycheebase.controllers.api import (
     _get_readable_collection,
     _require_account,
     _require_admin,
+    _require_admin_for,
     _viewer_context,
 )
 from lycheebase.services.automation import _workflow_class
@@ -476,6 +477,8 @@ class GroupUpdateRequest(BaseModel):
     group_id: str
     name: str | None = None
     description: str | None = None
+    account_id: str | None = None
+    account_id: str | None = None
 
 
 @router.post("/users/get")
@@ -605,7 +608,7 @@ async def api_ext_update_group(
     user: User = Depends(require_valid_user),
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> dict[str, Any]:
-    account_id = await _require_admin(db, user)
+    account_id = await _require_admin_for(db, user, request.account_id)
     sets: list[str] = []
     params: list[Any] = []
     if request.name is not None:
