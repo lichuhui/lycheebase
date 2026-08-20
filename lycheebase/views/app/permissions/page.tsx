@@ -68,7 +68,6 @@ export default function PermissionsPage() {
         }
       }));
     }
-    if (orderBy) out = [...out].sort((a, b) => {
     if (orderBy === "granted") out = [...out].sort((a, b) => (grantedCount(a.id) - grantedCount(b.id)) * (orderDir === "asc" ? 1 : -1));
     else if (orderBy) out = [...out].sort((a, b) => { const av = String(a[orderBy as keyof Permission] ?? ""); const bv = String(b[orderBy as keyof Permission] ?? ""); return av.localeCompare(bv) * (orderDir === "asc" ? 1 : -1); });
     return out;
