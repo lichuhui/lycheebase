@@ -123,7 +123,7 @@ class LoginController(PluginLoginController):
             token_expiration_minutes=self.token_expiration_minutes,
         )
 
-        await db_connection.execute(
+        await db_connection.conn.execute(
         'UPDATE "user" SET last_login = now() WHERE id = $1', user.id,
         )
         if self.login_callback:
