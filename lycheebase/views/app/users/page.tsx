@@ -232,12 +232,8 @@ export default function UsersPage() {
       <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" /></svg>
     </button>
     {rec.is_active
-      ? <button type="button" className="btn btn-ghost btn-sm btn-square text-error" title={t("Deactivate user")} onClick={() => toggleActive(rec)}>
-          <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M22 10.5h-6m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM4 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 10.374 21c-2.331 0-4.512-.645-6.374-1.766Z" /></svg>
-        </button>
-      : <button type="button" className="btn btn-ghost btn-sm btn-square text-success" title={t("Reactivate user")} onClick={() => toggleActive(rec)}>
-          <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM3 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 9.374 21c-2.331 0-4.512-.645-6.374-1.766Z" /></svg>
-        </button>}
+      ? <button type="button" className="btn btn-ghost btn-xs text-error rounded-lg whitespace-nowrap" title={t("Deactivate user")} onClick={() => toggleActive(rec)}>{t("Deactivate")}</button>
+      : <button type="button" className="btn btn-ghost btn-xs text-success rounded-lg whitespace-nowrap" title={t("Reactivate user")} onClick={() => toggleActive(rec)}>{t("Reactivate")}</button>}
   </div>);
 
   return (
@@ -256,7 +252,7 @@ export default function UsersPage() {
                 <div className="flex-1" />
                 <label className="input input-bordered rounded-xl flex items-center gap-2.5 w-64 shrink-0">
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-40 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
-                  <input type="text" className="grow min-w-0" placeholder={t("Search by email...")} aria-label={t("Search by email...")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+                  <input data-lb-search type="text" className="grow min-w-0" placeholder={t("Search by email...")} aria-label={t("Search by email...")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
                 </label>
                 <select aria-label={t("Search by email...")} className="select select-bordered rounded-xl select-sm" value={fRole} onChange={(e) => { setFRole(e.target.value); setPage(1); }} title={t("Role")}>
                   <option value="">{t("All roles")}</option>
@@ -301,7 +297,7 @@ export default function UsersPage() {
       </div>
 
       {/* Create / Edit User modal (ui/users.html 复刻) */}
-      <dialog className="modal" open={modalOpen}>
+      <dialog className="modal" open={modalOpen} onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); save(); } }}>
         <div className="modal-box max-w-xl p-8 rounded-2xl">
           <button type="button" className="btn btn-sm btn-circle btn-ghost absolute right-4 top-4" onClick={() => setModalOpen(false)} title="Close">
             <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
@@ -370,7 +366,7 @@ export default function UsersPage() {
       </dialog>
 
       {/* Reset password modal */}
-      <dialog className="modal" open={!!resetUser}>
+      <dialog className="modal" open={!!resetUser} onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); submitReset(); } }}>
         <div className="modal-box max-w-md p-8 rounded-2xl">
           <button type="button" className="btn btn-sm btn-circle btn-ghost absolute right-4 top-4" onClick={() => setResetUser(null)} title="Close">
             <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>

@@ -155,7 +155,7 @@ export default function RolesPage() {
                 <div className="flex-1" />
                 <label className="input input-bordered rounded-xl flex items-center gap-2.5 w-64 shrink-0">
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-40 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
-                  <input type="text" className="grow min-w-0" placeholder={t("Search roles...")} aria-label={t("Search roles...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
+                  <input data-lb-search type="text" className="grow min-w-0" placeholder={t("Search roles...")} aria-label={t("Search roles...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
                 </label>
                 <div className="relative">
                   <button type="button" className={`btn btn-outline rounded-xl ${filters.length ? "btn-neutral" : ""}`} title={t("Filters")} onClick={() => setFiltersOpen(!filtersOpen)}>

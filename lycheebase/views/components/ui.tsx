@@ -67,7 +67,15 @@ export function GlobalConfirmHost() {
   useEffect(() => {
     const h = (e: Event) => setMsg((e as CustomEvent).detail as string);
     window.addEventListener("lb-confirm", h);
-    return () => window.removeEventListener("lb-confirm", h);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      const el = document.querySelector<HTMLElement>("[data-lb-search]");
+      if (el) { e.preventDefault(); el.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("lb-confirm", h); window.removeEventListener("keydown", onKey); };
   }, []);
   const done = (v: boolean) => { setMsg(null); __confirmResolve?.(v); __confirmResolve = null; };
   return (

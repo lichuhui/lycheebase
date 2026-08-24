@@ -290,6 +290,7 @@ const DICT_ZH: Record<string, string> = {
   "password reset": "密码已重置",
   "They will no longer be able to log in.": "他们将无法再登录。",
   "Deactivate": "停用",
+  "Reactivate": "重新启用",
   "Password must be 12+ chars and include uppercase, lowercase, digit and special char": "密码至少 12 位，且包含大写、小写、数字和特殊字符",
   "Confirm Password": "确认密码",
   "Active (can log in)": "启用（可登录）",

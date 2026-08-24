@@ -110,7 +110,7 @@ const slice = filtered.slice(start, start + pageSize);
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                 </svg>
-                <input type="text" className="grow" placeholder={t("Search hooks...")} aria-label={t("Search hooks...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
+                <input data-lb-search type="text" className="grow" placeholder={t("Search hooks...")} aria-label={t("Search hooks...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
               </label>
             </div>
             <div className="overflow-x-auto">
