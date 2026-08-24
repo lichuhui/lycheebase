@@ -51,6 +51,37 @@ import { twMerge } from "tailwind-merge";
 import { DEFAULT_AVATAR } from "../lib/avatar";
 import { LOCALES, useI18n } from "../lib/i18n";
 
+// ---------------------------------------------------------------------------
+// ConfirmDialog (promise-based, mounted once in ConsoleShell)
+// ---------------------------------------------------------------------------
+let __confirmResolve: ((v: boolean) => void) | null = null;
+export function confirmDialog(message: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    __confirmResolve = resolve;
+    window.dispatchEvent(new CustomEvent("lb-confirm", { detail: message }));
+  });
+}
+export function GlobalConfirmHost() {
+  const { t } = useI18n();
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    const h = (e: Event) => setMsg((e as CustomEvent).detail as string);
+    window.addEventListener("lb-confirm", h);
+    return () => window.removeEventListener("lb-confirm", h);
+  }, []);
+  const done = (v: boolean) => { setMsg(null); __confirmResolve?.(v); __confirmResolve = null; };
+  return (
+    <Modal open={msg !== null} onClose={() => done(false)} title={t("Confirm")} footer={
+      <>
+        <button type="button" className="btn btn-ghost rounded-xl" onClick={() => done(false)}>{t("Cancel")}</button>
+        <button type="button" className="btn btn-error rounded-xl" onClick={() => done(true)} autoFocus>{t("Delete")}</button>
+      </>
+    }>
+      <p>{msg}</p>
+    </Modal>
+  );
+}
+
 export function cn(...inputs: (string | false | null | undefined)[]) {
   return twMerge(clsx(inputs));
 }
@@ -678,7 +709,10 @@ export function ConsoleShell({
   const pageTitle = title ?? active.split("/").pop()?.replace(/_/g, " ") ?? "";
 
   return (
-    <div id="app" className="flex h-screen w-screen overflow-hidden">
+    
+      <div id="app" className="flex h-screen w-screen overflow-hidden">
+<GlobalConfirmHost />
+
       <div id="sidebarMask" className="fixed inset-0 bg-black/50 z-30 hidden lg:hidden" />
       <Sidebar active={active} />
 
@@ -1061,7 +1095,7 @@ export function ConsoleShell({
               className="input input-ghost w-full h-12 focus:outline-none focus:bg-transparent border-none text-sm"
               placeholder={t("search")}
               autoComplete="off"
-            />
+            aria-label={t("search")} />
             <kbd className="kbd kbd-sm flex-none">ESC</kbd>
           </div>
           <ul id="searchResult" className="max-h-80 overflow-auto p-2" />
@@ -1313,7 +1347,7 @@ export function TagInput({
       <input
         type="text"
         value={draft}
-        placeholder={value.length ? "" : placeholder}
+        placeholder={value.length ? "" : placeholder} aria-label={value.length ? "" : placeholder}
         className="flex-1 min-w-[6rem] bg-transparent outline-none text-sm px-1 py-0.5"
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === ",") {

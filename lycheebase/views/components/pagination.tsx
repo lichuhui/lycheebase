@@ -20,7 +20,7 @@ export function Pagination({ total, page, pageSize, onPageChange, onPageSizeChan
   return (
     <div className="mt-4 flex items-center gap-3 flex-wrap">
       <span className="text-sm text-base-content/50">{t("Rows per page")}</span>
-      <select
+      <select aria-label={t("Rows per page")}
         className="select select-bordered select-sm rounded-lg"
         style={{ width: "4.5rem" }}
         value={pageSize}

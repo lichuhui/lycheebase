@@ -3,7 +3,7 @@
 // - 动态过滤器：任意字段 + 按类型生成操作符（文本 等于/包含/不包含/空/非空；数字 比较/范围；时间 比较/区间）
 // - 列设置：显示/隐藏 + 固定列；每列排序
 import { useEffect, useRef, useState } from "react";
-import { Card, ConsoleShell, ErrorNote, Label, Modal, TagInput } from "../../components/ui";
+import { Card, ConsoleShell, ErrorNote, Label, Modal, TagInput, confirmDialog } from "../../components/ui";
 import { RecordsTable } from "../../components/records-table";
 import { RelatedRecordsModal } from "../../components/related-modal";
 import { FilterPanel, SearchBox, OP_BY_GROUP, OP_LABELS, typeGroup, isNullOp, betweenType, SEARCHABLE_TYPES, type FilterRow, type FilterField } from "../../components/filters";
@@ -405,7 +405,7 @@ export default function RecordsPage() {
   };
 
   const remove = async (record: RecordRow) => {
-    if (!window.confirm(t("Delete record?"))) return;
+    if (!(await confirmDialog(t("Delete record?")))) return;
     try {
       await apiPost(`/api/v1/collections/${collectionId}/records/delete`, { record_id: record.id });
       setError("");
@@ -618,7 +618,7 @@ export default function RecordsPage() {
   const batchDelete = async () => {
     const ids = [...selectedIds];
     if (!ids.length) return;
-    if (!window.confirm(t("Delete {n} records?", { n: ids.length }))) return;
+    if (!(await confirmDialog(t("Delete {n} records?", { n: ids.length })))) return;
     try {
       // ponytail: 逐条删除（无批量端点），选中量通常很小
       for (const id of ids) {
@@ -759,7 +759,7 @@ export default function RecordsPage() {
                   </div>
                 ) : null}
  <SearchBox
- placeholder={searchFields().length ? searchPlaceholder : t("Default search not configured")}
+ placeholder={searchFields().length ? searchPlaceholder : t("Default search not configured")} aria-label={searchFields().length ? searchPlaceholder : t("Default search not configured")}
  value={search}
  onChange={setSearch}
  disabled={searchFields().length === 0}
@@ -1102,14 +1102,14 @@ export default function RecordsPage() {
         <TagInput
           value={Array.isArray(form[field.name]) ? (form[field.name] as string[]) : []}
           onChange={(arr) => setForm({ ...form, [field.name]: arr })}
-          placeholder={`${field.type.replace("_array", "")} tags, press Enter`}
+          placeholder={`${field.type.replace("_array", "")} tags, press Enter`} aria-label={`${field.type.replace("_array", "")} tags, press Enter`}
         />
       ) : (
         <input
           id={`f-${field.name}`}
           className="input input-bordered w-full rounded-xl font-mono"
           value={typeof form[field.name] === "string" ? (form[field.name] as string) : ""}
-          placeholder={jsonTypes.has(field.type) ? "JSON" : field.type}
+          placeholder={jsonTypes.has(field.type) ? "JSON" : field.type} aria-label={jsonTypes.has(field.type) ? "JSON" : field.type}
           maxLength={field.type === "varchar" ? (field.options?.max_length ? Number(field.options.max_length) : 255) : undefined}
           onChange={(e) => setForm({ ...form, [field.name]: e.target.value })}
         />
@@ -1156,7 +1156,7 @@ export default function RecordsPage() {
               <>
                 <div className="relative flex gap-2 mb-3">
                   <SearchBox
-                    placeholder={ph}
+                    placeholder={ph} aria-label={ph}
                     value={pickerSearch}
                     onChange={(v) => {
                       setPickerSearch(v);

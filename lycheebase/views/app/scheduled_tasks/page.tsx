@@ -1,6 +1,6 @@
 // Scheduled tasks: Waymark cron schedules (PRD M4/M5).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal, confirmDialog } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { Pagination } from "../../components/pagination";
 import { useServer } from "./_server";
@@ -95,7 +95,7 @@ const slice = filtered.slice(start, start + pageSize);
   };
 
   const remove = async (s: Schedule) => {
-    if (!window.confirm(t('Delete schedule "{name}"?', { name: s.schedule_name }))) return;
+    if (!(await confirmDialog(t('Delete schedule "{name}"?', { name: s.schedule_name })))) return;
     try {
       await apiPost("/api/v1/schedules/delete", {
         workflow: s.workflow_name,
@@ -134,7 +134,7 @@ const slice = filtered.slice(start, start + pageSize);
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                 </svg>
-                <input type="text" className="grow" placeholder={t("Search schedules...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
+                <input type="text" className="grow" placeholder={t("Search schedules...")} aria-label={t("Search schedules...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
               </label>
             </div>
             <div className="overflow-x-auto">

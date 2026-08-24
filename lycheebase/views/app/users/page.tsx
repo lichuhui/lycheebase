@@ -1,6 +1,6 @@
 // Users: user management (ui/users.html 复刻) — list + filters + create/edit + reset password + deactivate.
 import { useEffect, useMemo, useState } from "react";
-import { Badge, ConsoleShell, ErrorNote, Modal } from "../../components/ui";
+import { Badge, ConsoleShell, ErrorNote, Modal, confirmDialog } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { RecordsTable } from "../../components/records-table";
 import { useServer } from "./_server";
@@ -174,7 +174,7 @@ export default function UsersPage() {
   };
 
   const toggleActive = async (u: User) => {
-    if (u.is_active && !window.confirm(`${t("Deactivate")} ${u.email}? ${t("They will no longer be able to log in.")}`)) return;
+    if (u.is_active && !(await confirmDialog(`${t("Deactivate")} ${u.email}? ${t("They will no longer be able to log in.")}`))) return;
     try {
       await apiPost("/api/v1/users/update", { user_id: u.id, is_active: !u.is_active });
       toast(`${u.email} ${!u.is_active ? t("reactivated") : t("deactivated")}`, "info");
@@ -185,7 +185,7 @@ export default function UsersPage() {
   const deleteMany = async () => {
     const ids = [...selIds];
     if (!ids.length) return;
-    if (!window.confirm(`${ids.length} ${t("user(s)")}?`)) return;
+    if (!(await confirmDialog(`${ids.length} ${t("user(s)")}?`))) return;
     try {
       for (const id of ids) {
         try { await apiPost("/api/v1/users/delete", { user_id: id }); } catch (e) { setError((e as Error).message); }
@@ -251,13 +251,13 @@ export default function UsersPage() {
                 <div className="flex-1" />
                 <label className="input input-bordered rounded-xl flex items-center gap-2.5 w-64 shrink-0">
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-40 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
-                  <input type="text" className="grow min-w-0" placeholder={t("Search by email...")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+                  <input type="text" className="grow min-w-0" placeholder={t("Search by email...")} aria-label={t("Search by email...")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
                 </label>
-                <select className="select select-bordered rounded-xl select-sm" value={fRole} onChange={(e) => { setFRole(e.target.value); setPage(1); }} title={t("Role")}>
+                <select aria-label={t("Search by email...")} className="select select-bordered rounded-xl select-sm" value={fRole} onChange={(e) => { setFRole(e.target.value); setPage(1); }} title={t("Role")}>
                   <option value="">{t("All roles")}</option>
                   {ROLES.map((r) => (<option key={r} value={r}>{r}</option>))}
                 </select>
-                <select className="select select-bordered rounded-xl select-sm" value={fStatus} onChange={(e) => { setFStatus(e.target.value); setPage(1); }} title={t("Status")}>
+                <select aria-label={t("All roles")} className="select select-bordered rounded-xl select-sm" value={fStatus} onChange={(e) => { setFStatus(e.target.value); setPage(1); }} title={t("Status")}>
                   <option value="">{t("All")}</option>
                   <option value="active">{t("Active")}</option>
                   <option value="inactive">{t("Inactive")}</option>
@@ -279,7 +279,7 @@ export default function UsersPage() {
 
               <Modal open={colPanel} onClose={() => setColPanel(false)} title={t("Column display")} footer={null}>
                 <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">
-                  {cols.map((c) => (<div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60"><input type="checkbox" className="checkbox checkbox-sm" checked={c.visible} onChange={() => toggleVisible(c.key)} /><span className="flex-1 text-sm truncate">{c.label}</span>{c.pinned ? <span className="badge badge-xs badge-primary">{t("Pinned")}</span> : null}</div>))}
+                  {cols.map((c) => (<div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60"><input type="checkbox" className="checkbox checkbox-sm" aria-label={c.label} checked={c.visible} onChange={() => toggleVisible(c.key)} /><span className="flex-1 text-sm truncate">{c.label}</span>{c.pinned ? <span className="badge badge-xs badge-primary">{t("Pinned")}</span> : null}</div>))}
                 </div>
               </Modal>
             </div>
@@ -327,14 +327,14 @@ export default function UsersPage() {
 
             <div>
               <label className="text-sm font-semibold">{t("Account")} {!editing ? <span className="text-error">*</span> : null}</label>
-              <select className={`select select-bordered rounded-xl w-full mt-2 ${mErrors.account ? "select-error" : ""}`} value={uAccount} onChange={(e) => { setUAccount(e.target.value); setMErrors((m) => ({ ...m, account: "" })); }} disabled={!!editing}>
+              <select aria-label={t("Account")} className={`select select-bordered rounded-xl w-full mt-2 ${mErrors.account ? "select-error" : ""}`} value={uAccount} onChange={(e) => { setUAccount(e.target.value); setMErrors((m) => ({ ...m, account: "" })); }} disabled={!!editing}>
                 {accounts.map((a) => (<option key={a.id} value={a.id}>{a.name} ({a.id.slice(0, 8)}…)</option>))}
               </select>
               {errOf("account")}
             </div>
             <div>
               <label className="text-sm font-semibold">{t("Role")} <span className="text-error">*</span></label>
-              <select className={`select select-bordered rounded-xl w-full mt-2 ${mErrors.role ? "select-error" : ""}`} value={uRole} onChange={(e) => { setURole(e.target.value); setMErrors((m) => ({ ...m, role: "" })); }}>
+              <select aria-label={t("Role")} className={`select select-bordered rounded-xl w-full mt-2 ${mErrors.role ? "select-error" : ""}`} value={uRole} onChange={(e) => { setURole(e.target.value); setMErrors((m) => ({ ...m, role: "" })); }}>
                 {ROLES.map((r) => (<option key={r} value={r}>{r}</option>))}
               </select>
               {errOf("role")}

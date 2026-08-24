@@ -4,7 +4,7 @@
 // REFERENCE/COMPUTED expansion, PII/Encrypted toggles, drag reorder),
 // import/export JSON, toast feedback. Backed by the collections APIs.
 import { useEffect, useRef, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, confirmDialog } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -413,7 +413,7 @@ export default function CollectionsPage() {
   };
 
   const deleteCollection = async (c: Collection) => {
-    if (!window.confirm(t("Delete collection \"{name}\"?", { name: c.name }))) return;
+    if (!(await confirmDialog(t("Delete collection \"{name}\"?", { name: c.name })))) return;
     try {
       await apiPost("/api/v1/collections/delete", { collection_id: c.id });
       if (selectedId === c.id) setSelectedId(null);
@@ -515,7 +515,7 @@ export default function CollectionsPage() {
     const open = expandedIds.has(f._id!);
     const typeSel = (
       <div className="w-36 shrink-0">
-        <select
+ <select aria-label={t("Type")} 
           className="select select-bordered select-sm rounded-xl w-full"
           value={f.type}
           onChange={(e) => changeFieldType(f._id!, e.target.value)}
@@ -590,7 +590,7 @@ export default function CollectionsPage() {
           <div className="w-36 shrink-0">
             <input
               className={`input input-bordered input-sm rounded-xl w-full ${isRef || isComp ? "opacity-40 pointer-events-none bg-base-100" : ""}`}
-              placeholder={isRef ? "—" : isComp ? "computed" : ""}
+              placeholder={isRef ? "—" : isComp ? "computed" : ""} aria-label={isRef ? "—" : isComp ? "computed" : ""}
               disabled={isRef || isComp}
               value={isRef || isComp ? "" : (f.defaultValue ?? "")}
               onChange={(e) => updateField(f._id!, { defaultValue: e.target.value })}
@@ -667,7 +667,7 @@ export default function CollectionsPage() {
               </label>
               <input
                 type="text"
-                placeholder={f.name || "field_name"}
+                placeholder={f.name || "field_name"} aria-label={f.name || "field_name"}
                 className="input input-bordered input-sm rounded-xl w-full mt-2"
                 value={f.label ?? ""}
                 onChange={(e) => updateField(f._id!, { label: e.target.value })}
@@ -680,7 +680,7 @@ export default function CollectionsPage() {
               </label>
               <input
                 type="text"
-                placeholder={t("e.g. Enter a unique identifier")}
+                placeholder={t("e.g. Enter a unique identifier")} aria-label={t("e.g. Enter a unique identifier")}
                 className="input input-bordered input-sm rounded-xl w-full mt-2"
                 value={f.tips ?? ""}
                 onChange={(e) => updateField(f._id!, { tips: e.target.value })}
@@ -741,7 +741,7 @@ export default function CollectionsPage() {
               <label className="text-sm font-medium">
                 {t("Target Collection")} <span className="text-error">*</span>
               </label>
-              <select
+              <select aria-label={t("Target Collection")}
                 className="select select-bordered select-sm rounded-xl w-full mt-2"
                 value={f.refCollection ?? ""}
                 onChange={(e) => updateField(f._id!, { refCollection: e.target.value })}
@@ -758,7 +758,7 @@ export default function CollectionsPage() {
             </div>
             <div>
               <label className="text-sm font-medium">{t("On Delete")}</label>
-              <select
+              <select aria-label={t("On Delete")}
                 className="select select-bordered select-sm rounded-xl w-full mt-2"
                 value={f.onDelete || "RESTRICT"}
                 onChange={(e) => updateField(f._id!, { onDelete: e.target.value })}
@@ -771,7 +771,7 @@ export default function CollectionsPage() {
                         </select>
           <div>
             <label className="text-sm font-medium">{t("Relation")}</label>
-            <select
+            <select aria-label={t("Relation")}
               className="select select-bordered select-sm rounded-xl w-full mt-2"
               value={f.relation || ""}
               onChange={(e) => updateField(f._id!, { relation: e.target.value })}
@@ -812,7 +812,7 @@ export default function CollectionsPage() {
               <label className="text-sm font-medium">
                 {t("Return Type")} <span className="text-error">*</span>
               </label>
-              <select
+              <select aria-label={t("Return Type")}
                 className="select select-bordered select-sm rounded-xl w-full mt-2"
                 value={f.returnType ?? "TEXT"}
                 onChange={(e) => updateField(f._id!, { returnType: e.target.value })}
@@ -833,7 +833,7 @@ export default function CollectionsPage() {
                 <label className="text-sm font-medium">
                   {t("Mask Type")} <span className="text-error">*</span>
                 </label>
-                <select
+                <select aria-label={t("Mask Type")}
                   className="select select-bordered select-sm rounded-xl w-full mt-2"
                   value={f.maskType ?? "full"}
                   onChange={(e) => updateField(f._id!, { maskType: e.target.value })}
@@ -914,7 +914,7 @@ export default function CollectionsPage() {
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-50" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                 </svg>
-                <input type="text" className="grow bg-transparent outline-none" placeholder={t("Search collections...")} value={search} onChange={(e) => setSearch(e.target.value)} />
+                <input type="text" className="grow bg-transparent outline-none" placeholder={t("Search collections...")} aria-label={t("Search collections...")} value={search} onChange={(e) => setSearch(e.target.value)} />
               </label>
               <button type="button" className="btn btn-neutral w-full rounded-xl h-11" onClick={openCreate}>
                 {plusSvg} {t("Create blank collection")}
@@ -1173,7 +1173,7 @@ export default function CollectionsPage() {
                   </label>
                   <input
                     type="text"
-                    placeholder={t("e.g. Content")}
+                    placeholder={t("e.g. Content")} aria-label={t("e.g. Content")}
                     className={`input input-bordered w-full rounded-xl mt-1.5 ${categoryError ? "input-error" : ""}`}
                     value={category}
                     onChange={(e) => {
@@ -1189,7 +1189,7 @@ export default function CollectionsPage() {
                   </label>
                   <input
                     type="text"
-                    placeholder={t("e.g. Blog Posts")}
+                    placeholder={t("e.g. Blog Posts")} aria-label={t("e.g. Blog Posts")}
                     className={`input input-bordered w-full rounded-xl mt-1.5 ${displayNameError ? "input-error" : ""}`}
                     value={displayName}
                     onChange={(e) => {
@@ -1203,7 +1203,7 @@ export default function CollectionsPage() {
                   <label className="text-sm font-medium">
                     {t("Data source")}
                   </label>
-                  <select
+                  <select aria-label={t("Data source")}
                     className="select select-bordered w-full rounded-xl mt-1.5"
                     value={dataSource}
                     onChange={(e) => setDataSource(e.target.value as "user" | "system")}

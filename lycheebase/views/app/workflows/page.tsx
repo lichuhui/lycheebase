@@ -194,7 +194,7 @@ const slice = filtered.slice(start, start + pageSize);
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                 </svg>
-                <input type="text" className="grow" placeholder={t("Search workflows...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
+                <input type="text" className="grow" placeholder={t("Search workflows...")} aria-label={t("Search workflows...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
               </label>
             </div>
                         <div className="space-y-2">
@@ -214,7 +214,7 @@ const slice = filtered.slice(start, start + pageSize);
 
           <Card title={`${t("Invocations")} (${instances.length})`}>
             <div className="mb-4 flex items-center gap-2">
-              <select
+              <select aria-label={t("Invocations")}
                 className="select select-bordered select-sm rounded-xl"
                 value={statusFilter}
                 onChange={(e) => {
@@ -372,7 +372,7 @@ const slice = filtered.slice(start, start + pageSize);
             <div className="space-y-2 mt-1">
               {nSteps.map((s, i) => (
                 <div className="flex items-start gap-2" key={i}>
-                  <select className="select select-bordered select-sm rounded-lg w-44 flex-none" value={s.action} onChange={(e) => setNSteps(nSteps.map((x, j) => (j === i ? { ...x, action: e.target.value } : x)))}>
+                  <select aria-label={t("Add step")} className="select select-bordered select-sm rounded-lg w-44 flex-none" value={s.action} onChange={(e) => setNSteps(nSteps.map((x, j) => (j === i ? { ...x, action: e.target.value } : x)))}>
                     {ACTIONS.map((a) => (
                       <option key={a} value={a}>{a}</option>
                     ))}

@@ -919,3 +919,15 @@ dialog.modal[open]::backdrop {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+
+/* impeccable audit: WCAG 2.3.3 motion safety + 2.5.8 target size */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+.checkbox.checkbox-sm { width: 1.5rem; height: 1.5rem; min-height: 1.5rem; }

@@ -1,6 +1,6 @@
 // Roles + Permissions matrix (PRD M5).
 import { useEffect, useMemo, useState } from "react";
-import { Badge, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
+import { Badge, ConsoleShell, ErrorNote, Input, Label, Modal, confirmDialog } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { RecordsTable } from "../../components/records-table";
 import { FilterPanel, type FilterField, type FilterRow, OP_LABELS, isNullOp } from "../../components/filters";
@@ -85,7 +85,7 @@ export default function RolesPage() {
   };
 
   const deleteRole = async (role: Role) => {
-    if (!window.confirm(t('Delete role "{name}"?', { name: role.name }))) return;
+    if (!(await confirmDialog(t('Delete role "{name}"?', { name: role.name })))) return;
     try {
       await apiPost("/api/v1/roles/delete", { role_id: role.id });
       setError(""); load();
@@ -96,7 +96,7 @@ export default function RolesPage() {
     const ids = [...selIds];
     if (!ids.length) return;
     const names = ids.map((id) => roles.find((r) => r.id === id)?.name ?? id).join(", ");
-    if (!window.confirm(t("Delete selected") + ` (${names})?`)) return;
+    if (!(await confirmDialog(t("Delete selected") + ` (${names})?`))) return;
     try {
       for (const id of ids) await apiPost("/api/v1/roles/delete", { role_id: id });
       setSelIds(new Set()); setError(""); load();
@@ -155,7 +155,7 @@ export default function RolesPage() {
                 <div className="flex-1" />
                 <label className="input input-bordered rounded-xl flex items-center gap-2.5 w-64 shrink-0">
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-40 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
-                  <input type="text" className="grow min-w-0" placeholder={t("Search roles...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
+                  <input type="text" className="grow min-w-0" placeholder={t("Search roles...")} aria-label={t("Search roles...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
                 </label>
                 <div className="relative">
                   <button type="button" className={`btn btn-outline rounded-xl ${filters.length ? "btn-neutral" : ""}`} title={t("Filters")} onClick={() => setFiltersOpen(!filtersOpen)}>
@@ -193,7 +193,7 @@ export default function RolesPage() {
 
               <Modal open={colPanel} onClose={() => setColPanel(false)} title={t("Column display")} footer={null}>
                 <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">
-                  {cols.map((c) => (<div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60"><input type="checkbox" className="checkbox checkbox-sm" checked={c.visible} onChange={() => toggleVisible(c.key)} /><span className="flex-1 text-sm truncate">{c.label}</span>{c.pinned ? <span className="badge badge-xs badge-primary">{t("Pinned")}</span> : null}</div>))}
+                  {cols.map((c) => (<div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60"><input type="checkbox" className="checkbox checkbox-sm" aria-label={c.label} checked={c.visible} onChange={() => toggleVisible(c.key)} /><span className="flex-1 text-sm truncate">{c.label}</span>{c.pinned ? <span className="badge badge-xs badge-primary">{t("Pinned")}</span> : null}</div>))}
                 </div>
               </Modal>
             </div>
@@ -231,7 +231,7 @@ export default function RolesPage() {
       }>
         <div>
           <Label htmlFor="role-name">{t("Name")}</Label>
-          <Input id="role-name" className="input-bordered rounded-xl font-mono" placeholder={t("e.g. editor")} value={newName} onChange={(e) => setNewName(e.target.value)} />
+          <Input id="role-name" className="input-bordered rounded-xl font-mono" placeholder={t("e.g. editor")} aria-label={t("e.g. editor")} value={newName} onChange={(e) => setNewName(e.target.value)} />
         </div>
       </Modal>
     </ConsoleShell>

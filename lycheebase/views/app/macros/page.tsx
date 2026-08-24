@@ -1,6 +1,6 @@
 // SQL Macros: macro library (ui/macros.html 复刻) — list + search + create/edit/test/delete.
 import { useEffect, useMemo, useState } from "react";
-import { ConsoleShell, ErrorNote, Modal } from "../../components/ui";
+import { ConsoleShell, ErrorNote, Modal, confirmDialog } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { RecordsTable } from "../../components/records-table";
 import { FilterPanel, OP_LABELS, isNullOp, type FilterRow, type FilterField } from "../../components/filters";
@@ -248,7 +248,7 @@ export default function MacrosPage() {
   };
 
   const remove = async (m: Macro) => {
-    if (!window.confirm(`Delete macro "@${m.name.replace(/^@/, "")}"?`)) return;
+    if (!(await confirmDialog(`Delete macro "@${m.name.replace(/^@/, "")}"?`))) return;
     try {
       await apiPost("/api/v1/macros/delete", { name: m.name });
       toast(`Macro "@${m.name.replace(/^@/, "")}" deleted`, "info");
@@ -262,7 +262,7 @@ export default function MacrosPage() {
   const removeMany = async () => {
     const names = [...selIds];
     if (!names.length) return;
-    if (!window.confirm(`Delete ${names.length} selected macro(s)?`)) return;
+    if (!(await confirmDialog(`Delete ${names.length} selected macro(s)?`))) return;
     try {
       for (const n of names) {
         await apiPost("/api/v1/macros/delete", { name: n });
@@ -316,7 +316,7 @@ export default function MacrosPage() {
               <div className="flex-1" />
               <label className="input input-bordered rounded-xl flex items-center gap-2.5 w-64 shrink-0">
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
-                <input type="text" className="grow min-w-0" placeholder={t("Search macros by name or description...")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+                <input type="text" className="grow min-w-0" placeholder={t("Search macros by name or description...")} aria-label={t("Search macros by name or description...")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
               </label>
               <div className="relative">
                 <button type="button" className={`btn btn-outline rounded-xl ${filters.length ? "btn-neutral" : ""}`} title={t("Filters")} onClick={() => setFiltersOpen(!filtersOpen)}>
@@ -402,7 +402,7 @@ export default function MacrosPage() {
               <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">
                 {cols.map((c) => (
                   <div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60">
-                    <input type="checkbox" className="checkbox checkbox-sm" checked={c.visible} onChange={() => toggleVisible(c.key)} />
+                    <input type="checkbox" className="checkbox checkbox-sm" aria-label={c.label} checked={c.visible} onChange={() => toggleVisible(c.key)} />
                     <span className="flex-1 text-sm truncate">{c.label}</span>
                     {c.pinned ? <span className="badge badge-xs badge-primary">{t("Pinned")}</span> : null}
                   </div>
@@ -470,7 +470,7 @@ export default function MacrosPage() {
             <label className="text-sm font-semibold">{t("SQL Query")}</label>
             <textarea
               rows={7}
-              placeholder={'e.g. "department_id" = $1 AND "owner" = @request.auth.id'}
+              placeholder={'e.g. "department_id" = $1 AND "owner" = @request.auth.id'} aria-label={'e.g. "department_id" = $1 AND "owner" = @request.auth.id'}
               className={`textarea textarea-bordered rounded-xl w-full mt-2 font-mono text-sm leading-relaxed ${mErrors.sql ? "textarea-error" : ""}`}
               value={mSql}
               onChange={(e) => {

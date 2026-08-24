@@ -225,7 +225,7 @@ export function RelatedRecordsModal({ open, onClose, fieldLabel, targetCollectio
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2 mb-2">
-              <SearchBox placeholder={t("Search")} value={search} onChange={setSearch} minW="16rem" />
+              <SearchBox placeholder={t("Search")} aria-label={t("Search")} value={search} onChange={setSearch} minW="16rem" />
               <div className="flex-1" />
               <div className="relative">
                 <button

@@ -98,7 +98,7 @@ export default function AnalyticsPage() {
                   ))}
                 </select>
                 {op !== "count" ? (
-                  <select
+<select aria-label={t("Field")}
                     className="select select-bordered select-sm rounded-xl flex-1"
                     value={field}
                     onChange={(e) => setField(e.target.value)}

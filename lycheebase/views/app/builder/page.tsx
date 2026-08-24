@@ -69,7 +69,7 @@ export default function BuilderPage() {
                 <Input
                   id="bld-name"
                   className="input-bordered rounded-xl font-mono"
-                  placeholder={t("collection name (e.g. orders)")}
+                  placeholder={t("collection name (e.g. orders)")} aria-label={t("collection name (e.g. orders)")}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
@@ -79,11 +79,11 @@ export default function BuilderPage() {
                   <div className="flex items-center gap-2" key={i}>
                     <input
                       className="input input-bordered input-sm rounded-xl font-mono flex-1"
-                      placeholder={t("field name")}
+                      placeholder={t("field name")} aria-label={t("field name")}
                       value={f.name}
                       onChange={(e) => setField(i, { name: e.target.value })}
                     />
-                    <select
+                    <select aria-label={t("field name")}
                       className="select select-bordered select-sm rounded-xl"
                       value={f.type}
                       onChange={(e) => setField(i, { type: e.target.value })}

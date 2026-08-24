@@ -105,7 +105,7 @@ export function FilterPanel({ fields, draft, onChange, onApply, onCancel }: Filt
             const [v1, v2] = f.value.split(",");
             return (
               <div key={f.id} className="flex items-center gap-2">
-                <select
+                <select aria-label={t("Field")}
                   className="select select-bordered select-sm rounded-lg w-44"
                   value={f.field}
                   onChange={(e) => {
@@ -117,7 +117,7 @@ export function FilterPanel({ fields, draft, onChange, onApply, onCancel }: Filt
                     <option key={x.key} value={x.key}>{x.label}</option>
                   ))}
                 </select>
-                <select
+                <select aria-label={t("Operator")}
                   className="select select-bordered select-sm rounded-lg w-28"
                   value={f.op}
                   onChange={(e) => update(f.id, { op: e.target.value })}
@@ -196,7 +196,7 @@ export function SearchBox({ placeholder, value, onChange, disabled, hint, minW =
         disabled={disabled}
         className="input input-bordered input-sm rounded-xl disabled:opacity-60"
         style={{ width: `${Math.max(26, phChars + 5)}ch`, minWidth: minW }}
-        placeholder={placeholder}
+        placeholder={placeholder} aria-label={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />

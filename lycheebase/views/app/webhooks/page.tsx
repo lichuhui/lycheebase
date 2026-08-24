@@ -97,7 +97,7 @@ const slice = filtered.slice(start, start + pageSize);
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                   </svg>
-                  <input type="text" className="grow" placeholder={t("Search...")} value={search} onChange={(e) => {{ setSearch(e.target.value); setCurPage(1); }}} />
+                  <input type="text" className="grow" placeholder={t("Search...")} aria-label={t("Search...")} value={search} onChange={(e) => {{ setSearch(e.target.value); setCurPage(1); }}} />
                 </label>
               </div>
 <div className="overflow-x-auto">
@@ -172,7 +172,7 @@ const slice = filtered.slice(start, start + pageSize);
           <Input
             id="wh-url"
             className="input-bordered rounded-xl font-mono"
-            placeholder={t("https://example.com/hook")}
+            placeholder={t("https://example.com/hook")} aria-label={t("https://example.com/hook")}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />

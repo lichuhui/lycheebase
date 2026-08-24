@@ -1,6 +1,6 @@
 // API Keys: issue (plaintext shown once), list, revoke (PRD M5/M10).
 import { useEffect, useState } from "react";
-import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
+import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal, confirmDialog } from "../../components/ui";
 import { RecordsTable } from "../../components/records-table";
 import { FilterPanel, OP_LABELS, isNullOp, type FilterRow, type FilterField } from "../../components/filters";
 import { apiPost } from "../../lib/api";
@@ -113,7 +113,7 @@ const slice = filtered.slice(start, start + pageSize);
   const revokeMany = async () => {
     const ids = [...selIds];
     if (!ids.length) return;
-    if (!window.confirm(`${ids.length} ${t("key(s)")}?`)) return;
+    if (!(await confirmDialog(`${ids.length} ${t("key(s)")}?`))) return;
     try {
       for (const id of ids) await apiPost("/api/v1/api_keys/revoke", { key_id: id });
       setSelIds(new Set()); setError(""); load();
@@ -121,7 +121,7 @@ const slice = filtered.slice(start, start + pageSize);
   };
 
   const revoke = async (key: ApiKey) => {
-    if (!window.confirm(t('Revoke key "{name}"?', { name: key.name }))) return;
+    if (!(await confirmDialog(t('Revoke key "{name}"?', { name: key.name })))) return;
     try {
       await apiPost("/api/v1/api_keys/revoke", { key_id: key.id });
       setError("");
@@ -150,7 +150,7 @@ const slice = filtered.slice(start, start + pageSize);
             <>
               <label className="input input-bordered rounded-xl flex items-center gap-2.5 w-64 shrink-0">
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-40 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
-                <input type="text" className="grow min-w-0" placeholder={t("Search...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
+                <input type="text" className="grow min-w-0" placeholder={t("Search...")} aria-label={t("Search...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
               </label>
               <div className="relative">
                 <button type="button" className={`btn btn-outline rounded-xl ${filters.length ? "btn-neutral" : ""}`} title={t("Filters")} onClick={() => setFiltersOpen(!filtersOpen)}>
@@ -179,7 +179,7 @@ const slice = filtered.slice(start, start + pageSize);
                 <RecordsTable columns={displayCols} records={slice} total={filtered.length} formatCell={formatCell} orderBy={orderBy} orderDir={orderDir} onSort={onSort} onTogglePin={togglePin} renderActions={renderActions} renderActionsHeader={() => (<div className="flex items-center justify-end gap-1.5">{t("Actions")}<button type="button" className="btn btn-ghost btn-xs btn-square" title={t("Column display")} onClick={() => setColPanel(true)}><svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15M3 4.5h18M3 19.5h18" /></svg></button></div>)} selectionMode="many" selectedIds={selIds} onToggleOne={(id)=>setSelIds(prev=>{const n=new Set(prev); if(n.has(id))n.delete(id); else n.add(id); return n;})} onToggleAll={()=>setSelIds(prev=>prev.size===slice.length?new Set():new Set(slice.map(r=>r.id)))} page={curPage} pageSize={pageSize} onPageChange={setCurPage} onPageSizeChange={setPageSize} />
               </div>
               <Modal open={colPanel} onClose={() => setColPanel(false)} title={t("Column display")} footer={null}>
-                <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">{cols.map((c)=>(<div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60"><input type="checkbox" className="checkbox checkbox-sm" checked={c.visible} onChange={()=>toggleVisible(c.key)} /><span className="flex-1 text-sm truncate">{c.label}</span>{c.pinned?<span className="badge badge-xs badge-primary">{t("Pinned")}</span>:null}</div>))}</div>
+                <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">{cols.map((c)=>(<div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60"><input type="checkbox" className="checkbox checkbox-sm" aria-label={c.label} checked={c.visible} onChange={()=>toggleVisible(c.key)} /><span className="flex-1 text-sm truncate">{c.label}</span>{c.pinned?<span className="badge badge-xs badge-primary">{t("Pinned")}</span>:null}</div>))}</div>
               </Modal>
 
 
@@ -208,7 +208,7 @@ const slice = filtered.slice(start, start + pageSize);
           <Input
             id="key-name"
             className="input-bordered rounded-xl font-mono"
-            placeholder={t("e.g. ci-deploy")}
+            placeholder={t("e.g. ci-deploy")} aria-label={t("e.g. ci-deploy")}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />

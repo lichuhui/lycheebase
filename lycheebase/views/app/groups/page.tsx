@@ -185,7 +185,7 @@ export default function GroupsPage() {
                 <div className="flex-1" />
                 <label className="input input-bordered rounded-xl flex items-center gap-2.5 w-64 shrink-0">
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-40 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
-                  <input type="text" className="grow min-w-0" placeholder={t("Search groups...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
+                  <input type="text" className="grow min-w-0" placeholder={t("Search groups...")} aria-label={t("Search groups...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
                 </label>
                 <div className="relative">
                   <button type="button" className={`btn btn-outline rounded-xl ${filters.length ? "btn-neutral" : ""}`} title={t("Filters")} onClick={() => setFiltersOpen(!filtersOpen)}>
@@ -212,7 +212,7 @@ export default function GroupsPage() {
               </div>
 
               <Modal open={colPanel} onClose={() => setColPanel(false)} title={t("Column display")} footer={null}>
-                <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">{cols.map((c) => (<div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60"><input type="checkbox" className="checkbox checkbox-sm" checked={c.visible} onChange={() => toggleVisible(c.key)} /><span className="flex-1 text-sm truncate">{c.label}</span>{c.pinned ? <span className="badge badge-xs badge-primary">{t("Pinned")}</span> : null}</div>))}</div>
+                <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">{cols.map((c) => (<div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60"><input type="checkbox" className="checkbox checkbox-sm" aria-label={c.label} checked={c.visible} onChange={() => toggleVisible(c.key)} /><span className="flex-1 text-sm truncate">{c.label}</span>{c.pinned ? <span className="badge badge-xs badge-primary">{t("Pinned")}</span> : null}</div>))}</div>
               </Modal>
             </div>
           </div>
@@ -234,7 +234,7 @@ export default function GroupsPage() {
           </div>
           <div>
             <Label htmlFor="grp-name">{t("Name")} <span className="text-error">*</span></Label>
-            <Input id="grp-name" className="input-bordered rounded-xl font-mono" placeholder={t("e.g. pii_access")} value={fName} onChange={(e) => setFName(e.target.value)} />
+            <Input id="grp-name" className="input-bordered rounded-xl font-mono" placeholder={t("e.g. pii_access")} aria-label={t("e.g. pii_access")} value={fName} onChange={(e) => setFName(e.target.value)} />
           </div>
           <div>
             <Label htmlFor="grp-desc">{t("Description")}</Label>
@@ -247,7 +247,7 @@ export default function GroupsPage() {
               <div className="mt-2">
               <label className="text-sm font-semibold">{t("Add member")}</label>
               <div className="flex items-center gap-2 mt-1">
-                <select className="select select-bordered rounded-xl select-sm flex-1" value={memberAdd} onChange={(e) => setMemberAdd(e.target.value)}>
+                <select aria-label={t("Add member")} className="select select-bordered rounded-xl select-sm flex-1" value={memberAdd} onChange={(e) => setMemberAdd(e.target.value)}>
                   <option value="">{t("— select user —")}</option>
                   {users.filter((u) => !editing || true).map((u) => (<option key={u.id} value={u.id}>{u.email} ({u.role})</option>))}
                 </select>
