@@ -153,7 +153,8 @@ export function Badge({
 // Input / Label
 // ---------------------------------------------------------------------------
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn("input w-full", props.className)} {...props} />;
+  const aria = props["aria-label"] ?? (props.placeholder != null ? String(props.placeholder) : undefined);
+ return <input className={cn("input w-full", props.className)} aria-label={aria} {...props} />;
 }
 
 export function Label({ children, htmlFor }: { children: React.ReactNode; htmlFor?: string }) {

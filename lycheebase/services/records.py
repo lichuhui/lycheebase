@@ -199,6 +199,7 @@ class RecordService:
         *,
         collection: Any,
         account_id: str,
+        ids: list[str] | None = None,
         filters: Any = None,
         order_by: str = "id",
         order: str = "asc",
@@ -238,6 +239,9 @@ class RecordService:
             where.append(rule_condition)
         if filters:
             where.append(compile_filter(filters, field_types, params))
+        if ids:
+            params.append(list(ids))
+            where.append(f'"id" = ANY(${len(params)})')
         if cursor:
             operator = ">" if order == "asc" else "<"
             params.append(cursor)

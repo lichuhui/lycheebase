@@ -43,18 +43,11 @@ export function RelatedRecordsModal({ open, onClose, fieldLabel, targetCollectio
         setCollection(c ?? null);
         if (!c) return;
         const expandRefs = (c.fields ?? []).filter((f: any) => f.type === "reference").map((f: any) => f.name);
-        const all: any[] = [];
-        let cursor: string | undefined;
-        for (;;) {
-          const rr = await apiPost<{ records: any[]; next_cursor: string | null }>(
-            `/api/v1/collections/${c.id}/records/list`,
-            { limit: 1000, cursor, expand: expandRefs },
-          );
-          all.push(...rr.records);
-          if (!rr.next_cursor) break;
-          cursor = rr.next_cursor;
-        }
-        setRecords(all);
+        const rr = await apiPost<{ records: any[]; next_cursor: string | null }>(
+          `/api/v1/collections/${c.id}/records/list`,
+          { limit: 1000, ids, expand: expandRefs },
+        );
+        setRecords(rr.records);
         // reference 目标集合 label 映射（badge 显示第一个非系统字段）
         const refs = (c.fields ?? []).filter((f: any) => f.type === "reference" && typeof f.options?.collection === "string");
         const labels: Record<string, Record<string, string>> = {};

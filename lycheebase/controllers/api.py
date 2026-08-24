@@ -116,6 +116,7 @@ class UpdateRecordRequest(BaseModel):
 
 
 class ListRecordsRequest(BaseModel):
+    ids: list[str] | None = None
     filters: Any | None = None
     order_by: str = "id"
     order: str = "asc"
@@ -604,7 +605,8 @@ async def api_list_records(
         records, next_cursor = await RecordService(db).list_records(
             collection=collection,
             account_id=account_id or "",
-            filters=request.filters,
+                        ids=request.ids,
+filters=request.filters,
             order_by=request.order_by,
             order=request.order,
             limit=request.limit,

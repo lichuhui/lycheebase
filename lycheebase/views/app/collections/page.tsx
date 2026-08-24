@@ -534,8 +534,8 @@ export default function CollectionsPage() {
           className={`field-card flex items-center gap-2 px-3 py-2 rounded-xl border transition-colors ${
             open ? "border-primary/40 bg-primary/5" : "border-base-200 hover:border-base-300"
           } ${dragIndex === i ? "opacity-40" : ""} ${
-            dragOver?.id === f._id && dragOver.before ? "shadow-[0_-3px_0_0_#3b82f6]" : ""
-          } ${dragOver?.id === f._id && !dragOver.before ? "shadow-[0_3px_0_0_#3b82f6]" : ""}`}
+            dragOver?.id === f._id && dragOver.before ? "ring-2 ring-primary" : ""
+          } ${dragOver?.id === f._id && !dragOver.before ? "border-2 border-primary" : ""}`}
           draggable
           onDragStart={() => setDragIndex(i)}
           onDragEnd={() => {
