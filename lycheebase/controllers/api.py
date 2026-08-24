@@ -1150,10 +1150,12 @@ async def api_list_users(
     """Account members (for group management and the Users page)."""
     account_id = _require_account(await _default_account_id(db, user.id))
     rows = await db.conn.fetch(
-        "SELECT u.id, u.email, m.role, u.is_verified, u.is_active, u.created_at "
+        "SELECT u.id, u.email, m.role, u.is_verified, u.is_active, u.created_at, "
+        "count(k.id)::int AS api_key_count "
         'FROM "user" u '
         "JOIN user_account_membership m ON m.user_id = u.id "
-        "WHERE m.account_id = $1 ORDER BY u.email",
+        "LEFT JOIN api_key k ON k.created_by = u.id "
+        "WHERE m.account_id = $1 GROUP BY u.id, m.role ORDER BY u.email",
         account_id,
     )
     return {"users": [dict(row) for row in rows]}
