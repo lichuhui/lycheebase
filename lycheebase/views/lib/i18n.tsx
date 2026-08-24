@@ -324,6 +324,7 @@ const DICT_ZH: Record<string, string> = {
   "No templates yet.": "暂无模板。",
   "Save": "保存",
   "Cancel": "取消",
+  "Last login": "最后登录",
   "Select row": "选择本行",
   "API keys": "API 密钥数",
   "This will sign out the user everywhere. All their active sessions will be terminated.": "该操作将使用户在所有设备登出，全部活跃会话立即终止。",
