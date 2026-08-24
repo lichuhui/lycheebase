@@ -77,7 +77,7 @@ export function GlobalConfirmHost() {
         <button type="button" className="btn btn-error rounded-xl" onClick={() => done(true)} autoFocus>{t("Delete")}</button>
       </>
     }>
-      <p>{msg}</p>
+      <p className="whitespace-pre-line">{msg}</p>
     </Modal>
   );
 }

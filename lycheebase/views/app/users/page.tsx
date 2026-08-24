@@ -79,6 +79,7 @@ export default function UsersPage() {
   const [resetUser, setResetUser] = useState<User | null>(null);
   const [resetPw, setResetPw] = useState("");
   const [resetShow, setResetShow] = useState(false);
+  const [doneMsg, setDoneMsg] = useState("");
 
   const toast = (msg: string, kind = "success") => {
     const id = Date.now() + Math.random();
@@ -185,12 +186,15 @@ export default function UsersPage() {
   const deleteMany = async () => {
     const ids = [...selIds];
     if (!ids.length) return;
-    if (!(await confirmDialog(`${ids.length} ${t("user(s)")}?`))) return;
+    const names = ids.map((id) => users.find((u) => u.id === id)?.email ?? id);
+    const shown = names.slice(0, 5).join("\n") + (names.length > 5 ? `\n…+${names.length - 5}` : "");
+    if (!(await confirmDialog(`${t("Delete selected {n} user(s)?", { n: ids.length })}\n${shown}`))) return;
     try {
       for (const id of ids) {
         try { await apiPost("/api/v1/users/delete", { user_id: id }); } catch (e) { setError((e as Error).message); }
       }
       setSelIds(new Set()); setError(""); load();
+      setDoneMsg(t("Deleted {n} user(s)", { n: ids.length }));
     } catch (err) { setError((err as Error).message); }
   };
 
@@ -239,6 +243,7 @@ export default function UsersPage() {
   return (
     <ConsoleShell active="/users">
       <ErrorNote message={error} />
+      {doneMsg ? (<div className="flex items-center justify-between gap-3 mb-4 px-4 py-3 bg-success/10 border border-success/30 rounded-xl text-sm"><span>✓ {doneMsg}</span><button type="button" className="btn btn-ghost btn-xs" onClick={() => setDoneMsg("")}>{t("Close")}</button></div>):null}
       <div className="flex h-[calc(100vh-156px)] flex-col overflow-hidden -mx-4 -mt-2">
         <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6">
           <div className="card bg-base-100 border border-base-300 rounded-2xl">
@@ -273,9 +278,17 @@ export default function UsersPage() {
 
               {selIds.size > 0 ? (<div className="flex items-center gap-3 mt-3 px-3 py-2 bg-error/5 border border-base-200 rounded-xl text-sm"><span className="text-base-content/70">{t("Selected {n} records", { n: selIds.size })}</span><button type="button" className="btn btn-error btn-xs rounded-lg" onClick={deleteMany}>{t("Delete selected")}</button><button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setSelIds(new Set())}>{t("Clear selection")}</button></div>):null}
 
+              {users.length === 0 && !search && !fRole && !fStatus ? (
+                <div className="mt-3 flex flex-col items-center gap-3 py-14 border border-dashed border-base-300 rounded-xl">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-12 h-12 text-base-content/20" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM3 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 9.374 21c-2.331 0-4.512-.645-6.374-1.766Z" /></svg>
+                  <p className="text-base-content/60 text-sm max-w-xs text-center">{t("No users yet. Create the first account so teammates can sign in and start building.")}</p>
+                  <button type="button" className="btn btn-primary rounded-xl btn-sm" onClick={openCreate}>{t("Create User")}</button>
+                </div>
+              ) : (
               <div className="mt-3">
                 <RecordsTable columns={displayCols} records={slice.map((u) => ({ ...u, status: u.is_active ? "active" : "inactive", verified: u.is_verified ? "verified" : "unverified" }))} total={filtered.length} formatCell={formatCell} orderBy={orderBy} orderDir={orderDir} onSort={onSort} onTogglePin={togglePin} renderActions={renderActions} renderActionsHeader={() => (<div className="flex items-center justify-end gap-1.5">{t("Actions")}<button type="button" className="btn btn-ghost btn-xs btn-square" title={t("Column display")} onClick={() => setColPanel(true)}><svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15M3 4.5h18M3 19.5h18" /></svg></button></div>)} selectionMode="many" selectedIds={selIds} onToggleOne={(id)=>setSelIds(prev=>{const n=new Set(prev); if(n.has(id))n.delete(id); else n.add(id); return n;})} onToggleAll={()=>setSelIds(prev=>prev.size===slice.length?new Set():new Set(slice.map(r=>r.id)))} page={curPage} pageSize={pageSize} onPageChange={gotoPage} onPageSizeChange={setPageSize} />
               </div>
+              )}
 
               <Modal open={colPanel} onClose={() => setColPanel(false)} title={t("Column display")} footer={null}>
                 <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">
@@ -364,6 +377,7 @@ export default function UsersPage() {
           </button>
           <h3 className="text-2xl font-bold">{t("Reset Password")}</h3>
           <p className="text-base-content/50 mt-1.5">{resetUser ? `${t("Set a new password for")} ${resetUser.email}` : ""}</p>
+          <p className="text-error text-sm mt-2 font-medium">⚠ {t("This will sign out the user everywhere. All their active sessions will be terminated.")}</p>
           <div className="mt-6">
             <label className="text-sm font-semibold">{t("New Password")} <span className="text-error">*</span></label>
             <div className="relative mt-2">
@@ -376,7 +390,7 @@ export default function UsersPage() {
           </div>
           <div className="modal-action mt-8 -mb-2 -mx-2 px-2 pt-5 border-t border-base-200">
             <button type="button" className="btn btn-outline rounded-xl" onClick={() => setResetUser(null)}>{t("Cancel")}</button>
-            <button type="button" className="btn btn-primary rounded-xl px-6" onClick={submitReset}>{t("Reset Password")}</button>
+            <button type="button" className="btn btn-primary rounded-xl px-6" onClick={submitReset}>{t("Reset and send")}</button>
           </div>
         </div>
         <form method="dialog" className="modal-backdrop">
