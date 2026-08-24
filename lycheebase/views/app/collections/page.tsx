@@ -904,7 +904,7 @@ export default function CollectionsPage() {
           )}
           {sidebarHidden ? (
             <div className="flex flex-col items-center gap-1 py-2">
-              <button type="button" className="btn btn-neutral btn-sm btn-square" title={t("Create blank collection")} onClick={openCreate}>
+              <button type="button" className="btn btn-primary btn-sm btn-square" title={t("Create blank collection")} onClick={openCreate}>
                 {plusSvg}
               </button>
             </div>
@@ -916,7 +916,7 @@ export default function CollectionsPage() {
                 </svg>
                 <input type="text" className="grow bg-transparent outline-none" placeholder={t("Search collections...")} aria-label={t("Search collections...")} value={search} onChange={(e) => setSearch(e.target.value)} />
               </label>
-              <button type="button" className="btn btn-neutral w-full rounded-xl h-11" onClick={openCreate}>
+              <button type="button" className="btn btn-primary w-full rounded-xl h-11" onClick={openCreate}>
                 {plusSvg} {t("Create blank collection")}
               </button>
             </div>
@@ -1025,7 +1025,7 @@ export default function CollectionsPage() {
                 <h2 className="mt-4 text-xl font-bold">{t("No collection selected")}</h2>
                 <p className="mt-1 text-base-content/50">{t("Select a collection from the sidebar or create a new one.")}</p>
                 <div className="flex items-center gap-3 mt-6">
-                  <button type="button" className="btn btn-neutral rounded-xl" onClick={openCreate}>
+                  <button type="button" className="btn btn-primary rounded-xl" onClick={openCreate}>
                     {plusSvg} {t("Create blank collection")}
                   </button>
                   <button type="button" className="btn btn-outline rounded-xl" onClick={() => fileRef.current?.click()}>
@@ -1304,7 +1304,7 @@ export default function CollectionsPage() {
             <button type="button" className="btn btn-outline rounded-xl" onClick={() => setModalOpen(false)}>
               {t("Cancel")}
             </button>
-            <button type="button" className="btn btn-neutral rounded-xl px-6" onClick={saveCollection}>
+            <button type="button" className="btn btn-primary rounded-xl px-6" onClick={saveCollection}>
               {modalMode === "edit" ? t("Save changes") : t("Create collection")}
             </button>
           </div>

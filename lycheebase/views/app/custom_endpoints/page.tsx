@@ -173,7 +173,7 @@ const slice = filtered.slice(start, start + pageSize);
             <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setCreateOpen(false)}>
               {t("Cancel")}
             </button>
-            <button type="button" className="btn btn-neutral rounded-xl" onClick={create} disabled={!slug || !workflow}>
+            <button type="button" className="btn btn-primary rounded-xl" onClick={create} disabled={!slug || !workflow}>
               {t("Create")}
             </button>
           </>

@@ -113,7 +113,7 @@ export default function BuilderPage() {
                   </svg>
                   {t("Add field")}
                 </button>
-                <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={create} disabled={!name}>
+                <button type="button" className="btn btn-primary rounded-xl btn-sm" onClick={create} disabled={!name}>
                   {t("Create collection")}
                 </button>
               </div>

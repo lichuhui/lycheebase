@@ -1036,7 +1036,7 @@ export default function RecordsPage() {
             <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setModalOpen(false)}>
               {t("Cancel")}
             </button>
-            <button type="button" className="btn btn-neutral rounded-xl" onClick={submit}>
+            <button type="button" className="btn btn-primary rounded-xl" onClick={submit}>
               {editId ? t("Save") : t("Create")}
             </button>
           </>
