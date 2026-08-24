@@ -254,7 +254,7 @@ export default function UsersPage() {
                   <p className="text-base-content/50 mt-1 text-sm">{defaultAccount ? `${defaultAccount.name} (${defaultAccount.id.slice(0, 8)}…)` : t("All accounts")}</p>
                 </div>
                 <div className="flex-1" />
-                <label className="input input-bordered rounded-xl flex items-center gap-2.5 w-64 shrink-0">
+                <label className="input input-bordered rounded-xl flex items-center gap-2.5 w-full sm:w-64 shrink-0">
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-40 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
                   <input data-lb-search type="text" className="grow min-w-0" placeholder={t("Search by email...")} aria-label={t("Search by email...")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
                 </label>
@@ -277,7 +277,7 @@ export default function UsersPage() {
               </div>
 
               {(fRole || fStatus) ? (<div className="flex items-center gap-2 flex-wrap mt-3">{fRole ? (<span className="badge badge-outline badge-sm gap-1 px-2.5 py-2 font-mono">{t("Role")} <span className="text-primary">=</span> {fRole}<button type="button" className="btn btn-ghost btn-xs rounded-lg ml-1" onClick={() => { setFRole(""); setPage(1); }}>✕</button></span>) : null}{fStatus ? (<span className="badge badge-outline badge-sm gap-1 px-2.5 py-2 font-mono">{t("Status")} <span className="text-primary">=</span> {fStatus === "active" ? t("Active") : t("Inactive")}<button type="button" className="btn btn-ghost btn-xs rounded-lg ml-1" onClick={() => { setFStatus(""); setPage(1); }}>✕</button></span>) : null}<button type="button" className="btn btn-ghost btn-xs rounded-lg text-error" onClick={() => { setFRole(""); setFStatus(""); setPage(1); }}>{t("Clear filters")}</button></div>):null}
-              {selIds.size > 0 ? (<div className="flex items-center gap-3 mt-3 px-3 py-2 bg-error/5 border border-base-200 rounded-xl text-sm"><span className="text-base-content/70">{t("Selected {n} records", { n: selIds.size })}</span><button type="button" className="btn btn-error btn-xs rounded-lg" onClick={deleteMany}>{t("Delete selected")}</button><button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setSelIds(new Set())}>{t("Clear selection")}</button></div>):null}
+              {selIds.size > 0 ? (<div className="flex items-center gap-3 mt-4 px-3 py-2 bg-error/10 border border-base-200 rounded-xl text-sm"><span className="text-base-content/70">{t("Selected {n} records", { n: selIds.size })}</span><button type="button" className="btn btn-error btn-xs rounded-lg" onClick={deleteMany}>{t("Delete selected")}</button><button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setSelIds(new Set())}>{t("Clear selection")}</button></div>):null}
 
               {users.length === 0 && !search && !fRole && !fStatus ? (
                 <div className="mt-3 flex flex-col items-center gap-3 py-14 border border-dashed border-base-300 rounded-xl">
@@ -286,7 +286,7 @@ export default function UsersPage() {
                   <button type="button" className="btn btn-primary rounded-xl btn-sm" onClick={openCreate}>{t("Create User")}</button>
                 </div>
               ) : (
-              <div className="mt-3">
+              <div className="mt-4">
                 <RecordsTable columns={displayCols} records={slice.map((u) => ({ ...u, status: u.is_active ? "active" : "inactive", verified: u.is_verified ? "verified" : "unverified" }))} total={filtered.length} formatCell={formatCell} orderBy={orderBy} orderDir={orderDir} onSort={onSort} onTogglePin={togglePin} renderActions={renderActions} renderActionsHeader={() => (<div className="flex items-center justify-end gap-1.5">{t("Actions")}<button type="button" className="btn btn-ghost btn-xs btn-square" title={t("Column display")} onClick={() => setColPanel(true)}><svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15M3 4.5h18M3 19.5h18" /></svg></button></div>)} selectionMode="many" selectedIds={selIds} onToggleOne={(id)=>setSelIds(prev=>{const n=new Set(prev); if(n.has(id))n.delete(id); else n.add(id); return n;})} onToggleAll={()=>setSelIds(prev=>prev.size===slice.length?new Set():new Set(slice.map(r=>r.id)))} page={curPage} pageSize={pageSize} onPageChange={gotoPage} onPageSizeChange={setPageSize} />
               </div>
               )}

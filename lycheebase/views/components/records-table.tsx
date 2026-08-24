@@ -156,13 +156,14 @@ export function RecordsTable({
         </table>
       </div>
 
-      <Pagination
+      
+<div className="sticky bottom-0 z-10 bg-base-100 border-t border-base-200 -mx-1 px-1 pt-1"><Pagination
         total={total}
         page={page}
         pageSize={pageSize}
         onPageChange={onPageChange}
         onPageSizeChange={onPageSizeChange}
-      />
+      /></div>
     </div>
   );
 }
