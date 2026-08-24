@@ -859,10 +859,10 @@ main button:not(.btn):hover {
 }/* 二级菜单分组标题（集合分类分组） */
 .submenu-group-title {
   padding: 8px 14px 2px 34px;
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  opacity: 0.55;
+  opacity: 0.72;
 }
 /* 内容全屏：仅保留标签栏与内容页（隐藏 sidebar/header/footer） */
 .lb-content-full #sidebar,
