@@ -302,7 +302,7 @@ body { font-family: var(--font-body); }
 *::-webkit-scrollbar-thumb { background: color-mix(in oklab, currentColor 18%, transparent); border-radius: 4px; }
 *::-webkit-scrollbar-track { background: transparent; }
 
-kbd.kbd-sm { font-size: 11px; }
+kbd.kbd-sm { font-size: 12px; }
 
 /* Reduce motion (Quick Settings) */
 .motion-reduce *, .motion-reduce *::before, .motion-reduce *::after {
@@ -543,7 +543,7 @@ html[data-theme="material-dark"] #themeGrid [data-theme-set="material-dark"] {
   height: 4px;
   border-radius: 9999px;
   background: currentColor;
-  opacity: 0.55;
+  opacity: 0.72;
 }
 .submenu .menu-item.active .mi-text::before {
   opacity: 1;
