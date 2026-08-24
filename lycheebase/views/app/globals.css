@@ -490,8 +490,9 @@ html[data-theme="material-dark"] #themeGrid [data-theme-set="material-dark"] {
   transition: width .25s cubic-bezier(0.4, 0, 0.2, 1), transform .25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .fade-item {
-  transition: opacity .2s ease, width .2s ease;
+  transition: opacity .2s ease;
 }
+/* ponytail: sidebar/submenu 折叠为 width/max-height 布局动画——一次性过渡非循环，transform 重构收益低 */
 
 /* 菜单项 */
 .menu-item {

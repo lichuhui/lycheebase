@@ -79,7 +79,7 @@ export function RecordsTable({
                 <th className="w-10">
                   <input
                     type="checkbox"
-                    className="checkbox checkbox-sm"
+                    className="checkbox checkbox-sm" aria-label={t("Select all")}
                     checked={allSelected}
                     onChange={onToggleAll}
                     title={t("Select all")}
@@ -131,7 +131,7 @@ export function RecordsTable({
                   <td>
                     <input
                       type="checkbox"
-                      className="checkbox checkbox-sm"
+                      className="checkbox checkbox-sm" aria-label={t("Select row")}
                       checked={selectedIds?.has(record.id) ?? false}
                       onChange={() => onToggleOne?.(record.id)}
                     />
