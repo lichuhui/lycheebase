@@ -553,7 +553,7 @@ async def api_ext_create_permission(
 ) -> dict[str, Any]:
     await _require_admin(db, user)
     existing = await db.conn.fetchrow(
-        "SELECT id FROM permission WHERE name = $1", request.name
+        "SELECT id FROM permission WHERE key = $1", request.name
     )
     if existing is not None:
         raise HTTPException(status_code=409, detail="permission already exists")
@@ -561,8 +561,9 @@ async def api_ext_create_permission(
 
     pid = str(ULID())
     await db.conn.execute(
-        "INSERT INTO permission (id, name, description) VALUES ($1, $2, $3)",
+        "INSERT INTO permission (id, key, name, description) VALUES ($1, $2, $3, $4)",
         pid,
+        request.name,  # key = 稳定标识
         request.name,
         request.description,
     )
@@ -1523,7 +1524,7 @@ async def api_ext_group_add_user(
     )
     if member is None:
         await db.conn.execute(
-            "INSERT INTO group_membership (id, group_id, user_id) VALUES ($1, $2, $3)",
+            "INSERT INTO group_membership (id, group_id, user_id, created_at) VALUES ($1, $2, $3, now())",
             str(ULID()),
             group_id,
             request.user_id,
