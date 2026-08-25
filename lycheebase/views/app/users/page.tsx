@@ -277,7 +277,7 @@ export default function UsersPage() {
               </div>
 
               {(fRole || fStatus) ? (<div className="flex items-center gap-2 flex-wrap mt-3">{fRole ? (<span className="badge badge-outline badge-sm gap-1 px-2.5 py-2 font-mono">{t("Role")} <span className="text-primary">=</span> {fRole}<button type="button" className="btn btn-ghost btn-xs rounded-lg ml-1" onClick={() => { setFRole(""); setPage(1); }}>✕</button></span>) : null}{fStatus ? (<span className="badge badge-outline badge-sm gap-1 px-2.5 py-2 font-mono">{t("Status")} <span className="text-primary">=</span> {fStatus === "active" ? t("Active") : t("Inactive")}<button type="button" className="btn btn-ghost btn-xs rounded-lg ml-1" onClick={() => { setFStatus(""); setPage(1); }}>✕</button></span>) : null}<button type="button" className="btn btn-ghost btn-xs rounded-lg text-error" onClick={() => { setFRole(""); setFStatus(""); setPage(1); }}>{t("Clear filters")}</button></div>):null}
-              {selIds.size > 0 ? (<div className="flex items-center gap-3 mt-4 px-3 py-2 bg-error/10 border border-base-200 rounded-xl text-sm"><span className="text-base-content/70">{t("Selected {n} records", { n: selIds.size })}</span><button type="button" className="btn btn-error btn-xs rounded-lg" onClick={deleteMany}>{t("Delete selected")}</button><button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setSelIds(new Set())}>{t("Clear selection")}</button></div>):null}
+              {selIds.size > 0 ? (<div className="flex items-center gap-3 mt-4 px-3 py-2 bg-error/10 anim-fade-in border border-base-200 rounded-xl text-sm"><span className="text-base-content/70">{t("Selected {n} records", { n: selIds.size })}</span><button type="button" className="btn btn-error btn-xs rounded-lg" onClick={deleteMany}>{t("Delete selected")}</button><button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setSelIds(new Set())}>{t("Clear selection")}</button></div>):null}
 
               {users.length === 0 && !search && !fRole && !fStatus ? (
                 <div className="mt-3 flex flex-col items-center gap-3 py-14 border border-dashed border-base-300 rounded-xl">
@@ -402,7 +402,7 @@ export default function UsersPage() {
       {/* Toasts */}
       <div className="toast toast-top toast-end z-50">
         {toasts.map((x) => (
-          <div key={x.id} className={`alert alert-${x.kind} rounded-xl shadow-lg text-sm py-3`}>{x.msg}</div>
+          <div key={x.id} className={`alert alert-${x.kind} rounded-xl shadow-lg text-sm py-3 anim-fade-in`}>{x.msg}</div>
         ))}
       </div>
     </ConsoleShell>

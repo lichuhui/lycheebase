@@ -594,7 +594,7 @@ export default function MacrosPage() {
       {/* Toasts */}
       <div className="toast toast-top toast-end z-50">
         {toasts.map((x) => (
-          <div key={x.id} className={`alert alert-${x.kind} rounded-xl shadow-lg text-sm py-3`}>
+          <div key={x.id} className={`alert alert-${x.kind} rounded-xl shadow-lg text-sm py-3 anim-fade-in`}>
             {x.msg}
           </div>
         ))}

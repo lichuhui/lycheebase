@@ -932,3 +932,8 @@ dialog.modal[open]::backdrop {
   }
 }
 .checkbox.checkbox-sm { width: 1.5rem; height: 1.5rem; min-height: 1.5rem; }
+
+/* 跨页导航连续性（View Transitions）：换挡不闪断 */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}

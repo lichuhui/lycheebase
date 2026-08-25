@@ -1314,7 +1314,7 @@ export default function CollectionsPage() {
       {/* toast */}
       <div className="toast toast-top toast-end z-[95]">
         {toasts.map((toastItem) => (
-          <div key={toastItem.id} className={`alert alert-${toastItem.type} shadow-lg rounded-xl py-2`}>
+          <div key={toastItem.id} className={`alert alert-${toastItem.type} shadow-lg rounded-xl py-2 anim-fade-in`}>
             <span>{toastItem.msg}</span>
           </div>
         ))}

@@ -16,7 +16,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <script dangerouslySetInnerHTML={{ __html: INTERACTIONS_JS }} />
       <ThemeProvider>
         <I18nProvider>{children}</I18nProvider>
-      </ThemeProvider>
+      {/* impeccable-live-start */}
+<script src="http://localhost:8400/live.js?token=9c780a1b-beb0-4fdc-9cdb-fed7f74bc4aa"></script>
+{/* impeccable-live-end */}
+</ThemeProvider>
     </>
   );
 }
