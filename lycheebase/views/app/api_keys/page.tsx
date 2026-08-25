@@ -113,7 +113,7 @@ const slice = filtered.slice(start, start + pageSize);
   const revokeMany = async () => {
     const ids = [...selIds];
     if (!ids.length) return;
-    if (!(await confirmDialog(`${ids.length} ${t("key(s)")}?`))) return;
+    if (!(await confirmDialog(t("Revoke {n} selected key(s)?", { n: ids.length })))) return;
     try {
       for (const id of ids) await apiPost("/api/v1/api_keys/revoke", { key_id: id });
       setSelIds(new Set()); setError(""); load();

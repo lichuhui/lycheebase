@@ -103,7 +103,7 @@ export default function PermissionsPage() {
   const deleteMany = async () => {
     const ids = [...selIds];
     if (!ids.length) return;
-    if (!(await confirmDialog(`${ids.length} ${t("permission(s)")}?`))) return;
+    if (!(await confirmDialog(t("Delete {n} selected permission(s)?", { n: ids.length })))) return;
     try {
       for (const id of ids) await apiPost("/api/v1/permissions/delete", { id });
       setSelIds(new Set()); setError(""); load();

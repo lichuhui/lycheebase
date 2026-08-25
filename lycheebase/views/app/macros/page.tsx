@@ -248,7 +248,7 @@ export default function MacrosPage() {
   };
 
   const remove = async (m: Macro) => {
-    if (!(await confirmDialog(`Delete macro "@${m.name.replace(/^@/, "")}"?`))) return;
+    if (!(await confirmDialog(t('Delete macro "{name}"?', { name: m.name.replace(/^@/, "") })))) return;
     try {
       await apiPost("/api/v1/macros/delete", { name: m.name });
       toast(`Macro "@${m.name.replace(/^@/, "")}" deleted`, "info");
@@ -262,7 +262,7 @@ export default function MacrosPage() {
   const removeMany = async () => {
     const names = [...selIds];
     if (!names.length) return;
-    if (!(await confirmDialog(`Delete ${names.length} selected macro(s)?`))) return;
+    if (!(await confirmDialog(t("Delete {n} selected macro(s)?", { n: names.length })))) return;
     try {
       for (const n of names) {
         await apiPost("/api/v1/macros/delete", { name: n });

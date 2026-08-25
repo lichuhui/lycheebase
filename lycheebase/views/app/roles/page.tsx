@@ -96,7 +96,7 @@ export default function RolesPage() {
     const ids = [...selIds];
     if (!ids.length) return;
     const names = ids.map((id) => roles.find((r) => r.id === id)?.name ?? id).join(", ");
-    if (!(await confirmDialog(t("Delete selected") + ` (${names})?`))) return;
+    if (!(await confirmDialog(t("Delete {n} selected role(s)?", { n: names.length })))) return;
     try {
       for (const id of ids) await apiPost("/api/v1/roles/delete", { role_id: id });
       setSelIds(new Set()); setError(""); load();
