@@ -249,7 +249,7 @@ const slice = filtered.slice(start, start + pageSize);
             <button type="button" className="btn btn-ghost rounded-xl" onClick={() => setEditing(null)}>
               {t("Cancel")}
             </button>
-            <button type="button" className="btn btn-neutral rounded-xl" onClick={saveEdit}>
+            <button type="button" className="btn btn-primary rounded-xl" onClick={saveEdit}>
               {t("Save")}
             </button>
           </>
