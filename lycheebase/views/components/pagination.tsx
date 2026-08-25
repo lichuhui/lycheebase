@@ -48,7 +48,7 @@ export function Pagination({ total, page, pageSize, onPageChange, onPageSizeChan
             <button
               key={p}
               type="button"
-              className={`join-item btn btn-sm ${p === cur ? "btn-active btn-neutral" : ""}`}
+              className={`join-item btn btn-sm ${p === cur ? "btn-primary" : ""}`}
               onClick={() => onPageChange(p)}
             >
               {p}

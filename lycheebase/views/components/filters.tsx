@@ -166,7 +166,7 @@ export function FilterPanel({ fields, draft, onChange, onApply, onCancel }: Filt
         <button type="button" className="btn btn-ghost rounded-xl btn-sm" onClick={onCancel}>
           {t("Cancel")}
         </button>
-        <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={() => onApply(draft)}>
+        <button type="button" className="btn btn-primary rounded-xl btn-sm" onClick={() => onApply(draft)}>
           {t("Apply")}
         </button>
       </div>
