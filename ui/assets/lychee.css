@@ -1,0 +1,309 @@
+/* ============================================================
+   LycheeBase Dashboard — Theme System (daisyUI 5 semantic tokens)
+   Themes: light / contrast / material / dark / dim / material-dark
+   + system (auto via prefers-color-scheme)
+   ============================================================ */
+
+/* ---------- Layout tokens ---------- */
+:root {
+  --layout-sidebar-width: 256px;
+  --layout-topbar-height: 64px;
+  --layout-content-padding: 24px;
+  --layout-card-gap: 16px;
+  --layout-border-radius: 12px;
+
+  --ease-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+
+  --radius-box: 12px;
+  --radius-field: 8px;
+  --radius-selector: 8px;
+}
+
+/* ---------- LIGHT (default) ---------- */
+[data-theme="light"] {
+  color-scheme: light;
+  --color-primary: #2a67bd;
+  --color-primary-content: #ffffff;
+  --color-secondary: #8b5cf6;
+  --color-secondary-content: #ffffff;
+  --color-accent: #f59e0b;
+  --color-accent-content: #1f2937;
+  --color-neutral: #3d4451;
+  --color-neutral-content: #ffffff;
+  --color-base-100: #ffffff;
+  --color-base-200: #f2f2f2;
+  --color-base-300: #e5e6e6;
+  --color-base-content: #1f2937;
+  --color-info: #3abff8;
+  --color-info-content: #002b3d;
+  --color-success: #36d399;
+  --color-success-content: #003320;
+  --color-warning: #fbbd23;
+  --color-warning-content: #382800;
+  --color-error: #f87272;
+  --color-error-content: #470000;
+  --layout-background: #fafbfc;
+  --layout-sidebar-background: #ffffff;
+  --layout-topbar-background: #ffffff;
+}
+
+/* ---------- CONTRAST (high-contrast light, a11y) ---------- */
+[data-theme="contrast"] {
+  color-scheme: light;
+  --color-primary: #003ecb;
+  --color-primary-content: #ffffff;
+  --color-secondary: #6d28d9;
+  --color-secondary-content: #ffffff;
+  --color-accent: #b45309;
+  --color-accent-content: #ffffff;
+  --color-neutral: #111827;
+  --color-neutral-content: #ffffff;
+  --color-base-100: #ffffff;
+  --color-base-200: #ededed;
+  --color-base-300: #d4d4d4;
+  --color-base-content: #000000;
+  --color-info: #0369a1;
+  --color-info-content: #ffffff;
+  --color-success: #047857;
+  --color-success-content: #ffffff;
+  --color-warning: #b45309;
+  --color-warning-content: #ffffff;
+  --color-error: #dc2626;
+  --color-error-content: #ffffff;
+  --layout-background: #f5f5f5;
+  --layout-sidebar-background: #ffffff;
+  --layout-topbar-background: #ffffff;
+}
+
+/* ---------- MATERIAL (Material Design 3 light) ---------- */
+[data-theme="material"] {
+  color-scheme: light;
+  --color-primary: #65558f;
+  --color-primary-content: #ffffff;
+  --color-secondary: #625b71;
+  --color-secondary-content: #ffffff;
+  --color-accent: #7d5260;
+  --color-accent-content: #ffffff;
+  --color-neutral: #49454f;
+  --color-neutral-content: #ffffff;
+  --color-base-100: #fef7ff;
+  --color-base-200: #f3edf7;
+  --color-base-300: #e6e0e9;
+  --color-base-content: #1d1b20;
+  --color-info: #006a6a;
+  --color-info-content: #ffffff;
+  --color-success: #006d3b;
+  --color-success-content: #ffffff;
+  --color-warning: #7a5900;
+  --color-warning-content: #ffffff;
+  --color-error: #ba1a1a;
+  --color-error-content: #ffffff;
+  --radius-box: 16px;
+  --radius-field: 12px;
+  --radius-selector: 12px;
+  --layout-background: #f7f2fa;
+  --layout-sidebar-background: #fef7ff;
+  --layout-topbar-background: #fef7ff;
+}
+
+/* ---------- DARK ---------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-primary: #2a67bd;
+  --color-primary-content: #ffffff;
+  --color-secondary: #a78bfa;
+  --color-secondary-content: #1b1233;
+  --color-accent: #fbbf24;
+  --color-accent-content: #2a1a00;
+  --color-neutral: #a6adbb;
+  --color-neutral-content: #16191d;
+  --color-base-100: #1d232a;
+  --color-base-200: #191e24;
+  --color-base-300: #15191e;
+  --color-base-content: #a6adbb;
+  --color-info: #3abff8;
+  --color-info-content: #002b3d;
+  --color-success: #36d399;
+  --color-success-content: #003320;
+  --color-warning: #fbbd23;
+  --color-warning-content: #382800;
+  --color-error: #f87272;
+  --color-error-content: #470000;
+  --layout-background: #161b21;
+  --layout-sidebar-background: #1d232a;
+  --layout-topbar-background: #1d232a;
+}
+
+/* ---------- DIM (soft dark) ---------- */
+[data-theme="dim"] {
+  color-scheme: dark;
+  --color-primary: #72a7eb;
+  --color-primary-content: #0f1b33;
+  --color-secondary: #a78bfa;
+  --color-secondary-content: #1b1233;
+  --color-accent: #fbbf24;
+  --color-accent-content: #2a1a00;
+  --color-neutral: #9ca3af;
+  --color-neutral-content: #1f242e;
+  --color-base-100: #2b323d;
+  --color-base-200: #252b34;
+  --color-base-300: #1e242c;
+  --color-base-content: #b8c0cc;
+  --color-info: #38bdf8;
+  --color-info-content: #082f45;
+  --color-success: #34d399;
+  --color-success-content: #022c22;
+  --color-warning: #fbbf24;
+  --color-warning-content: #2a1a00;
+  --color-error: #fb7185;
+  --color-error-content: #4c0519;
+  --layout-background: #232932;
+  --layout-sidebar-background: #2b323d;
+  --layout-topbar-background: #2b323d;
+}
+
+/* ---------- MATERIAL DARK (Material Design 3 dark) ---------- */
+[data-theme="material-dark"] {
+  color-scheme: dark;
+  --color-primary: #d0bcff;
+  --color-primary-content: #381e72;
+  --color-secondary: #ccc2dc;
+  --color-secondary-content: #332d41;
+  --color-accent: #efb8c8;
+  --color-accent-content: #492532;
+  --color-neutral: #938f99;
+  --color-neutral-content: #141218;
+  --color-base-100: #1d1b20;
+  --color-base-200: #17161b;
+  --color-base-300: #141218;
+  --color-base-content: #e6e0e9;
+  --color-info: #9cd6d6;
+  --color-info-content: #003737;
+  --color-success: #7bdcb5;
+  --color-success-content: #00391f;
+  --color-warning: #f2c94c;
+  --color-warning-content: #3d2e00;
+  --color-error: #f2b8b5;
+  --color-error-content: #601410;
+  --radius-box: 16px;
+  --radius-field: 12px;
+  --radius-selector: 12px;
+  --layout-background: #141218;
+  --layout-sidebar-background: #1d1b20;
+  --layout-topbar-background: #1d1b20;
+}
+
+/* ---------- SYSTEM (auto) ---------- */
+[data-theme="system"] {
+  color-scheme: light;
+  --color-primary: #2a67bd;
+  --color-primary-content: #ffffff;
+  --color-secondary: #8b5cf6;
+  --color-secondary-content: #ffffff;
+  --color-accent: #f59e0b;
+  --color-accent-content: #1f2937;
+  --color-neutral: #3d4451;
+  --color-neutral-content: #ffffff;
+  --color-base-100: #ffffff;
+  --color-base-200: #f2f2f2;
+  --color-base-300: #e5e6e6;
+  --color-base-content: #1f2937;
+  --color-info: #3abff8;
+  --color-info-content: #002b3d;
+  --color-success: #36d399;
+  --color-success-content: #003320;
+  --color-warning: #fbbd23;
+  --color-warning-content: #382800;
+  --color-error: #f87272;
+  --color-error-content: #470000;
+  --layout-background: #fafbfc;
+  --layout-sidebar-background: #ffffff;
+  --layout-topbar-background: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    color-scheme: dark;
+    --color-primary: #2a67bd;
+    --color-primary-content: #ffffff;
+    --color-secondary: #a78bfa;
+    --color-secondary-content: #1b1233;
+    --color-accent: #fbbf24;
+    --color-accent-content: #2a1a00;
+    --color-neutral: #a6adbb;
+    --color-neutral-content: #16191d;
+    --color-base-100: #1d232a;
+    --color-base-200: #191e24;
+    --color-base-300: #15191e;
+    --color-base-content: #a6adbb;
+    --color-info: #3abff8;
+    --color-info-content: #002b3d;
+    --color-success: #36d399;
+    --color-success-content: #003320;
+    --color-warning: #fbbd23;
+    --color-warning-content: #382800;
+    --color-error: #f87272;
+    --color-error-content: #470000;
+    --layout-background: #161b21;
+    --layout-sidebar-background: #1d232a;
+    --layout-topbar-background: #1d232a;
+  }
+}
+
+/* ---------- Typography ---------- */
+:root { --font-body: "DM Sans", ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+html[data-font="wix"]       { --font-body: "Wix Madefor Display", "DM Sans", ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+html[data-font="inclusive"] { --font-body: "Inclusive Sans", "DM Sans", ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+html[data-font="arone"]     { --font-body: "AR One Sans", "DM Sans", ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+
+body { font-family: var(--font-body); }
+
+/* ---------- Surfaces ---------- */
+.layout-bg     { background: var(--layout-background, var(--color-base-200)); }
+.layout-topbar { background: var(--layout-topbar-background, var(--color-base-100)); }
+.layout-sidebar{ background: var(--layout-sidebar-background, var(--color-base-100)); }
+
+/* ---------- Animations ---------- */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slideInRight {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes scaleIn {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes spinOnce { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+
+.anim-fade-in       { animation: fadeIn 200ms var(--ease-default); }
+.anim-scale-in      { animation: scaleIn 200ms var(--ease-default); }
+.anim-slide-right   { animation: slideInRight 300ms var(--ease-default); }
+.spin-once          { animation: spinOnce .6s ease; }
+
+/* Card hover lift */
+.card-hover {
+  transition: transform 200ms var(--ease-default), box-shadow 200ms var(--ease-default);
+}
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+}
+
+/* ---------- Scrollbars ---------- */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, currentColor 18%, transparent) transparent; }
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-thumb { background: color-mix(in oklab, currentColor 18%, transparent); border-radius: 4px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+kbd.kbd-sm { font-size: 11px; }
+
+/* Reduce motion (Quick Settings) */
+.motion-reduce *, .motion-reduce *::before, .motion-reduce *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}

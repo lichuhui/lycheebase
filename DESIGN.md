@@ -2,7 +2,7 @@
 name: LycheeBase Console
 description: 自托管 BaaS 管理台——「蓝色引擎室」，冷静精密的工程操作台
 colors:
-  signal-blue: "#167bff"
+  signal-blue: "#2a67bd"
   violet-secondary: "#8b5cf6"
   amber-accent: "#f59e0b"
   graphite-neutral: "#3d4451"

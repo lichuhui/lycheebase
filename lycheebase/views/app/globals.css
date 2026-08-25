@@ -27,7 +27,7 @@
 /* ---------- LIGHT (default) ---------- */
 [data-theme="light"] {
   color-scheme: light;
-  --color-primary: #167bff;
+  --color-primary: #2a67bd;
   --color-primary-content: #ffffff;
   --color-secondary: #8b5cf6;
   --color-secondary-content: #ffffff;
@@ -114,8 +114,8 @@
 /* ---------- DARK ---------- */
 [data-theme="dark"] {
   color-scheme: dark;
-  --color-primary: #167bff;
-  --color-primary-content: #ffffff;
+  --color-primary: #72a7eb;
+  --color-primary-content: #0f1b33;
   --color-secondary: #a78bfa;
   --color-secondary-content: #1b1233;
   --color-accent: #fbbf24;
@@ -142,8 +142,8 @@
 /* ---------- DIM (soft dark) ---------- */
 [data-theme="dim"] {
   color-scheme: dark;
-  --color-primary: #4f8ef7;
-  --color-primary-content: #0a1526;
+  --color-primary: #72a7eb;
+  --color-primary-content: #0f1b33;
   --color-secondary: #a78bfa;
   --color-secondary-content: #1b1233;
   --color-accent: #fbbf24;
@@ -201,7 +201,7 @@
 /* ---------- SYSTEM (auto) ---------- */
 [data-theme="system"] {
   color-scheme: light;
-  --color-primary: #167bff;
+  --color-primary: #2a67bd;
   --color-primary-content: #ffffff;
   --color-secondary: #8b5cf6;
   --color-secondary-content: #ffffff;
@@ -228,8 +228,8 @@
 @media (prefers-color-scheme: dark) {
   [data-theme="system"] {
     color-scheme: dark;
-    --color-primary: #167bff;
-    --color-primary-content: #ffffff;
+    --color-primary: #72a7eb;
+    --color-primary-content: #0f1b33;
     --color-secondary: #a78bfa;
     --color-secondary-content: #1b1233;
     --color-accent: #fbbf24;
