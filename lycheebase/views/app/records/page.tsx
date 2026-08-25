@@ -11,6 +11,14 @@ import { apiPost } from "../../lib/api";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
 
+// status 列 → 语义色徽标（色彩+文字双编码；仅限名为 status 的列，剂量克制）
+const STATUS_KINDS: Record<"success" | "warning" | "error" | "info", readonly string[]> = {
+  success: ["paid", "delivered", "completed", "active", "done", "approved", "published", "verified"],
+  warning: ["pending", "processing", "retrying", "paused", "draft", "queued", "review"],
+  error: ["failed", "cancelled", "canceled", "deleted", "expired", "rejected", "error"],
+  info: ["shipped", "running", "in_progress", "open", "scheduled"],
+};
+
 type Collection = {
   id: string;
   name: string;
@@ -718,6 +726,21 @@ export default function RecordsPage() {
     }
     if (typeof value === "string" && type === "date") {
       return value.slice(0, 10);
+    }
+    // status 列语义色
+    if (key === "status" && typeof value === "string") {
+      const v = value.toLowerCase();
+      const kind = (Object.keys(STATUS_KINDS) as (keyof typeof STATUS_KINDS)[]).find(
+        (k) => STATUS_KINDS[k].includes(v),
+      );
+      if (kind) {
+        return (
+          <span className={`badge badge-sm badge-${kind} rounded-lg gap-1.5 font-normal`}>
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
+            {value}
+          </span>
+        );
+      }
     }
     return String(value).slice(0, 60);
   };
