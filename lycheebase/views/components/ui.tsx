@@ -950,7 +950,16 @@ export function ConsoleShell({
               </div>
             </div>
           </div>
-
+          
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm h-9 gap-1.5 px-2.5 text-base-content/60 hover:text-base-content"
+            data-search-open
+            title={`${t("search")} (Ctrl+K)`}
+          >
+            <Search size={16} />
+            <kbd className="kbd kbd-sm">⌘K</kbd>
+          </button>
           <button
             id="lockBtn"
             type="button"
