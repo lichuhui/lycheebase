@@ -767,7 +767,7 @@ export default function RecordsPage() {
  />
                 <div className="flex-1" />
                 {selected?.data_source === "system" || isPickerMode ? null : (
-                <button type="button" className="btn btn-neutral rounded-xl btn-sm" onClick={openCreate}>
+                <button type="button" className="btn btn-primary rounded-xl btn-sm" onClick={openCreate}>
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                   </svg>
