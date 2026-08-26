@@ -11,19 +11,53 @@ outside the request lifecycle); ``get_config`` keeps credentials centralized.
 """
 
 import logging
-from typing import Any
+from typing import Any, TypedDict
 
 import httpx
 from waymark import RetryPolicy, Workflow, action  # type: ignore[import]
 
 logger = logging.getLogger(__name__)
 
+
+# ── action 输出类型（ADR-0002：字段级引用校验的依据）──────────────
+class LogEventOutput(TypedDict):
+    logged: str
+
+
+class DeliverWebhookOutput(TypedDict):
+    status: int
+    url: str
+
+
+class RecordDeliveryOutput(TypedDict):
+    delivery_id: str
+    status: str
+
+
+class HttpRequestOutput(TypedDict):
+    status_code: int
+    url: str
+    payload: Any
+
+
+class DbExecuteOutput(TypedDict):
+    status: str
+
+
+class SendNotificationOutput(TypedDict):
+    delivered: bool
+    user_email: str
+
+
+class DelayOutput(TypedDict):
+    delayed: float
+
 # Allowlist of webhook delivery targets (defense against SSRF).
 _ALLOWED_WEBHOOK_HOSTS = ("hooks.example.com", "localhost", "127.0.0.1")
 
 
 @action
-async def log_event(event: str, payload: dict[str, Any]) -> dict[str, Any]:
+async def log_event(event: str, payload: dict[str, Any]) -> LogEventOutput:
     """Record a structured log line; returns the payload for chaining."""
     logger.info("lycheebase workflow event: %s payload=%s", event, payload)
     return {"logged": event}
@@ -32,7 +66,7 @@ async def log_event(event: str, payload: dict[str, Any]) -> dict[str, Any]:
 @action
 async def deliver_webhook(
     url: str, body: dict[str, Any], headers: dict[str, str] | None = None
-) -> dict[str, Any]:
+) -> DeliverWebhookOutput:
     """POST a payload to an external URL (webhook delivery).
 
     ponytail: host allowlist check only — SSRF hardening (private IP block
@@ -52,7 +86,7 @@ async def deliver_webhook(
 @action
 async def record_delivery_result(
     delivery_id: str, status: str, response_status: int | None = None, error: str | None = None
-) -> dict[str, Any]:
+) -> RecordDeliveryOutput:
     """Write the delivery outcome back to webhook_delivery (idempotent)."""
     import asyncpg
 
@@ -160,7 +194,7 @@ async def http_request(
     headers: dict[str, str] | None = None,
     body: dict | None = None,
     timeout: float = 10.0,
-) -> dict[str, Any]:
+) -> HttpRequestOutput:
     """通用 HTTP 请求（SSRF 防护：阻断私有 IP 与云 metadata）。"""
     _block_private_host(url)
     async with httpx.AsyncClient(timeout=timeout) as client:
@@ -197,7 +231,7 @@ async def db_query(sql: str, params: list | dict | None = None) -> list[dict[str
 
 
 @action
-async def db_execute(sql: str, params: list | dict | None = None) -> dict[str, Any]:
+async def db_execute(sql: str, params: list | dict | None = None) -> DbExecuteOutput:
     """受限写操作（仅允许 INSERT/UPDATE/DELETE；禁止 DDL）。"""
     _validate_sql(sql, ("INSERT", "UPDATE", "DELETE"))
     import asyncpg
@@ -214,7 +248,7 @@ async def db_execute(sql: str, params: list | dict | None = None) -> dict[str, A
 
 
 @action
-async def send_notification(user_email: str, title: str, message: str) -> dict[str, Any]:
+async def send_notification(user_email: str, title: str, message: str) -> SendNotificationOutput:
     """写入 notification 表（通知面板可消费）。"""
     import asyncpg
     from ulid import ULID
@@ -240,7 +274,7 @@ async def send_notification(user_email: str, title: str, message: str) -> dict[s
 
 
 @action
-async def delay(seconds: float) -> dict[str, Any]:
+async def delay(seconds: float) -> DelayOutput:
     """等待指定秒数（流程编排工具）。"""
     import asyncio
 

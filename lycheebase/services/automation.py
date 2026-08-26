@@ -6,10 +6,10 @@ configured (collection, event) pairs; custom endpoints dispatch
 and record attempts in ``webhook_delivery``. All dispatch is fire-and-forget
 (``asyncio.create_task``) so record CRUD latency is unaffected.
 """
-
 import asyncio
 import json
 import logging
+import re
 from typing import Any
 
 from iceaxe import DBConnection
@@ -24,70 +24,58 @@ WORKFLOW_NAMES = {
     "ScheduledCleanupWorkflow": "lycheebase.workflows.ScheduledCleanupWorkflow",
 }
 
-
-# 用户动态注册的工作流（方案 A）：workflow_def.steps → exec 生成的 Workflow 类。
-# 键 = 工作流名，值 = 类。由 load_user_workflows(db) 填充（worker 启动 / API 惰性）。
+# 用户动态注册的工作流（ADR-0005/0006）：graph → 编译产物存 workflow_version，
+# 加载时 exec 进 lycheebase.workflows 命名空间（waymark ir_builder 只认
+# workflow 所属模块 dir() 内的 @action）。
 _USER_WORKFLOWS: dict[str, type] = {}
 _USER_WORKFLOWS_LOADED = False
 
 
-def build_workflow_source(name: str, steps: list[dict]) -> str:
-    """把 steps（[{action, args}]）生成 Workflow 子类源码。
+def build_workflow_source(name: str, graph: dict) -> str:
+    """graph → Workflow 子类源码。见 services/workflow_dag.py。"""
+    from lycheebase.services.workflow_dag import compile_graph
 
-    run 方法体 = 一串 ``await self.run_action(...)`` 调用（Waymark AST 编译）。
-    """
-    used_actions = sorted({s.get("action", "") for s in steps if s.get("action")})
-    lines = [
-        "from waymark import RetryPolicy, Workflow",
-        "from lycheebase.workflows import " + ", ".join(used_actions) if used_actions else "pass",
-        "",
-        f"class {name}(Workflow):",
-        f'    name = "{name}"',
-        "",
-        "    async def run(self, **inputs):",
-        "        results = []",
-    ]
-    for step in steps:
-        action = step.get("action", "")
-        args = step.get("args") or {}
-        arg_text = ", ".join(f"{k}={v!r}" for k, v in args.items())
-        lines.append(
-            f'        results.append(await self.run_action({action}({arg_text}), '
-            'retry=RetryPolicy(attempts=2, backoff_seconds=0.1)))'
-        )
-    lines.append("        return results")
-    return "\n".join(lines) + "\n"
+    return compile_graph(name, graph)
 
 
 async def load_user_workflows(db: DBConnection) -> dict[str, type]:
-    """从 workflow_def 表读自定义工作流 → exec 动态生成 Workflow 类 → 注册。
-
-    每次全量重载（数据量小）：保证 /workflows/create 后立即生效。
-    """
+    """已发布版本 compiled_source → 注册 Workflow 类（不重复编译）。"""
     global _USER_WORKFLOWS_LOADED
     _USER_WORKFLOWS.clear()
-    import json
     import linecache
-    import sys
-    import types
 
-    rows = await db.conn.fetch("SELECT name, steps FROM workflow_def")
+    import lycheebase.workflows as wf_mod
+
+    rows = await db.conn.fetch(
+        "SELECT w.name AS wf_name, v.compiled_source FROM workflow_version v "
+        "JOIN workflow w ON w.id = v.workflow_id "
+        "WHERE v.version = w.published_version"
+    )
+    new_names: list[str] = []
     for row in rows:
-        name = row["name"]
-        steps = json.loads(row["steps"]) if isinstance(row["steps"], str) else (row["steps"] or [])
-        if not steps:
+        name = row["wf_name"]
+        source = row["compiled_source"]
+        if not source:
             continue
-        source = build_workflow_source(name, steps)
-        filename = f"lycheebase_userwf_{name}.py"
-        mod = types.ModuleType(f"lycheebase_userwf_{name}")
-        mod.__file__ = filename
-        sys.modules[mod.__name__] = mod
+        cls_name = re.sub(r"\W+", "_", name)
+        filename = f"<userwf:{name}>"
         try:
-            exec(compile(source, filename, "exec"), mod.__dict__)
-            linecache.cache[filename] = (len(source), None, source.splitlines(keepends=True), filename)
-            _USER_WORKFLOWS[name] = mod.__dict__[name]
+            code_obj = compile(source, filename, "exec")
+            exec(code_obj, wf_mod.__dict__)
+            # waymark ir_builder 经 linecache/inspect 取源
+            linecache.cache[filename] = (
+                len(source), None, source.splitlines(keepends=True), filename,
+            )
+            _USER_WORKFLOWS[name] = wf_mod.__dict__[cls_name]
+            new_names.append(cls_name)
         except Exception:
             logger.warning("failed to compile user workflow %s", name, exc_info=True)
+
+    # 重载清理：上次注册、本次未注册的类从命名空间移除
+    for cls_name in getattr(load_user_workflows, "_last_names", []):
+        if cls_name not in new_names and hasattr(wf_mod, cls_name):
+            del wf_mod.__dict__[cls_name]
+    load_user_workflows._last_names = new_names
     _USER_WORKFLOWS_LOADED = True
     return _USER_WORKFLOWS
 
