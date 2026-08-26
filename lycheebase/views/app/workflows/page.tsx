@@ -6,6 +6,7 @@ import { apiPost } from "../../lib/api";
 import { Pagination } from "../../components/pagination";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
+import { WorkflowEditor } from "../../components/workflow-editor";
 
 type Instance = {
   instance_id: string;
@@ -21,6 +22,7 @@ const STATUS_KIND = (s: string): "ok" | "warn" | "info" =>
 
 export default function WorkflowsPage() {
   const { t } = useI18n();
+    const [editorName, setEditorName] = useState<string | null>(null);
   const serverState = useServer();
   const [workflows, setWorkflows] = useState<string[]>([]);
   const [curPage, setCurPage] = useState(1);
@@ -201,9 +203,7 @@ const slice = filtered.slice(start, start + pageSize);
               {slice.map((name) => (
                 <div className="flex items-center justify-between rounded-xl border border-base-300 px-3 py-2" key={name}>
                   <code className="font-mono text-sm">{name}</code>
-                  <button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => run(name)}>
-                    {t("Run once")}
-                  </button>
+                  <div className="flex items-center gap-1.5"><button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => setEditorName(name)}>{t("Edit DAG")}</button><button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => run(name)}>{t("Run once")}</button></div>
                 </div>
               ))}
               {workflows.length === 0 ? (
@@ -389,6 +389,9 @@ const slice = filtered.slice(start, start + pageSize);
           </div>
         </div>
       </Modal>
-    </ConsoleShell>
+    {editorName ? (
+                <WorkflowEditor name={editorName} onClose={() => { setEditorName(null); refresh(); }} />
+            ) : null}
+            </ConsoleShell>
   );
 }

@@ -192,17 +192,32 @@ once("/webhooks/list", "webhooks", "https://hooks.example.com/slack/orders",
 
 # ── 10. workflows + schedule ────────────────────────────────────
 print("workflows/schedules…")
-once("/workflows/list", "workflows", "订单履行", "/workflows/create", {
-    "name": "order_fulfillment", "description": "新订单→通知→延迟核对库存",
-    "steps": [
-        {"action": "log_event", "args": {"event": "order.created", "payload": {"source": "seed"}}},
-        {"action": "send_notification", "args": {"user_email": "admin@lycheebase.dev", "title": "新订单", "message": "有新订单待处理"}},
-        {"action": "delay", "args": {"seconds": 1}},
-        {"action": "db_query", "args": {"sql": "SELECT count(*) FROM orders WHERE status='pending'"}},
-    ]})
-once("/workflows/list", "workflows", "每日报表", "/workflows/create", {
-    "name": "daily_report", "description": "每日 8 点汇总昨日订单",
-    "steps": [{"action": "db_query", "args": {"sql": "SELECT status,count(*) FROM orders GROUP BY status"}}]})
+_G = {
+    "nodes": [
+        {"id": "fetch_orders", "action": "db_query",
+         "args": {"sql": "SELECT ref, customer, total FROM orders WHERE status=\'pending\' LIMIT 5"}},
+        {"id": "check_big", "action": "log_event",
+         "args": {"event": "orders.checked", "payload": {"origin": "seed"}}},
+        {"id": "notify_ops", "action": "send_notification",
+         "args": {"user_email": "admin@lycheebase.dev", "title": "\u5f85\u5904\u7406\u8ba2\u5355",
+                  "message": "{{check_big.output.logged}}"}},
+        {"id": "ping", "action": "delay", "join": "any", "run_on_skip": True,
+         "args": {"seconds": 0.1}},
+    ],
+    "edges": [
+        {"from": "fetch_orders", "to": "check_big"},
+        {"from": "fetch_orders", "to": "ping"},
+        {"from": "check_big", "to": "notify_ops"},
+    ],
+}
+once("/workflows/list", "workflows", "order_fulfillment", "/workflows/create",
+     {"name": "order_fulfillment", "description": "\u8ba2\u5355\u5c65\u7ea6 DAG\uff1a\u67e5\u8be2\u2192\u5206\u652f\u2192\u5e76\u884c\u901a\u77e5",
+      "graph": _G})
+once("/workflows/list", "workflows", "daily_report", "/workflows/create",
+     {"name": "daily_report", "description": "\u6bcf\u65e5 8 \u70b9\u6c47\u603b\u6628\u65e5\u8ba2\u5355",
+      "graph": {"nodes": [{"id": "summarize", "action": "db_query",
+                           "args": {"sql": "SELECT status,count(*) FROM orders GROUP BY status"}}],
+                "edges": []}})
 try:
     schedules = post("/schedules/list", {}).get("schedules", [])
     names = [x if isinstance(x, str) else x.get("schedule_name") for x in schedules]
