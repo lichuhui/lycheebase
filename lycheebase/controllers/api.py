@@ -1822,10 +1822,20 @@ async def api_get_workflow(
     versions = await db.conn.fetch(
         "SELECT version, created_at FROM workflow_version "
         "WHERE workflow_id = $1 ORDER BY version DESC", w["id"])
+    # 无草稿时回退已发布图（发布后草稿清空是正常态，ADR-0006）
+    published_graph = None
+    if w["published_version"] > 0:
+        pv = await db.conn.fetchrow(
+            "SELECT graph FROM workflow_version WHERE workflow_id = $1 AND version = $2",
+            w["id"], w["published_version"])
+        if pv:
+            g = pv["graph"]
+            published_graph = json.loads(g) if isinstance(g, str) else g
     return {
         "id": w["id"], "name": w["name"], "description": w["description"],
         "published_version": w["published_version"],
-        "draft_graph": w["draft_graph"],
+        "draft_graph": (json.loads(w["draft_graph"]) if isinstance(w["draft_graph"], str) else w["draft_graph"]),
+        "published_graph": published_graph,
         "versions": [dict(v) for v in versions],
     }
 

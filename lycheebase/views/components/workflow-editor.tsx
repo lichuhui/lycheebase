@@ -87,22 +87,13 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
         (async () => {
             const detail = await apiPost<{
                 draft_graph: WfGraph | null;
+                published_graph?: WfGraph | null;
                 published_version: number;
-                versions: { version: number }[];
             }>(`/api/v1/workflows/${name}/get`, {});
             setPublishedVersion(detail.published_version ?? 0);
             const g: WfGraph =
                 detail.draft_graph ??
-                (await apiPost<{ graph?: WfGraph }>(
-                    `/api/v1/workflows/${name}/get`, {},
-                )).graph ??
-                { nodes: [], edges: [] };
-            // 已发布图从版本接口拿不到时退化为空图——发布后草稿清空是正常态
-            if (!detail.draft_graph) {
-                const latest = await apiPost<{ versions: { version: number; graph?: WfGraph }[] }>(
-                    `/api/v1/workflows/${name}/get`, {});
-                void latest;
-            }
+                detail.published_graph ?? { nodes: [], edges: [] };
             applyGraph(g);
         })();
         (async () => {
