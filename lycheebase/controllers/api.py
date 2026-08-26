@@ -15,6 +15,8 @@ FastAPI dependency pipeline (Pydantic bodies + Depends) with explicit
 from typing import Any
 
 import asyncio
+import json
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse  # type: ignore[import]
@@ -1657,22 +1659,39 @@ async def api_list_workflows(
     user: User = Depends(require_valid_user),
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> dict[str, Any]:
-    """Registered workflow names (Waymark DAGs in lycheebase.workflows)."""
-    _require_account(await _default_account_id(db, user.id))
+    """工作流列表：内置 + 用户自定义（含草稿/已发布状态）。ADR-0006。"""
     from lycheebase.services.automation import WORKFLOW_NAMES
+    from lycheebase.services.workflow_dag import action_registry
 
-    from lycheebase.services.automation import WORKFLOW_NAMES, load_user_workflows
-    await load_user_workflows(db)
-
-    rows = await db.conn.fetch("SELECT name FROM workflow_def ORDER BY name")
-    custom = [row["name"] for row in rows]
-    return {"workflows": sorted(set(WORKFLOW_NAMES) | set(custom))}
+    _require_account(await _default_account_id(db, user.id))
+    rows = await db.conn.fetch(
+        "SELECT w.id, w.name, w.description, w.draft_graph, w.published_version "
+        "FROM workflow w ORDER BY w.name"
+    )
+    custom = [
+        {
+            "id": r["id"],
+            "name": r["name"],
+            "description": r["description"],
+            "has_draft": r["draft_graph"] is not None,
+            "published_version": r["published_version"],
+        }
+        for r in rows
+    ]
+    built_in = [
+        {"id": n, "name": n, "description": None, "has_draft": False,
+         "published_version": 0}
+        for n in sorted(WORKFLOW_NAMES)
+    ]
+    return {"workflows": built_in + custom,
+            "actions": action_registry()}
 
 
 class CreateWorkflowRequest(BaseModel):
     name: str
     description: str | None = None
-    steps: list[dict[str, Any]] = PydanticField(default_factory=list)
+    graph: dict[str, Any] | None = None
+
 
 @router.post("/workflows/create")
 async def api_create_workflow(
@@ -1680,35 +1699,162 @@ async def api_create_workflow(
     user: User = Depends(require_valid_user),
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> dict[str, Any]:
-    """Register a user-defined workflow (name + description).
-
-    Run-time execution still requires a matching Python Workflow class in
-    lycheebase.workflows; def-only workflows report "requires code
-    implementation" when run.
-    """
+    """创建工作流（可选携带首版图并发布）。ADR-0005/0006。"""
     name = request.name.strip()
-    if not name:
-        raise HTTPException(status_code=422, detail="name is required")
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+        raise HTTPException(status_code=422, detail="name must match [a-z][a-z0-9_]*")
     _require_account(await _default_account_id(db, user.id))
     from lycheebase.services.automation import WORKFLOW_NAMES
+    from lycheebase.services.workflow_dag import action_registry, compile_graph, validate_graph
+
     if name in WORKFLOW_NAMES:
         raise HTTPException(status_code=409, detail="workflow already registered")
-    import json
-    from ulid import ULID
-    from datetime import datetime, timezone
+    exists = await db.conn.fetchrow("SELECT id FROM workflow WHERE name = $1", name)
+    if exists:
+        raise HTTPException(status_code=409, detail="workflow already exists")
 
-    try:
+    from ulid import ULID
+
+    wid = str(ULID())
+    await db.conn.execute(
+        "INSERT INTO workflow (id, name, description) VALUES ($1, $2, $3)",
+        wid, name, request.description,
+    )
+    published = 0
+    if request.graph:
+        errors = validate_graph(request.graph, action_registry())
+        if errors:
+            raise HTTPException(status_code=422,
+                                detail={"errors": errors})
+        compiled = compile_graph(name, request.graph, action_registry())
+        ver = 1
         await db.conn.execute(
-            "INSERT INTO workflow_def (id, name, description, steps, created_at) VALUES ($1, $2, $3, $4, $5)",
-            str(ULID()),
-            name,
-            request.description or None,
-            json.dumps(request.steps),
-            datetime.now(timezone.utc),
+            "INSERT INTO workflow_version (id, workflow_id, version, graph, compiled_source) "
+            "VALUES ($1, $2, $3, $4, $5)",
+            str(ULID()), wid, ver, __import__("json").dumps(request.graph), compiled,
         )
-    except Exception:
-        raise HTTPException(status_code=409, detail="workflow name already exists")
-    return {"workflow": {"name": name, "description": request.description or None, "steps": request.steps}}
+        await db.conn.execute(
+            "UPDATE workflow SET published_version = $2 WHERE id = $1", wid, ver)
+        published = ver
+    return {"id": wid, "name": name, "published_version": published}
+
+
+class SaveDraftRequest(BaseModel):
+    graph: dict[str, Any]
+
+
+@router.post("/workflows/{name}/draft")
+async def api_save_draft(
+    name: str,
+    request: SaveDraftRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """保存草稿（校验错误也允许保存——编辑器内迭代）。"""
+    _require_account(await _default_account_id(db, user.id))
+    row = await db.conn.fetchrow("SELECT id FROM workflow WHERE name = $1", name)
+    if row is None:
+        raise HTTPException(status_code=404, detail="workflow not found")
+    import json as _json
+
+    await db.conn.execute(
+        "UPDATE workflow SET draft_graph = $2::jsonb WHERE id = $1",
+        row["id"], _json.dumps(request.graph),
+    )
+    return {"saved": True}
+
+
+class PublishWorkflowRequest(BaseModel):
+    graph: dict[str, Any]
+
+
+@router.post("/workflows/{name}/publish")
+async def api_publish_workflow(
+    name: str,
+    request: PublishWorkflowRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """校验 + 编译 + 发布新版本（ADR-0006 发布门槛）。失败 422 带定位错误。"""
+    _require_account(await _default_account_id(db, user.id))
+    from lycheebase.services.workflow_dag import action_registry, compile_graph, validate_graph
+
+    row = await db.conn.fetchrow(
+        "SELECT id, published_version FROM workflow WHERE name = $1", name)
+    if row is None:
+        raise HTTPException(status_code=404, detail="workflow not found")
+    errors = validate_graph(request.graph, action_registry())
+    if errors:
+        raise HTTPException(status_code=422, detail={"errors": errors})
+    try:
+        compiled = compile_graph(name, request.graph, action_registry())
+    except Exception as exc:
+        raise HTTPException(status_code=422,
+                            detail={"errors": [{"where": "graph", "message": str(exc)}]})
+    from ulid import ULID
+
+    ver = row["published_version"] + 1
+    await db.conn.execute(
+        "INSERT INTO workflow_version (id, workflow_id, version, graph, compiled_source) "
+        "VALUES ($1, $2, $3, $4, $5)",
+        str(ULID()), row["id"], ver, json.dumps(request.graph), compiled,
+    )
+    await db.conn.execute(
+        "UPDATE workflow SET published_version = $2, draft_graph = NULL WHERE id = $1",
+        row["id"], ver,
+    )
+    return {"version": ver}
+
+
+@router.post("/workflows/{name}/get")
+async def api_get_workflow(
+    name: str,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """工作流详情：描述、草稿图、已发布版本列表。"""
+    _require_account(await _default_account_id(db, user.id))
+    w = await db.conn.fetchrow(
+        "SELECT id, name, description, draft_graph, published_version "
+        "FROM workflow WHERE name = $1", name)
+    if w is None:
+        raise HTTPException(status_code=404, detail="workflow not found")
+    versions = await db.conn.fetch(
+        "SELECT version, created_at FROM workflow_version "
+        "WHERE workflow_id = $1 ORDER BY version DESC", w["id"])
+    return {
+        "id": w["id"], "name": w["name"], "description": w["description"],
+        "published_version": w["published_version"],
+        "draft_graph": w["draft_graph"],
+        "versions": [dict(v) for v in versions],
+    }
+
+
+class DeleteWorkflowRequest(BaseModel):
+    name: str
+
+
+@router.post("/workflows/delete")
+async def api_delete_workflow(
+    request: DeleteWorkflowRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """删除工作流（级联删版本）。ADR-0006：有运行中实例时拒绝。"""
+    _require_account(await _default_account_id(db, user.id))
+    w = await db.conn.fetchrow("SELECT id FROM workflow WHERE name = $1", request.name)
+    if w is None:
+        raise HTTPException(status_code=404, detail="workflow not found")
+    has_inst = await db.conn.fetchval(
+        "SELECT 1 FROM workflow_instance "
+        "WHERE workflow_version_id IN (SELECT id FROM workflow_version WHERE workflow_id = $1) "
+        "AND status IN ('pending', 'running') LIMIT 1",
+        w["id"],
+    )
+    if has_inst:
+        raise HTTPException(status_code=409, detail="workflow has running instances")
+    await db.conn.execute("DELETE FROM workflow WHERE id = $1", w["id"])
+    return {"deleted": request.name}
 
 
 class RunWorkflowRequest(BaseModel):
