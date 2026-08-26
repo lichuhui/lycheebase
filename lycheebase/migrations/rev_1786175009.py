@@ -33,11 +33,15 @@ class MigrationRevision(MigrationRevisionBase):
             ' UNIQUE (workflow_id, version)'
             ')'
         )
-        # ADR-0006: 实例绑定版本——waymark 实例表若存在则补列（幂等）
-        await conn.execute(
-            'ALTER TABLE workflow_instance ADD COLUMN IF NOT EXISTS '
-            'workflow_version_id VARCHAR(26)'
+        # ADR-0006: 实例绑定版本——实例表由 waymark 惰性创建，存在时才补列
+        exists = await conn.fetchval(
+            "SELECT to_regclass('workflow_instance') IS NOT NULL"
         )
+        if exists:
+            await conn.execute(
+                'ALTER TABLE workflow_instance ADD COLUMN IF NOT EXISTS '
+                'workflow_version_id VARCHAR(26)'
+            )
         await conn.execute("DROP TABLE IF EXISTS workflow_def")
 
     async def down(self, migrator: Migrator) -> None:

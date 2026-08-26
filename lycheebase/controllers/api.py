@@ -1845,14 +1845,16 @@ async def api_delete_workflow(
     w = await db.conn.fetchrow("SELECT id FROM workflow WHERE name = $1", request.name)
     if w is None:
         raise HTTPException(status_code=404, detail="workflow not found")
-    has_inst = await db.conn.fetchval(
-        "SELECT 1 FROM workflow_instance "
-        "WHERE workflow_version_id IN (SELECT id FROM workflow_version WHERE workflow_id = $1) "
-        "AND status IN ('pending', 'running') LIMIT 1",
-        w["id"],
-    )
-    if has_inst:
-        raise HTTPException(status_code=409, detail="workflow has running instances")
+    # 实例表可能尚未创建（waymark 惰性建表）——容错跳过运行检查
+    if await db.conn.fetchval("SELECT to_regclass('workflow_instance') IS NOT NULL"):
+        has_inst = await db.conn.fetchval(
+            "SELECT 1 FROM workflow_instance "
+            "WHERE workflow_version_id IN (SELECT id FROM workflow_version WHERE workflow_id = $1) "
+            "AND status IN ('pending', 'running') LIMIT 1",
+            w["id"],
+        )
+        if has_inst:
+            raise HTTPException(status_code=409, detail="workflow has running instances")
     await db.conn.execute("DELETE FROM workflow WHERE id = $1", w["id"])
     return {"deleted": request.name}
 

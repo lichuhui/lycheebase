@@ -195,7 +195,7 @@ print("workflows/schedules…")
 _G = {
     "nodes": [
         {"id": "fetch_orders", "action": "db_query",
-         "args": {"sql": "SELECT ref, customer, total FROM orders WHERE status=\'pending\' LIMIT 5"}},
+         "args": {"sql": "SELECT ref, customer FROM col_orders WHERE status='pending' LIMIT 5"}},
         {"id": "check_big", "action": "log_event",
          "args": {"event": "orders.checked", "payload": {"origin": "seed"}}},
         {"id": "notify_ops", "action": "send_notification",
@@ -216,7 +216,7 @@ once("/workflows/list", "workflows", "order_fulfillment", "/workflows/create",
 once("/workflows/list", "workflows", "daily_report", "/workflows/create",
      {"name": "daily_report", "description": "\u6bcf\u65e5 8 \u70b9\u6c47\u603b\u6628\u65e5\u8ba2\u5355",
       "graph": {"nodes": [{"id": "summarize", "action": "db_query",
-                           "args": {"sql": "SELECT status,count(*) FROM orders GROUP BY status"}}],
+                           "args": {"sql": "SELECT status,count(*) FROM col_orders GROUP BY status"}}],
                 "edges": []}})
 try:
     schedules = post("/schedules/list", {}).get("schedules", [])
