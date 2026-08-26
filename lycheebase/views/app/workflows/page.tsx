@@ -1,12 +1,12 @@
 // Workflows: DAG list + invocation list (M9.5 console: search/status/paging,
 // detail, JSON export, requeue).
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { Pagination } from "../../components/pagination";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
-import { WorkflowEditor } from "../../components/workflow-editor";
+const WorkflowEditor = lazy(() => import("../../components/workflow-editor").then((m) => ({ default: m.WorkflowEditor })));
 
 type Instance = {
   instance_id: string;
@@ -24,7 +24,8 @@ export default function WorkflowsPage() {
   const { t } = useI18n();
     const [editorName, setEditorName] = useState<string | null>(null);
   const serverState = useServer();
-  const [workflows, setWorkflows] = useState<string[]>([]);
+  type WfItem = { id: string; name: string; description: string | null; has_draft: boolean; published_version: number };
+    const [workflows, setWorkflows] = useState<WfItem[]>([]);
   const [curPage, setCurPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
     const [search, setSearch] = useState("");
@@ -32,7 +33,7 @@ export default function WorkflowsPage() {
   const filtered = workflows.filter((wf) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
-    return wf.toLowerCase().includes(q);
+    return wf.name.toLowerCase().includes(q);
   });
 const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const start = (curPage - 1) * pageSize;
@@ -95,7 +96,7 @@ const slice = filtered.slice(start, start + pageSize);
   };
 
   const load = () => {
-    apiPost<{ workflows: string[] }>("/api/v1/workflows/list", {})
+    apiPost<{ workflows: WfItem[] }>("/api/v1/workflows/list", {})
       .then((r) => setWorkflows(r.workflows))
       .catch((err: Error) => setError(err.message));
   };
@@ -200,10 +201,10 @@ const slice = filtered.slice(start, start + pageSize);
               </label>
             </div>
                         <div className="space-y-2">
-              {slice.map((name) => (
-                <div className="flex items-center justify-between rounded-xl border border-base-300 px-3 py-2" key={name}>
-                  <code className="font-mono text-sm">{name}</code>
-                  <div className="flex items-center gap-1.5"><button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => setEditorName(name)}>{t("Edit DAG")}</button><button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => run(name)}>{t("Run once")}</button></div>
+              {slice.map((wf) => (
+                <div className="flex items-center justify-between rounded-xl border border-base-300 px-3 py-2" key={wf.name}>
+                  <code className="font-mono text-sm">{wf.name}{wf.has_draft ? <span className="badge badge-warning badge-xs ml-2">draft</span> : null}{wf.published_version > 0 ? <span className="badge badge-ghost badge-xs ml-1">v{wf.published_version}</span> : null}</code>
+                  <div className="flex items-center gap-1.5"><button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => setEditorName(wf.name)}>{t("Edit DAG")}</button><button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => run(wf.name)}>{t("Run once")}</button></div>
                 </div>
               ))}
               {workflows.length === 0 ? (
@@ -390,7 +391,9 @@ const slice = filtered.slice(start, start + pageSize);
         </div>
       </Modal>
     {editorName ? (
-                <WorkflowEditor name={editorName} onClose={() => { setEditorName(null); refresh(); }} />
+                <Suspense fallback={<div className="fixed inset-0 z-[90] bg-base-100 flex items-center justify-center text-sm opacity-60">{t("Loading editor")}…</div>}>
+                    <WorkflowEditor name={editorName} onClose={() => { setEditorName(null); refresh(); }} />
+                </Suspense>
             ) : null}
             </ConsoleShell>
   );
