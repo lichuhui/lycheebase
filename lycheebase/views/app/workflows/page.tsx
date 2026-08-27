@@ -51,29 +51,21 @@ const slice = filtered.slice(start, start + pageSize);
   const [createOpen, setCreateOpen] = useState(false);
   const [nName, setNName] = useState("");
   const [nDesc, setNDesc] = useState("");
-  const [nSteps, setNSteps] = useState<{ action: string; args: string }[]>([
-    { action: "log_event", args: '{"event": "event", "payload": {}}' },
-  ]);
-  const ACTIONS = ["log_event", "http_request", "db_query", "db_execute", "send_notification", "delay", "deliver_webhook", "record_delivery_result"];
 
   const createWorkflow = async () => {
     if (!nName.trim()) return;
     try {
-      const steps = nSteps
-        .filter((s) => s.action)
-        .map((s) => {
-          let args: Record<string, unknown> = {};
-          try {
-            args = JSON.parse(s.args || "{}");
-          } catch {
-            args = {};
-          }
-          return { action: s.action, args };
-        });
-      await apiPost("/api/v1/workflows/create", { name: nName.trim(), description: nDesc.trim() || null, steps });
+      // 领域模型已从线性 steps 迁移到 DAG graph (ADR-0005)：空图创建，
+      // 紧随其后打开编辑器编排画布
+      await apiPost("/api/v1/workflows/create", {
+        name: nName.trim(),
+        description: nDesc.trim() || null,
+      });
+      const createdName = nName.trim();
       setCreateOpen(false);
       setNName("");
       setNDesc("");
+      setEditorName(createdName);
       load();
       loadInstances();
     } catch (err) {
@@ -442,31 +434,7 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
             <Label htmlFor="wf-desc">{t("Description")}</Label>
             <Input id="wf-desc" className="input-bordered rounded-xl" value={nDesc} onChange={(e) => setNDesc(e.target.value)} />
           </div>
-          <div>
-            <div className="flex items-center justify-between">
-              <Label>{t("Steps")}</Label>
-              <button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setNSteps([...nSteps, { action: "log_event", args: '{}' }])}>
-                + {t("Add step")}
-              </button>
-            </div>
-            <div className="space-y-2 mt-1">
-              {nSteps.map((s, i) => (
-                <div className="flex items-start gap-2" key={i}>
-                  <select aria-label={t("Add step")} className="select select-bordered select-sm rounded-lg w-44 flex-none" value={s.action} onChange={(e) => setNSteps(nSteps.map((x, j) => (j === i ? { ...x, action: e.target.value } : x)))}>
-                    {ACTIONS.map((a) => (
-                      <option key={a} value={a}>{a}</option>
-                    ))}
-                  </select>
-                  <Input className="input-bordered input-sm rounded-lg flex-1 font-mono text-xs" placeholder='{"event": "create", "payload": {}}' value={s.args} onChange={(e) => setNSteps(nSteps.map((x, j) => (j === i ? { ...x, args: e.target.value } : x)))} />
-                  <button type="button" className="btn btn-ghost btn-square btn-sm" title={t("Remove")} onClick={() => setNSteps(nSteps.filter((_, j) => j !== i))}>
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
+          <p className="text-xs opacity-60">{t("Create the workflow, then arrange its DAG in the editor.")}</p>
         </div>
       </Modal>
     {editorName ? (
