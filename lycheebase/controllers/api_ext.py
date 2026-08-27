@@ -1001,16 +1001,11 @@ async def api_ext_resume_schedule(
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> dict[str, Any]:
     await _require_admin(db, user)
-    workflow_cls = _workflow_class(request.workflow)
-    if workflow_cls is None:
-        raise HTTPException(status_code=422, detail="unknown workflow")
-    try:
-        from waymark import resume_schedule  # type: ignore[import]
-
-        await resume_schedule(workflow_cls, schedule_name=request.schedule_name)
-    except AttributeError:
-        # Older waymark: recreate the schedule (idempotent create).
-        raise HTTPException(status_code=501, detail="resume_schedule unsupported")
+    await db.conn.execute(
+        "UPDATE workflow_schedules SET status='active' "
+        "WHERE workflow_name = $1 AND schedule_name = $2",
+        request.workflow, request.schedule_name,
+    )
     return {"resumed": request.schedule_name}
 
 
@@ -1023,16 +1018,16 @@ async def api_ext_update_schedule(
     await _require_admin(db, user)
     if not request.schedule:
         raise HTTPException(status_code=422, detail="schedule (cron) required")
-    workflow_cls = _workflow_class(request.workflow)
-    if workflow_cls is None:
-        raise HTTPException(status_code=422, detail="unknown workflow")
-    from waymark import delete_schedule, schedule_workflow  # type: ignore[import]
+    from lycheebase.services.scheduler import next_run_at
 
-    await delete_schedule(workflow_cls, schedule_name=request.schedule_name)
-    await schedule_workflow(
-        workflow_cls,
-        schedule_name=request.schedule_name,
-        schedule=request.schedule,
+    try:
+        next_run = next_run_at(request.schedule)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"invalid cron: {request.schedule}") from exc
+    await db.conn.execute(
+        "UPDATE workflow_schedules SET cron_expression=$3, next_run_at=$4 "
+        "WHERE workflow_name = $1 AND schedule_name = $2",
+        request.workflow, request.schedule_name, request.schedule, next_run,
     )
     return {"updated": request.schedule_name}
 

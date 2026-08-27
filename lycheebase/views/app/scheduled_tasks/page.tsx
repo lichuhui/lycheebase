@@ -12,6 +12,9 @@ type Schedule = {
   schedule_name: string;
   cron_expression: string;
   is_enabled: boolean;
+  status?: string;
+  next_run_at?: string | null;
+  last_run_at?: string | null;
 };
 
 export default function ScheduledTasksPage() {
@@ -55,13 +58,13 @@ const slice = filtered.slice(start, start + pageSize);
   };
 
   useEffect(() => {
-    apiPost<{ workflows: string[] }>("/api/v1/workflows/list", {})
-      .then((r) => setWorkflowNames(r.workflows ?? []))
+    apiPost<{ workflows: { name: string; built_in?: boolean }[] }>("/api/v1/workflows/list", {})
+      .then((r) => setWorkflowNames((r.workflows ?? []).filter((w) => !w.built_in).map((w) => w.name)))
       .catch(() => {});
   }, []);
 
   const load = () => {
-    apiPost<{ schedules: Schedule[] }>("/api/v1/schedules/list_detailed", {})
+    apiPost<{ schedules: Schedule[] }>("/api/v1/schedules/list", {})
       .then((r) => setSchedules(r.schedules ?? []))
       .catch((err: Error) => setError(err.message));
   };
@@ -94,6 +97,18 @@ const slice = filtered.slice(start, start + pageSize);
     }
   };
 
+  const runNow = async (s: Schedule) => {
+    try {
+      await apiPost("/api/v1/schedules/run", {
+        workflow: s.workflow_name,
+        schedule_name: s.schedule_name,
+      });
+      setError("");
+      load();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
   const remove = async (s: Schedule) => {
     if (!(await confirmDialog(t('Delete schedule "{name}"?', { name: s.schedule_name })))) return;
     try {
@@ -145,7 +160,8 @@ const slice = filtered.slice(start, start + pageSize);
                     <th>{t("Schedule")}</th>
                     <th>{t("Cron")}</th>
                     <th>{t("Status")}</th>
-                    <th className="w-48"></th>
+                    <th>{t("Next run")}</th>
+                    <th className="w-56"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -159,11 +175,17 @@ const slice = filtered.slice(start, start + pageSize);
                         <code className="font-mono text-sm">{s.cron_expression}</code>
                       </td>
                       <td>
-                        {s.is_enabled ? (
+                        {(s.status ?? (s.is_enabled ? "active" : "paused")) === "active" ? (
                           <Badge kind="ok">{t("enabled")}</Badge>
                         ) : (
                           <Badge kind="warn">{t("paused")}</Badge>
                         )}
+                      </td>
+                      <td className="text-xs">
+                        {s.next_run_at ? new Date(s.next_run_at).toLocaleString() : <span className="opacity-50">—</span>}
+                        {s.last_run_at ? (
+                          <div className="opacity-50">{t("Last")}: {new Date(s.last_run_at).toLocaleString()}</div>
+                        ) : null}
                       </td>
                       <td>
                         <div className="flex items-center gap-1">
@@ -173,6 +195,13 @@ const slice = filtered.slice(start, start + pageSize);
                             onClick={() => (s.is_enabled ? pause(s) : resume(s))}
                           >
                             {s.is_enabled ? t("Pause") : t("Resume")}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline rounded-xl btn-xs"
+                            onClick={() => runNow(s)}
+                          >
+                            {t("Run now")}
                           </button>
                           <button
                             type="button"
@@ -190,7 +219,7 @@ const slice = filtered.slice(start, start + pageSize);
                   ))}
                   {schedules.length === 0 ? (
                     <tr>
-                      <td className="text-base-content/50" colSpan={5}>
+                      <td className="text-base-content/50" colSpan={6}>
                         {t("No schedules yet.")}
                       </td>
                     </tr>
