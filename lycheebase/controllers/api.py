@@ -2605,12 +2605,11 @@ async def api_pause_schedule(
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> dict[str, Any]:
     await _require_admin(db, user)
-    from waymark import pause_schedule  # type: ignore[import]
-
-    workflow_cls = _workflow_class(request.workflow)
-    if workflow_cls is None:
-        raise HTTPException(status_code=422, detail="unknown workflow")
-    await pause_schedule(workflow_cls, schedule_name=request.schedule_name)
+    await db.conn.execute(
+        "UPDATE workflow_schedules SET status='paused' "
+        "WHERE workflow_name = $1 AND schedule_name = $2",
+        request.workflow, request.schedule_name,
+    )
     return {"paused": True}
 
 
@@ -2621,12 +2620,10 @@ async def api_delete_schedule(
     db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
 ) -> dict[str, Any]:
     await _require_admin(db, user)
-    from waymark import delete_schedule  # type: ignore[import]
-
-    workflow_cls = _workflow_class(request.workflow)
-    if workflow_cls is None:
-        raise HTTPException(status_code=422, detail="unknown workflow")
-    await delete_schedule(workflow_cls, schedule_name=request.schedule_name)
+    await db.conn.execute(
+        "DELETE FROM workflow_schedules WHERE workflow_name = $1 AND schedule_name = $2",
+        request.workflow, request.schedule_name,
+    )
     return {"deleted": True}
 
 

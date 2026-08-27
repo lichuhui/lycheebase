@@ -175,6 +175,18 @@ def create_app() -> AppController:
                     except Exception:
                         pass  # DB 暂不可达时跳过；下次启动再清理
                     await _events.start_postgres_listener(dsn_from_config(get_config()))
+                    # 服务内 cron 调度循环（waymark worker 非常驻；每 30s 扫到期调度）
+                    from lycheebase.services.scheduler import run_due_schedules
+
+                    async def _scheduler_loop() -> None:
+                        while True:
+                            try:
+                                await run_due_schedules()
+                            except Exception:
+                                pass  # DB 瞬断等；下轮再试
+                            await asyncio.sleep(30)
+
+                    asyncio.create_task(_scheduler_loop())
                     _listener_started = True
 
     class _EventListenerMiddleware:
