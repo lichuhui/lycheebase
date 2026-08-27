@@ -1,6 +1,6 @@
 // DAG 工作流编辑器 (ADR-0001..0007)。领域模型 ↔ ReactFlow 转换：
 // domain node {id,action,args,join,run_on_skip} / edge {from,to,condition?}
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     ReactFlow,
     Background,
@@ -12,6 +12,7 @@ import {
     type Connection,
     type Edge as RFEdge,
     type Node as RFNode,
+    type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { apiPost } from "../lib/api";
@@ -126,7 +127,7 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
         setRfEdges((es) => es.filter((e) => e.source !== id && e.target !== id));
     };
 
-    const addAction = (action: string) => {
+    const addAction = (action: string, at?: { x: number; y: number }) => {
         const spec = actions[action];
         const base = action.split("_")[0];
         let id = base;
@@ -138,9 +139,30 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
         const { rfNodes: rn } = toRF({ nodes: [nn], edges: [] });
         setRfNodes((ns) => [
             ...ns,
-            { ...rn[0], position: { x: 120 + Math.random() * 300, y: 120 + Math.random() * 200 } },
+            {
+                ...rn[0],
+                // 面板拖放落点优先；否则随机散布（避免新节点叠在原点）
+                position: at ?? { x: 120 + Math.random() * 300, y: 120 + Math.random() * 200 },
+            },
         ]);
         setGraph((g) => ({ ...g, nodes: [...g.nodes, nn] }));
+    };
+
+    // 面板动作拖放到画布（坐标经 screenToFlowPosition 换算）
+    const rfInstanceRef = useRef<ReactFlowInstance | null>(null);
+    const rfInstance = {
+        screenToFlowPosition: ((p: { x: number; y: number }) =>
+            rfInstanceRef.current?.screenToFlowPosition(p) ?? p) as (p: { x: number; y: number }) => { x: number; y: number },
+    };
+    const onCanvasDragOver = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+    };
+    const onCanvasDrop = (e: React.DragEvent) => {
+        e.preventDefault();
+        const action = e.dataTransfer.getData("application/lycheebase-action");
+        if (!action) return;
+        addAction(action, rfInstance.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
     };
 
     const saveDraft = async () => {
@@ -221,8 +243,13 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
                         <button
                             key={a}
                             type="button"
-                            className="btn btn-ghost btn-xs justify-start w-full rounded-lg font-mono"
+                            draggable
+                            className="btn btn-ghost btn-xs justify-start w-full rounded-lg font-mono cursor-grab"
                             onClick={() => addAction(a)}
+                            onDragStart={(e) => {
+                                e.dataTransfer.setData("application/lycheebase-action", a);
+                                e.dataTransfer.effectAllowed = "move";
+                            }}
                         >
                             + {a}
                         </button>
@@ -233,6 +260,7 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
                     <ReactFlow
                         nodes={rfNodes}
                         edges={rfEdges}
+                        onInit={(i) => { rfInstanceRef.current = i; }}
                         onNodesChange={(c) => { onNodesChange(c); }}
                         onEdgesChange={(c) => { onEdgesChange(c); }}
                         onNodeClick={(_, n) => setSelected({ kind: "node", key: n.id })}
@@ -282,6 +310,7 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
                 </div>
             </div>
         </div>
+
     );
 }
 
