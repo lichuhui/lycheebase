@@ -64,10 +64,36 @@ export function WorkflowGraphView({
   const { rfNodes, rfEdges } = useMemo(() => {
     const { rfNodes: rn, rfEdges: re } = toRF(graph);
     const hasResult = !!result && !error;
+    const res = (result ?? {}) as Record<string, unknown>;
+    // 条件边判定：起点执行→目标执行=passed(绿)，起点执行→目标跳过=not_passed(红虚)，
+    // 起点未执行=unknown(灰)；无条件边同判（正常恒 passed）
+    const statusedEdges: RFEdge[] = re.map((e) => {
+      const cond = !!e.label;
+      const fromRan = hasResult && res[e.source] != null;
+      const toRan = hasResult && res[e.target] != null;
+      const st = error
+        ? "error"
+        : !fromRan
+          ? "unknown"
+          : toRan
+            ? "passed"
+            : "not_passed";
+      const base: RFEdge = { ...e };
+      if (st === "passed" && cond) {
+        base.style = { stroke: "#16a34a", strokeWidth: 2 };
+        base.label = `${e.label} ✓`;
+      } else if (st === "not_passed") {
+        base.style = { stroke: "#ef4444", strokeWidth: 1.5, strokeDasharray: "5 4" };
+        base.label = `${e.label ?? String(e.source) + "→" + String(e.target)} ✗`;
+      } else if (st === "unknown") {
+        base.style = { stroke: "#a1a1aa", opacity: 0.4 };
+      }
+      return base;
+    });
     return {
-      rfEdges: re,
+      rfEdges: statusedEdges,
       rfNodes: rn.map((n) => {
-        const succeeded = hasResult && n.id in (result as Record<string, unknown>);
+        const succeeded = hasResult && (result as Record<string, unknown>)[n.id] != null;
         // 命中 result = succeeded(绿)；图中存在但未命中 = skipped(灰)；有 error = failed(红)
         const style = error
           ? { border: "1.5px solid #ef4444", background: "#fef2f2" }
