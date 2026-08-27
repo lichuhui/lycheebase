@@ -1675,12 +1675,13 @@ async def api_list_workflows(
             "description": r["description"],
             "has_draft": r["draft_graph"] is not None,
             "published_version": r["published_version"],
+            "built_in": False,
         }
         for r in rows
     ]
     built_in = [
         {"id": n, "name": n, "description": None, "has_draft": False,
-         "published_version": 0}
+         "published_version": 0, "built_in": True}
         for n in sorted(WORKFLOW_NAMES)
     ]
     return {"workflows": built_in + custom,
@@ -1894,6 +1895,19 @@ async def api_run_workflow(
     try:
         result = await workflow_cls().run(**request.inputs)
     except Exception as exc:
+        # 失败也落库（failed + error），运行视图据此着色 failed 节点 (ADR-0007 M2)
+        import uuid as _uuid
+        from datetime import datetime, timezone
+        try:
+            await db.conn.execute(
+                "INSERT INTO runner_instances "
+                "(instance_id, entry_node, workflow_name, current_status, created_at, result, error) "
+                "VALUES ($1, $2, $3, 'failed', $4, NULL, $5)",
+                str(_uuid.uuid4()), str(_uuid.uuid4()), name,
+                datetime.now(timezone.utc), str(exc).encode(),
+            )
+        except Exception:
+            pass
         raise HTTPException(status_code=500, detail=f"workflow failed: {exc}") from exc
     # 同步 run 落库实例记录（ADR-0007 里程碑 2 运行视图数据源；
     # waymark 队列 worker 不常驻，异步 requeue 不会产生记录）

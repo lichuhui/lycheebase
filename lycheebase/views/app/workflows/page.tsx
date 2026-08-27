@@ -25,7 +25,7 @@ export default function WorkflowsPage() {
   const { t } = useI18n();
     const [editorName, setEditorName] = useState<string | null>(null);
   const serverState = useServer();
-  type WfItem = { id: string; name: string; description: string | null; has_draft: boolean; published_version: number };
+  type WfItem = { id: string; name: string; description: string | null; has_draft: boolean; published_version: number; built_in?: boolean };
     const [workflows, setWorkflows] = useState<WfItem[]>([]);
   const [curPage, setCurPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -82,6 +82,7 @@ const slice = filtered.slice(start, start + pageSize);
   const [selected, setSelected] = useState<Instance | null>(null);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
 const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } | null>(null);
+  const [selNode, setSelNode] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -209,8 +210,8 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
                         <div className="space-y-2">
               {slice.map((wf) => (
                 <div className="flex items-center justify-between rounded-xl border border-base-300 px-3 py-2" key={wf.name}>
-                  <code className="font-mono text-sm">{wf.name}{wf.has_draft ? <span className="badge badge-warning badge-xs ml-2">draft</span> : null}{wf.published_version > 0 ? <span className="badge badge-ghost badge-xs ml-1">v{wf.published_version}</span> : null}</code>
-                  <div className="flex items-center gap-1.5"><button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => setEditorName(wf.name)}>{t("Edit DAG")}</button><button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => run(wf.name)}>{t("Run once")}</button></div>
+                  <code className="font-mono text-sm">{wf.name}{wf.built_in ? <span className="badge badge-info badge-xs ml-2">built-in</span> : null}{wf.has_draft ? <span className="badge badge-warning badge-xs ml-2">draft</span> : null}{wf.published_version > 0 ? <span className="badge badge-ghost badge-xs ml-1">v{wf.published_version}</span> : null}</code>
+                  <div className="flex items-center gap-1.5">{!wf.built_in ? <button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => setEditorName(wf.name)}>{t("Edit DAG")}</button> : null}<button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => run(wf.name)}>{t("Run once")}</button></div>
                 </div>
               ))}
               {workflows.length === 0 ? (
@@ -328,8 +329,21 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
         {detail && (detail.result || detail.error) && runGraph ? (
           <div className="mb-4">
             <Suspense fallback={<p className="text-sm opacity-60">{t("Loading graph")}…</p>}>
-              <GraphView graph={runGraph as never} result={(detail.result as Record<string, unknown>) ?? undefined} error={(detail.error as string | null) ?? undefined} />
+              <GraphView graph={runGraph as never} result={(detail.result as Record<string, unknown>) ?? undefined} error={(detail.error as string | null) ?? undefined} onNodeClick={setSelNode} />
             </Suspense>
+            {selNode && detail ? (
+              <div className="mt-2 rounded-xl border border-base-300 p-3">
+                <p className="text-xs font-semibold font-mono mb-1">{selNode}</p>
+                <code className="font-mono text-xs break-all whitespace-pre-wrap">
+                  {JSON.stringify(
+                    (detail.result as Record<string, unknown> | null)?.[selNode] ??
+                      (detail.error as string | null) ??
+                      "-",
+                    null, 2,
+                  )}
+                </code>
+              </div>
+            ) : null}
             <div className="mt-1 flex items-center gap-3 text-xs">
               {detail.error ? (
                 <span className="badge badge-error badge-sm">failed</span>

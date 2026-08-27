@@ -37,16 +37,20 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
 
     useEffect(() => {
         (async () => {
-            const detail = await apiPost<{
-                draft_graph: WfGraph | null;
-                published_graph?: WfGraph | null;
-                published_version: number;
-            }>(`/api/v1/workflows/${name}/get`, {});
-            setPublishedVersion(detail.published_version ?? 0);
-            const g: WfGraph =
-                detail.draft_graph ??
-                detail.published_graph ?? { nodes: [], edges: [] };
-            applyGraph(g);
+            try {
+                const detail = await apiPost<{
+                    draft_graph: WfGraph | null;
+                    published_graph?: WfGraph | null;
+                    published_version: number;
+                }>(`/api/v1/workflows/${name}/get`, {});
+                setPublishedVersion(detail.published_version ?? 0);
+                const g: WfGraph =
+                    detail.draft_graph ??
+                    detail.published_graph ?? { nodes: [], edges: [] };
+                applyGraph(g);
+            } catch {
+                setStatus(`{t("Workflow not found — 无 DAG 可编辑")}`);
+            }
         })();
         (async () => {
             const list = await apiPost<{ actions: Record<string, ActionSpec> }>(

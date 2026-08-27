@@ -53,11 +53,13 @@ export function WorkflowGraphView({
   result,
   error,
   height = "h-80",
+  onNodeClick,
 }: {
   graph: WfGraph;
   result?: Record<string, unknown> | null;
   error?: string | null;
   height?: string;
+  onNodeClick?: (id: string) => void;
 }) {
   const { rfNodes, rfEdges } = useMemo(() => {
     const { rfNodes: rn, rfEdges: re } = toRF(graph);
@@ -81,7 +83,7 @@ export function WorkflowGraphView({
 
   return (
     <div className={`${height} w-full rounded-xl border border-base-300`}>
-      <ReactFlow nodes={rfNodes} edges={rfEdges} fitView nodesConnectable={false} nodesDraggable={false} elementsSelectable={false} proOptions={{ hideAttribution: true }}>
+      <ReactFlow nodes={rfNodes} edges={rfEdges} fitView nodesConnectable={false} nodesDraggable={false} elementsSelectable={!!onNodeClick} onNodeClick={onNodeClick ? (_, n) => onNodeClick(n.id) : undefined} proOptions={{ hideAttribution: true }}>
         <Background gap={16} size={1} />
         <Controls showInteractive={false} />
       </ReactFlow>
