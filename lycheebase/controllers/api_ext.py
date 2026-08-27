@@ -2419,6 +2419,8 @@ async def api_ext_workflow_instance_requeue(
     )
     if row is None:
         raise HTTPException(status_code=404, detail="instance not found")
+    from lycheebase.services.automation import load_user_workflows
+    await load_user_workflows(db)  # 自定义工作流类惰性加载（同 run 端点）
     workflow_cls = _workflow_class(row["workflow_name"])
     if workflow_cls is None:
         raise HTTPException(status_code=422, detail="unknown workflow")
