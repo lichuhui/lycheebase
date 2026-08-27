@@ -166,7 +166,7 @@ async def test_bulk_create_throughput(clean_db, client):
     await _signup(client, "perf@example.com")
     collection = await client.post(
         "/api/v1/collections/create",
-        json={"name": "perf", "fields": [{"name": "v", "type": "number"}]},
+        json={"name": "perf", "fields": [{"name": "v", "type": "number"}], "category": "general", "display_name": "perf"},
     )
     cid = collection.json()["id"]
     records = [{"v": i} for i in range(100)]
@@ -187,7 +187,7 @@ async def test_paginated_list_throughput(clean_db, client):
     await _signup(client, "perf2@example.com")
     collection = await client.post(
         "/api/v1/collections/create",
-        json={"name": "perf2", "fields": [{"name": "v", "type": "number"}]},
+        json={"name": "perf2", "fields": [{"name": "v", "type": "number"}], "category": "general", "display_name": "perf2"},
     )
     cid = collection.json()["id"]
     await client.post(

@@ -98,7 +98,7 @@ async def test_sse_create_event_within_1s(clean_db, client):
     )
     collection = await client.post(
         "/api/v1/collections/create",
-        json={"name": "live", "fields": [{"name": "v", "type": "text"}]},
+        json={"name": "live", "fields": [{"name": "v", "type": "text"}], "category": "general", "display_name": "live"},
     )
     cid = collection.json()["id"]
 
@@ -135,7 +135,7 @@ async def test_sse_update_and_delete_events(clean_db, client):
     )
     collection = await client.post(
         "/api/v1/collections/create",
-        json={"name": "live2", "fields": [{"name": "v", "type": "text"}]},
+        json={"name": "live2", "fields": [{"name": "v", "type": "text"}], "category": "general", "display_name": "live2"},
     )
     cid = collection.json()["id"]
     record = await client.post(

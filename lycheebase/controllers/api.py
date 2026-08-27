@@ -60,8 +60,8 @@ class FieldDef(BaseModel):
 
 class CreateCollectionRequest(BaseModel):
     name: str
-    category: str
-    display_name: str
+    category: str = "general"
+    display_name: str | None = None  # UI 与批量导入共用；缺省回退 name
     data_source: str = "user"  # "user" (UI) or "system" (platform-generated); not exposed in the create modal
     fields: list[FieldDef] = PydanticField(default_factory=list)
     description: str | None = None

@@ -157,7 +157,7 @@ async def test_stored_audit_entries_verify(clean_db, client):
     )
     collection = await client.post(
         "/api/v1/collections/create",
-        json={"name": "audited", "fields": [{"name": "x", "type": "text"}]},
+        json={"name": "audited", "fields": [{"name": "x", "type": "text"}], "category": "general", "display_name": "audited"},
     )
     cid = collection.json()["id"]
     record = await client.post(
@@ -189,7 +189,7 @@ async def test_tampering_breaks_checksum(clean_db, client):
     )
     collection = await client.post(
         "/api/v1/collections/create",
-        json={"name": "audited", "fields": [{"name": "x", "type": "text"}]},
+        json={"name": "audited", "fields": [{"name": "x", "type": "text"}], "category": "general", "display_name": "audited"},
     )
     cid = collection.json()["id"]
     await client.post(

@@ -152,20 +152,20 @@ async def test_identifier_whitelist_rejected(clean_db, client):
 
     response = await client.post(
         "/api/v1/collections/create",
-        json={"name": "ok_name", "fields": [{"name": "bad name", "type": "text"}]},
+        json={"name": "ok_name", "fields": [{"name": "bad name", "type": "text"}], "category": "general", "display_name": "ok_name"},
     )
     assert response.status_code == 422
 
     response = await client.post(
         "/api/v1/collections/create",
-        json={"name": "ok_name", "fields": [{"name": "f", "type": "not_a_type"}]},
+        json={"name": "ok_name", "fields": [{"name": "f", "type": "not_a_type"}], "category": "general", "display_name": "ok_name"},
     )
     assert response.status_code == 422
 
     # system column collision
     response = await client.post(
         "/api/v1/collections/create",
-        json={"name": "ok_name", "fields": [{"name": "id", "type": "text"}]},
+        json={"name": "ok_name", "fields": [{"name": "id", "type": "text"}], "category": "general", "display_name": "ok_name"},
     )
     assert response.status_code == 422
 

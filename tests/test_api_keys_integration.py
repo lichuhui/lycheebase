@@ -79,7 +79,7 @@ async def test_accounts_and_api_keys(clean_db, client):
 
     # API key issued once with lb_sk_ prefix, list shows hash-only metadata
     response = await client.post(
-        "/api/v1/api_keys/create", json={"name": "ci", "scopes": ["records:read"]}
+        "/api/v1/api_keys/create", json={"name": "ci", "scopes": ["records:read"], "category": "general", "display_name": "ci"}
     )
     assert response.status_code == 200, response.text
     body = response.json()
@@ -101,7 +101,7 @@ async def test_accounts_and_api_keys(clean_db, client):
 
     # roles: create + list + update permissions + delete
     response = await client.post(
-        "/api/v1/roles/create", json={"name": "editor", "permissions": ["records:write"]}
+        "/api/v1/roles/create", json={"name": "editor", "permissions": ["records:write"], "category": "general", "display_name": "editor"}
     )
     assert response.status_code == 200, response.text
     role_id = response.json()["id"]
@@ -132,7 +132,7 @@ async def test_api_key_reads_without_jwt(clean_db, client):
     )
     response = await client.post(
         "/api/v1/collections/create",
-        json={"name": "telemetry", "fields": [{"name": "value", "type": "number"}]},
+        json={"name": "telemetry", "category": "general", "fields": [{"name": "value", "type": "number"}], "display_name": "telemetry"},
     )
     collection = response.json()
     await client.post(
@@ -140,7 +140,7 @@ async def test_api_key_reads_without_jwt(clean_db, client):
         json={"data": {"value": 42}},
     )
     key = (
-        await client.post("/api/v1/api_keys/create", json={"name": "sensor"})
+        await client.post("/api/v1/api_keys/create", json={"name": "sensor", "category": "general", "display_name": "sensor"})
     ).json()["key"]
 
     # anonymous client with only the API key (no JWT cookie)
@@ -300,7 +300,7 @@ async def test_realtime_event_bus(clean_db, client):
     collection = (
         await client.post(
             "/api/v1/collections/create",
-            json={"name": "ticks", "fields": [{"name": "value", "type": "number"}]},
+            json={"name": "ticks", "fields": [{"name": "value", "type": "number"}], "category": "general", "display_name": "ticks"},
         )
     ).json()
 
@@ -334,11 +334,11 @@ async def test_api_key_writes(clean_db, client):
     collection = (
         await client.post(
             "/api/v1/collections/create",
-            json={"name": "writes", "fields": [{"name": "v", "type": "text"}]},
+            json={"name": "writes", "fields": [{"name": "v", "type": "text"}], "category": "general", "display_name": "writes"},
         )
     ).json()
     key = (
-        await client.post("/api/v1/api_keys/create", json={"name": "writer"})
+        await client.post("/api/v1/api_keys/create", json={"name": "writer", "category": "general", "display_name": "writer"})
     ).json()["key"]
 
     anon = AsyncClient(
