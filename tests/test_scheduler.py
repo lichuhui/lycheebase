@@ -1,13 +1,4 @@
 """服务内 cron 调度器核心逻辑自检：cron 下次触发 + 到期扫描执行。"""
-import os
-
-# 宿主侧连容器 postgres（.env 是容器内网值 5432/5433 映射）
-os.environ.setdefault("POSTGRES_HOST", "127.0.0.1")
-os.environ.setdefault("POSTGRES_PORT", "5433")
-os.environ.setdefault("POSTGRES_USER", "lycheebase")
-os.environ.setdefault("POSTGRES_PASSWORD", "lycheebase")
-os.environ.setdefault("POSTGRES_DB", "lycheebase")
-
 import asyncio
 import json
 import os
@@ -27,8 +18,16 @@ def test_next_run_at() -> None:
     print("cron 触发计算 OK")
 
 
-async def test_due_schedule_executes() -> None:
-    dsn = os.environ.get("SCHEDULER_TEST_DSN", "postgresql://lycheebase:lycheebase@127.0.0.1:5433/lycheebase")
+async def test_due_schedule_executes(monkeypatch) -> None:
+    # 宿主侧连容器 postgres（.env 是容器内网值 5432；monkeypatch 局部还原避免污染全量）
+    from mountaineer import config as _mcfg
+    _mcfg.unregister_config()  # 解除全局 config 锁，允许本测试用容器库 env
+    monkeypatch.setenv("POSTGRES_HOST", "127.0.0.1")
+    monkeypatch.setenv("POSTGRES_PORT", "5433")
+    monkeypatch.setenv("POSTGRES_USER", "lycheebase")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "lycheebase")
+    monkeypatch.setenv("POSTGRES_DB", "lycheebase")
+    dsn = "postgresql://lycheebase:lycheebase@127.0.0.1:5433/lycheebase"
     c = await asyncpg.connect(dsn)
     sid = str(uuid.uuid4())
     try:
@@ -45,6 +44,7 @@ async def test_due_schedule_executes() -> None:
     finally:
         await c.execute("DELETE FROM workflow_schedules WHERE id=$1", sid)
         await c.close()
+        _mcfg.unregister_config()  # 恢复：后续 get_config 按 .env 重建
 
 
 def main() -> None:
