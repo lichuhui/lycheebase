@@ -160,7 +160,20 @@ def create_app() -> AppController:
         nonlocal _listener_started
         if not _listener_started:
             async with _listener_lock:
-                if not _listener_started:
+                    # running 滞留守卫：上次进程中断遗留的 running 实例标记 failed（ADR-0007 M2）
+                    import asyncpg
+                    try:
+                        _rg = await asyncpg.connect(dsn_from_config(get_config()))
+                        try:
+                            await _rg.execute(
+                                "UPDATE runner_instances SET current_status='failed', "
+                                "error='interrupted: server restarted' "
+                                "WHERE current_status='running'",
+                            )
+                        finally:
+                            await _rg.close()
+                    except Exception:
+                        pass  # DB 暂不可达时跳过；下次启动再清理
                     await _events.start_postgres_listener(dsn_from_config(get_config()))
                     _listener_started = True
 
