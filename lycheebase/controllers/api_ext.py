@@ -9,6 +9,7 @@ dependency pipeline as ``api.py`` (``_auth_context`` API-key-or-JWT auth,
 
 import asyncio
 import json
+import asyncpg
 from typing import Any
 
 from ulid import ULID
@@ -2422,17 +2423,52 @@ async def api_ext_workflow_instance_requeue(
     if workflow_cls is None:
         raise HTTPException(status_code=422, detail="unknown workflow")
 
-    from waymark import schedule_workflow  # type: ignore[import]
-
+    # waymark 队列 worker 非常驻（bridge 收队列但无 gRPC worker 消费），
+    # requeue 改为服务内自执行：running 落库 → 后台任务执行 → 终态更新。
+    # 前端据此可轮询 running → completed/failed 过渡（ADR-0007 M2）。
+    import asyncio
+    import json
+    import uuid as _uuid
     from datetime import datetime, timezone
 
-    await schedule_workflow(
-        workflow_cls,
-        schedule_name=f"requeue-{request.instance_id[:8]}",
-        schedule="* * * * *",
-        inputs={"requeue_of": request.instance_id, "at": datetime.now(timezone.utc).isoformat()},
+    from lycheebase.config import get_config
+
+    instance_id = str(_uuid.uuid4())
+    await db.conn.execute(
+        "INSERT INTO runner_instances "
+        "(instance_id, entry_node, workflow_name, current_status, created_at, result, error) "
+        "VALUES ($1, $2, $3, 'running', $4, NULL, NULL)",
+        instance_id, str(_uuid.uuid4()), row["workflow_name"], datetime.now(timezone.utc),
     )
-    return {"queued": True, "instance_id": request.instance_id}
+
+    async def _execute() -> None:
+        cfg = get_config()
+        raw = await asyncpg.connect(
+            host=cfg.POSTGRES_HOST, port=cfg.POSTGRES_PORT, user=cfg.POSTGRES_USER,
+            password=cfg.POSTGRES_PASSWORD, database=cfg.POSTGRES_DB,
+        )
+        try:
+            result = await workflow_cls().run()
+            await raw.execute(
+                "UPDATE runner_instances SET current_status='completed', result=$2, error=NULL "
+                "WHERE instance_id = $1::uuid", instance_id, json.dumps(result).encode(),
+            )
+        except Exception as exc:  # noqa: BLE001
+            try:
+                await raw.execute(
+                    "UPDATE runner_instances SET current_status='failed', result=NULL, error=$2 "
+                    "WHERE instance_id = $1::uuid", instance_id, str(exc).encode(),
+                )
+            except Exception:
+                pass
+        finally:
+            await raw.close()
+
+    try:
+        asyncio.create_task(_execute())
+    except RuntimeError:
+        raise HTTPException(status_code=500, detail="no running event loop") from None
+    return {"queued": True, "instance_id": instance_id}
 
 
 @router.post("/workflows/instances/export")

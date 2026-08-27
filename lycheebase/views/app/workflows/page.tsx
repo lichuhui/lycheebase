@@ -1,6 +1,6 @@
 // Workflows: DAG list + invocation list (M9.5 console: search/status/paging,
 // detail, JSON export, requeue).
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { Pagination } from "../../components/pagination";
@@ -111,15 +111,38 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // running → completed/failed 轮询（requeue 自执行异步路径，ADR-0007 M2）
+  const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  useEffect(() => () => { if (pollTimer.current) clearInterval(pollTimer.current); }, []);
+  const loadDetail = async (instance: Instance) => {
+    const r = await apiPost<{ instance: Record<string, unknown> }>(
+      "/api/v1/workflows/instances/detail",
+      { instance_id: instance.instance_id },
+    );
+    setDetail(r.instance);
+    if ((r.instance as { current_status?: string }).current_status === "running") {
+      if (pollTimer.current) clearInterval(pollTimer.current);
+      pollTimer.current = setInterval(() => {
+        apiPost<{ instance: Record<string, unknown> }>(
+          "/api/v1/workflows/instances/detail",
+          { instance_id: instance.instance_id },
+        ).then((rr) => {
+          setDetail(rr.instance);
+          const st = (rr.instance as { current_status?: string }).current_status;
+          if (st !== "running") {
+            if (pollTimer.current) clearInterval(pollTimer.current);
+            pollTimer.current = null;
+            loadInstances();
+          }
+        }).catch(() => {});
+      }, 3000);
+    }
+  };
   const showDetail = async (instance: Instance) => {
     setSelected(instance);
     setDetail(null);
     try {
-      const r = await apiPost<{ instance: Record<string, unknown> }>(
-        "/api/v1/workflows/instances/detail",
-        { instance_id: instance.instance_id },
-      );
-      setDetail(r.instance);
+      await loadDetail(instance);
       const g = await apiPost<{ draft_graph: unknown; published_graph?: unknown }>(
         `/api/v1/workflows/${instance.workflow_name}/get`, {},
       ).catch(() => null);
