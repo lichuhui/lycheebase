@@ -2355,15 +2355,18 @@ async def api_ext_workflow_instances_list(
     rows = await db.conn.fetch(
         f"SELECT instance_id, workflow_name, current_status, created_at, "
         f"(error IS NOT NULL) AS has_error, "
-        f"(result IS NOT NULL) AS has_result, schedule_id "
+        f"(result IS NOT NULL) AS has_result, schedule_id, inputs "
         f"FROM runner_instances WHERE {' AND '.join(where)} "
         f"ORDER BY created_at DESC LIMIT ${len(params)}",
         *params,
     )
     has_more = len(rows) > request.limit
     rows = rows[: request.limit]
+    items = [dict(r) for r in rows]
+    for it in items:
+        it["inputs"] = _jsonb(it["inputs"] or b"{}")
     return {
-        "instances": [dict(r) for r in rows],
+        "instances": items,
         "next_cursor": rows[-1]["instance_id"] if (has_more and rows) else None,
     }
 

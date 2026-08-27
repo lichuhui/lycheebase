@@ -12,6 +12,7 @@ const GraphView = lazy(() => import("../../components/workflow-graph").then((m) 
 type Instance = {
   instance_id: string;
   workflow_name: string;
+  inputs?: Record<string, unknown>;
   current_status: string;
   created_at: string;
   has_error: boolean;
@@ -280,6 +281,7 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
                     <th>{t("Workflow")}</th>
                     <th>{t("Status")}</th>
                     <th>{t("Created")}</th>
+                    <th>{t("Inputs")}</th>
                     <th>{t("Error")}</th>
                     <th className="w-40"></th>
                   </tr>
@@ -294,6 +296,13 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
                         <Badge kind={STATUS_KIND(inst.current_status)}>{inst.current_status}</Badge>
                       </td>
                       <td className="font-mono text-sm text-base-content/50">{inst.created_at}</td>
+                      <td>
+                        <code className="font-mono text-xs break-all line-clamp-2 max-w-40 block">
+                          {inst.inputs && Object.keys(inst.inputs).length
+                            ? JSON.stringify(inst.inputs)
+                            : <span className="opacity-50">—</span>}
+                        </code>
+                      </td>
                       <td>{inst.has_error ? <Badge kind="warn">{t("error")}</Badge> : "—"}</td>
                       <td>
                         <div className="flex items-center gap-1">
