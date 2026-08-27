@@ -7,6 +7,7 @@ import { Pagination } from "../../components/pagination";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
 const WorkflowEditor = lazy(() => import("../../components/workflow-editor").then((m) => ({ default: m.WorkflowEditor })));
+const GraphView = lazy(() => import("../../components/workflow-graph").then((m) => ({ default: m.WorkflowGraphView })));
 
 type Instance = {
   instance_id: string;
@@ -80,6 +81,7 @@ const slice = filtered.slice(start, start + pageSize);
   };
   const [selected, setSelected] = useState<Instance | null>(null);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
+const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -117,6 +119,10 @@ const slice = filtered.slice(start, start + pageSize);
         { instance_id: instance.instance_id },
       );
       setDetail(r.instance);
+      const g = await apiPost<{ draft_graph: unknown; published_graph?: unknown }>(
+        `/api/v1/workflows/${instance.workflow_name}/get`, {},
+      ).catch(() => null);
+      setRunGraph(((g?.draft_graph ?? g?.published_graph) as never) ?? null);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -319,6 +325,24 @@ const slice = filtered.slice(start, start + pageSize);
         title={selected ? `${t("Instance")} ${selected.instance_id.slice(0, 8)}…` : ""}
         subtitle={selected ? selected.workflow_name : undefined}
       >
+        {detail && (detail.result || detail.error) && runGraph ? (
+          <div className="mb-4">
+            <Suspense fallback={<p className="text-sm opacity-60">{t("Loading graph")}…</p>}>
+              <GraphView graph={runGraph as never} result={(detail.result as Record<string, unknown>) ?? undefined} error={(detail.error as string | null) ?? undefined} />
+            </Suspense>
+            <div className="mt-1 flex items-center gap-3 text-xs">
+              {detail.error ? (
+                <span className="badge badge-error badge-sm">failed</span>
+              ) : (
+                <>
+                  <span className="badge badge-success badge-sm">succeeded</span>
+                  <span className="badge badge-ghost badge-sm">skipped</span>
+                </>
+              )}
+            </div>
+          </div>
+        ) : null}
+
         <div className="overflow-x-auto">
           <table className="table">
             <tbody>

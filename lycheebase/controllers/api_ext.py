@@ -38,7 +38,9 @@ router = APIRouter(prefix="/api/v1", tags=["api-ext"])
 
 
 def _jsonb(value: Any) -> Any:
-    """asyncpg returns jsonb as str; normalize to Python objects."""
+    """asyncpg returns jsonb as str (bytea variant as bytes); normalize to Python objects."""
+    if isinstance(value, bytes):
+        value = value.decode("utf-8", errors="replace")
     if isinstance(value, str):
         try:
             return json.loads(value)
@@ -2392,9 +2394,7 @@ async def api_ext_workflow_instance_detail(
         raise HTTPException(status_code=404, detail="instance not found")
     item = dict(row)
     for key in ("error", "result"):
-        item[key] = (
-            _jsonb(item[key]) if isinstance(item[key], str) else item[key]
-        )
+        item[key] = _jsonb(item[key])
     return {"instance": item}
 
 

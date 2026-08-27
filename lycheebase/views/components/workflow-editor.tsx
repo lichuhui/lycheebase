@@ -16,59 +16,11 @@ import {
 import "@xyflow/react/dist/style.css";
 import { apiPost } from "../lib/api";
 import { useI18n } from "../lib/i18n";
+import { toRF, type WfGraph, type WfNode, type WfEdge } from "./workflow-graph";
 
 type ActionParam = { name: string; required: boolean; default: unknown };
 type ActionSpec = { params: ActionParam[]; output_fields: string[] | null };
-type WfNode = {
-    id: string;
-    action: string;
-    args: Record<string, unknown>;
-    join?: "all" | "any";
-    run_on_skip?: boolean;
-};
-type WfEdge = { from: string; to: string; condition?: string };
-type WfGraph = { nodes: WfNode[]; edges: WfEdge[] };
 type ValidationError = { where: string; id?: string; message: string };
-
-function toRF(graph: WfGraph): { rfNodes: RFNode[]; rfEdges: RFEdge[] } {
-    // 无位置信息的节点按波次自动布点（简单分层）
-    const parents: Record<string, Set<string>> = {};
-    for (const e of graph.edges) {
-        (parents[e.to] ??= new Set()).add(e.from);
-    }
-    const waves: string[][] = [];
-    let placed = new Set<string>();
-    let remaining = graph.nodes.map((n) => n.id);
-    while (remaining.length) {
-        const wave = remaining.filter(
-            (id) => [...(parents[id] ?? [])].every((p) => placed.has(p)),
-        );
-        if (!wave.length) break;
-        waves.push(wave);
-        wave.forEach((id) => placed.add(id));
-        remaining = remaining.filter((id) => !placed.has(id));
-    }
-    const pos: Record<string, { x: number; y: number }> = {};
-    waves.forEach((wave, wi) => {
-        wave.forEach((id, xi) => {
-            pos[id] = { x: 80 + xi * 240, y: 60 + wi * 130 };
-        });
-    });
-    return {
-        rfNodes: graph.nodes.map((n) => ({
-            id: n.id,
-            position: pos[n.id] ?? { x: 80, y: 60 },
-            data: { label: `${n.id}\n${n.action}` },
-        })),
-        rfEdges: graph.edges.map((e, i) => ({
-            id: `e${i}_${e.from}_${e.to}`,
-            source: e.from,
-            target: e.to,
-            animated: !!e.condition,
-            label: e.condition || undefined,
-        })),
-    };
-}
 
 export function WorkflowEditor({ name, onClose }: { name: string; onClose: () => void }) {
     const { t } = useI18n();

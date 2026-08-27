@@ -1895,6 +1895,22 @@ async def api_run_workflow(
         result = await workflow_cls().run(**request.inputs)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"workflow failed: {exc}") from exc
+    # 同步 run 落库实例记录（ADR-0007 里程碑 2 运行视图数据源；
+    # waymark 队列 worker 不常驻，异步 requeue 不会产生记录）
+    import uuid as _uuid
+    from datetime import datetime, timezone
+    try:
+        import logging
+        await db.conn.execute(
+            "INSERT INTO runner_instances "
+            "(instance_id, entry_node, workflow_name, current_status, created_at, result, error) "
+            "VALUES ($1, $2, $3, 'completed', $4, $5, NULL)",
+            str(_uuid.uuid4()), str(_uuid.uuid4()), name,
+            datetime.now(timezone.utc), json.dumps(result).encode(),
+        )
+    except Exception as _exc:
+        import logging as _lg
+        _lg.getLogger("lycheebase.api").warning("record instance failed: %s", _exc)
     return {"workflow": name, "result": result}
 
 
