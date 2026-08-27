@@ -2388,13 +2388,13 @@ async def api_ext_workflow_instance_detail(
     row = await db.conn.fetchrow(
         "SELECT instance_id, workflow_name, current_status, created_at, "
         "entry_node, schedule_id, workflow_version_id, "
-        "error, result FROM runner_instances WHERE instance_id = $1::uuid",
+        "error, result, inputs FROM runner_instances WHERE instance_id = $1::uuid",
         request.instance_id,
     )
     if row is None:
         raise HTTPException(status_code=404, detail="instance not found")
     item = dict(row)
-    for key in ("error", "result"):
+    for key in ("error", "result", "inputs"):
         item[key] = _jsonb(item[key])
     return {"instance": item}
 
@@ -2438,9 +2438,10 @@ async def api_ext_workflow_instance_requeue(
     instance_id = str(_uuid.uuid4())
     await db.conn.execute(
         "INSERT INTO runner_instances "
-        "(instance_id, entry_node, workflow_name, current_status, created_at, result, error) "
-        "VALUES ($1, $2, $3, 'running', $4, NULL, NULL)",
+        "(instance_id, entry_node, workflow_name, current_status, created_at, result, error, inputs) "
+        "VALUES ($1, $2, $3, 'running', $4, NULL, NULL, $5)",
         instance_id, str(_uuid.uuid4()), row["workflow_name"], datetime.now(timezone.utc),
+        json.dumps({}).encode(),  # requeue 自执行无显式输入
     )
 
     async def _execute() -> None:

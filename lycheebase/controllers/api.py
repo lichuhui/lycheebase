@@ -1917,10 +1917,11 @@ async def api_run_workflow(
         import logging
         await db.conn.execute(
             "INSERT INTO runner_instances "
-            "(instance_id, entry_node, workflow_name, current_status, created_at, result, error) "
-            "VALUES ($1, $2, $3, 'completed', $4, $5, NULL)",
+            "(instance_id, entry_node, workflow_name, current_status, created_at, result, error, inputs) "
+            "VALUES ($1, $2, $3, 'completed', $4, $5, NULL, $6)",
             str(_uuid.uuid4()), str(_uuid.uuid4()), name,
             datetime.now(timezone.utc), json.dumps(result).encode(),
+            json.dumps(request.inputs).encode(),
         )
     except Exception as _exc:
         import logging as _lg

@@ -355,16 +355,25 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
               <GraphView graph={runGraph as never} result={(detail.result as Record<string, unknown>) ?? undefined} error={(detail.error as string | null) ?? undefined} onNodeClick={setSelNode} />
             </Suspense>
             {selNode && detail ? (
-              <div className="mt-2 rounded-xl border border-base-300 p-3">
+              <div className="mt-2 rounded-xl border border-base-300 p-3 space-y-2">
                 <p className="text-xs font-semibold font-mono mb-1">{selNode}</p>
-                <code className="font-mono text-xs break-all whitespace-pre-wrap">
-                  {JSON.stringify(
-                    (detail.result as Record<string, unknown> | null)?.[selNode] ??
-                      (detail.error as string | null) ??
-                      "-",
-                    null, 2,
-                  )}
-                </code>
+                <div>
+                  <p className="text-[10px] opacity-50 font-semibold">{t("Inputs")}</p>
+                  <code className="font-mono text-xs break-all whitespace-pre-wrap">
+                    {JSON.stringify((detail.inputs as Record<string, unknown> | null) ?? {}, null, 2)}
+                  </code>
+                </div>
+                <div>
+                  <p className="text-[10px] opacity-50 font-semibold">{t("Output")}</p>
+                  <code className="font-mono text-xs break-all whitespace-pre-wrap">
+                    {JSON.stringify(
+                      (detail.result as Record<string, unknown> | null)?.[selNode] ??
+                        (detail.error as string | null) ??
+                        "-",
+                      null, 2,
+                    )}
+                  </code>
+                </div>
               </div>
             ) : null}
             <div className="mt-1 flex items-center gap-3 text-xs">
