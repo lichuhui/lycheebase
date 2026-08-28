@@ -165,7 +165,15 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
         addAction(action, rfInstance.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
     };
 
-    const saveDraft = async () => {
+    // 自动排版：按 DAG 波次分层重布（与 toRF 布局一致）
+  const autoLayout = () => {
+    const { rfNodes: rn } = toRF(graph);
+    setRfNodes((ns) =>
+      ns.map((n) => ({ ...n, position: rn.find((r) => r.id === n.id)?.position ?? n.position })),
+    );
+  };
+
+  const saveDraft = async () => {
         try {
             await apiPost(`/api/v1/workflows/${name}/draft`, { graph });
             setStatus("草稿已保存");
@@ -225,7 +233,10 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
                 <span className="text-xs opacity-50">v{publishedVersion}</span>
                 <div className="flex-1" />
                 {status && <span className="text-xs text-error">{status}</span>}
-                <button type="button" className="btn btn-ghost btn-sm rounded-xl" onClick={saveDraft}>
+                <button type="button" className="btn btn-ghost btn-sm rounded-xl" onClick={autoLayout}>
+            {t("Auto layout")}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm rounded-xl" onClick={saveDraft}>
                     {t("Save Draft")}
                 </button>
                 <button type="button" className="btn btn-primary btn-sm rounded-xl" onClick={publish}>
