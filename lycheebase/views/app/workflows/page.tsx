@@ -47,7 +47,8 @@ const slice = filtered.slice(start, start + pageSize);
     setTimeout(() => setSpinning(false), 600);
   };
   const [instances, setInstances] = useState<Instance[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [instPage, setInstPage] = useState(1);
+const [instTotal, setInstTotal] = useState(0);
   const [statusFilter, setStatusFilter] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [nName, setNName] = useState("");
@@ -82,14 +83,15 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  const loadInstances = (cursor?: string) => {
-    apiPost<{ instances: Instance[]; next_cursor: string | null }>(
+  const loadInstances = (page = instPage) => {
+    apiPost<{ instances: Instance[]; total: number }>(
       "/api/v1/workflows/instances/list",
-      { status: statusFilter || undefined, cursor: cursor ?? undefined, limit: 25 },
+      { status: statusFilter || undefined, page, limit: 25 },
     )
       .then((r) => {
-        setInstances(cursor ? [...instances, ...r.instances] : r.instances);
-        setNextCursor(r.next_cursor);
+        setInstances(r.instances);
+        setInstTotal(r.total);
+        setInstPage(page);
       })
       .catch((err: Error) => setError(err.message));
   };
@@ -236,17 +238,26 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
               {workflows.length === 0 ? (
                 <p className="text-base-content/50">{t("No workflows registered.")}</p>
               ) : null}
-            </div>
+            
+{/* 工作流列表分页（客户端） */}
+            <Pagination
+              total={filtered.length}
+              page={curPage}
+              pageSize={pageSize}
+              onPageChange={setCurPage}
+              onPageSizeChange={setPageSize}
+            /></div>
           </Card>
 
-          <Card title={`${t("Invocations")} (${instances.length})`}>
+          <Card title={`${t("Invocations")} (${instTotal})`}>
             <div className="mb-4 flex items-center gap-2">
               <select aria-label={t("Invocations")}
                 className="select select-bordered select-sm rounded-xl"
                 value={statusFilter}
                 onChange={(e) => {
                   setStatusFilter(e.target.value);
-                  loadInstances();
+ setInstPage(1);
+ loadInstances(1);
                 }}
               >
                 <option value="">{t("all statuses")}</option>
@@ -326,23 +337,14 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
                 </tbody>
               </table>
             </div>
-                        {/* Pagination */}
-<Pagination
-  total={filtered.length}
-  page={curPage}
-  pageSize={pageSize}
-  onPageChange={setCurPage}
-  onPageSizeChange={setPageSize}
-/>
-
-
-            {nextCursor ? (
-              <div className="mt-4">
-                <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={() => loadInstances(nextCursor)}>
-                  {t("Load more")}
-                </button>
-              </div>
-            ) : null}
+                        {/* 调用记录真分页（offset + total） */}
+            <Pagination
+              total={instTotal}
+              page={instPage}
+              pageSize={25}
+              onPageChange={(p) => loadInstances(p)}
+              onPageSizeChange={() => {}}
+            />
           </Card>
         </div>
       </div>

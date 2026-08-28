@@ -1,4 +1,5 @@
-"""Extended headless BaaS API endpoints (PRD M6: 150+ endpoint target).
+"""Extended headless BaaS API e
+        params.append((request.page - 1) * request.limit)ndpoints (PRD M6: 150+ endpoint target).
 
 Second router mounted alongside ``api.py``: fills the CRUD matrix (get /
 update / delete for every resource) plus record operations (count, get_many,
@@ -2325,7 +2326,7 @@ class InstancesListRequest(BaseModel):
     workflow_name: str | None = None
     status: str | None = None
     limit: int = 50
-    cursor: str | None = None  # instance_id (ULID-time-ordered)
+    page: int = 1 # 1-based offset page（调用记录真分页）
 
 
 class InstanceIdRequest(BaseModel):
@@ -2348,27 +2349,26 @@ async def api_ext_workflow_instances_list(
     if request.status:
         params.append(request.status)
         where.append(f"current_status = ${len(params)}")
-    if request.cursor:
-        params.append(request.cursor)
-        where.append(f"instance_id < ${len(params)}::uuid")
-    params.append(request.limit + 1)
+    total = (
+        await db.conn.fetchrow(
+            f"SELECT COUNT(*) FROM runner_instances WHERE {' AND '.join(where)}",
+            *params,
+        )
+    )["count"]
+    params.append(request.limit)
+    params.append((request.page - 1) * request.limit)
     rows = await db.conn.fetch(
         f"SELECT instance_id, workflow_name, current_status, created_at, "
         f"(error IS NOT NULL) AS has_error, "
         f"(result IS NOT NULL) AS has_result, schedule_id, inputs "
         f"FROM runner_instances WHERE {' AND '.join(where)} "
-        f"ORDER BY created_at DESC LIMIT ${len(params)}",
+        f"ORDER BY created_at DESC LIMIT ${len(params)-1} OFFSET ${len(params)}",
         *params,
     )
-    has_more = len(rows) > request.limit
-    rows = rows[: request.limit]
     items = [dict(r) for r in rows]
     for it in items:
         it["inputs"] = _jsonb(it["inputs"] or b"{}")
-    return {
-        "instances": items,
-        "next_cursor": rows[-1]["instance_id"] if (has_more and rows) else None,
-    }
+    return {"instances": items, "total": total, "page": request.page}
 
 
 @router.post("/workflows/instances/detail")
