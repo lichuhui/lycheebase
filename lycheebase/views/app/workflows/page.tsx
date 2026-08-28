@@ -233,7 +233,7 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
                         <div className="space-y-2">
               {slice.map((wf) => (
                 <div className="flex items-center justify-between rounded-xl border border-base-300 px-3 py-2" key={wf.name}>
-                  {(() => { const Ic = wfIcon(wf.icon); return <Ic size={14} className="text-primary mr-2 shrink-0 inline-block align-[-2px]" />; })()}<div className="flex items-center min-w-0 flex-1">
+                 <div className="flex items-center min-w-0 flex-1">
                     {(() => { const Ic = wfIcon(wf.icon); return <Ic size={14} className="text-primary mr-2 shrink-0" />; })()}
                     <div className="text-left min-w-0">
                       <code className="font-mono text-sm">{wf.name}{wf.built_in ? <span className="badge badge-info badge-xs ml-2">built-in</span> : null}{wf.has_draft ? <span className="badge badge-warning badge-xs ml-2">draft</span> : null}{wf.published_version > 0 ? <span className="badge badge-ghost badge-xs ml-1">v{wf.published_version}</span> : null}</code>
@@ -306,8 +306,9 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
                   {instances.map((inst) => (
                     <tr key={inst.instance_id}>
                       <td>
-                        <code className="font-mono text-sm">{inst.workflow_name}</code>
-                      </td>
+                        <td>
+ {(() => { const Ic = wfIcon(workflows.find((w) => w.name === inst.workflow_name)?.icon); return <Ic size={13} className="text-primary mr-1.5 shrink-0 inline-block align-[-2px]" />; })()}<code className="font-mono text-sm">{inst.workflow_name}</code>
+ </td>          </td>
                       <td>
                         <Badge kind={STATUS_KIND(inst.current_status)}>{inst.current_status}</Badge>
                       </td>
