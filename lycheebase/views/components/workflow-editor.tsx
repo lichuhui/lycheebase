@@ -220,6 +220,7 @@ histRef.current = [];
     setRfNodes(rfNext);
     commit(rfNext, rfEdges);
         setGraph((g) => ({ ...g, nodes: [...g.nodes, nn] }));
+  setSelected({ kind: "node", key: id }); // 新节点自动打开右侧属性面板
     };
 
     // 面板动作拖放到画布（坐标经 screenToFlowPosition 换算）
