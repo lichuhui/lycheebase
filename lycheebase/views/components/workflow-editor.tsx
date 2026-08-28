@@ -124,6 +124,13 @@ histRef.current = [];
     window.addEventListener("pointerup", up, { once: true });
   };
 
+    // 右侧面板选中 ↔ 画布节点选中态同步（ring 高亮）
+  useEffect(() => {
+    setRfNodes((ns) =>
+      ns.map((n) => ({ ...n, selected: selected?.kind === "node" && n.id === selected.key })),
+    );
+  }, [selected]);
+
     // Escape 关闭编辑器（全屏覆盖需键盘逃生）
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -474,14 +481,14 @@ function NodePanel({
                 );
             })}
             <label className="flex items-center gap-2 text-xs">
-                join
+            {t("Join")}:
                 <select
                     className="select select-bordered select-xs rounded-lg"
                     value={node.join ?? "all"}
                     onChange={(e) => onChange({ join: e.target.value as "all" | "any" })}
                 >
-                    <option value="all">all</option>
-                    <option value="any">any</option>
+                    <option value="all">{t("all")}</option>
+                    <option value="any">{t("any")}</option>
                 </select>
             </label>
             <label className="flex items-center gap-2 text-xs">
@@ -491,7 +498,7 @@ function NodePanel({
                     checked={!!node.run_on_skip}
                     onChange={(e) => onChange({ run_on_skip: e.target.checked })}
                 />
-                run_on_skip
+                {t("run_on_skip")}
             </label>
             {errors.map((e) => (
                 <p key={e.message} className="text-xs text-error">{e.message}</p>
