@@ -21,8 +21,23 @@ import { toRF, wfNodeTypes, type WfGraph, type WfNode, type WfEdge } from "./wor
 import { actionIcon } from "./workflow-graph";
 import { Undo2, Redo2, LayoutGrid, Save, Upload, X, Trash2 } from "lucide-react";
 
-type ActionParam = { name: string; required: boolean; default: unknown };
-type ActionSpec = { params: ActionParam[]; output_fields: string[] | null };
+type ActionParam = {
+    name: string;
+    required: boolean;
+    default: unknown;
+    label?: string | null;
+    description?: string | null;
+    placeholder?: string | null;
+    kind?: string | null;
+};
+type ActionSpec = {
+    params: ActionParam[];
+    output_fields: string[] | null;
+    label?: string | null;
+    group?: string | null;
+    description?: string | null;
+    custom?: boolean;
+};
 type ValidationError = { where: string; id?: string; message: string };
 
 export function WorkflowEditor({ name, onClose }: { name: string; onClose: () => void }) {
@@ -338,23 +353,38 @@ histRef.current = [];
                 {/* 左侧：动作面板 */}
                 <div className="w-48 border-e border-base-300 overflow-y-auto p-2 space-y-1 hidden lg:block">
                     <p className="text-xs opacity-50 px-1 pb-1">{t("Actions")}</p>
-        <div className="grid grid-cols-2 gap-1.5 px-0.5">
-          {Object.keys(actions).sort().map((a) => {
-            const Ic = actionIcon(a);
-            return (
-              <button
-                key={a}
-                type="button"
-                title={a}
-                className="flex flex-col items-center gap-1 rounded-lg border border-base-300 bg-base-100 p-2 cursor-grab hover:bg-base-200 active:scale-95 transition"
-                onPointerDown={(e) => startActionDrag(a, e)}
-                onClick={() => { if (!justDragged.current) addAction(a); }}
-              >
-                <Ic size={20} className="text-primary shrink-0" />
-                <span className="text-[9px] font-mono text-base-content/70 truncate w-full text-center leading-tight">{a}</span>
-              </button>
-            );
-          })}
+        <div>
+          {(() => {
+            const groups = new Map<string, string[]>();
+            Object.keys(actions).sort().forEach((a) => {
+              const g = actions[a]?.group || "其他";
+              if (!groups.has(g)) groups.set(g, []);
+              groups.get(g)!.push(a);
+            });
+            return [...groups.entries()].map(([g, names]) => (
+              <div key={g} className="mb-2">
+                <p className="text-[10px] uppercase tracking-wider opacity-50 px-1 pb-1">{g}</p>
+                <div className="grid grid-cols-2 gap-1.5 px-0.5">
+                  {names.map((a) => {
+                    const Ic = actionIcon(a);
+                    return (
+                      <button
+                        key={a}
+                        type="button"
+                        title={actions[a]?.description || a}
+                        className="flex flex-col items-center gap-1 rounded-lg border border-base-300 bg-base-100 p-2 cursor-grab hover:bg-base-200 active:scale-95 transition"
+                        onPointerDown={(e) => startActionDrag(a, e)}
+                        onClick={() => { if (!justDragged.current) addAction(a); }}
+                      >
+                        <Ic size={20} className="text-primary shrink-0" />
+                        <span className="text-[10px] font-medium text-base-content/80 truncate w-full text-center leading-tight">{actions[a]?.label || a}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ));
+          })()}
         </div></div>
                 {/* 画布 */}
                 <div className="flex-1 relative">
@@ -444,10 +474,12 @@ function NodePanel({
                 return (
                     <div key={p.name} className="space-y-0.5">
                         <div className="flex items-center justify-between">
-                            <span className="text-xs font-mono">
-                                {p.name}
+                            <span className="text-xs font-medium">
+                                {p.label || p.name}
                                 {p.required ? <span className="text-error">*</span> : null}
+                                {p.label ? <span className="ml-1 font-mono text-[9px] opacity-50">{p.name}</span> : null}
                             </span>
+                        {p.description ? <p className="text-[9px] opacity-50 leading-tight">{p.description}</p> : null}
                             <details className="dropdown dropdown-end">
                                 <summary className="btn btn-ghost btn-xs">{"{x}"}</summary>
                                 <ul className="dropdown-content menu bg-base-200 rounded-box w-56 max-h-52 overflow-y-auto text-xs z-10">
@@ -463,20 +495,51 @@ function NodePanel({
                                 </ul>
                             </details>
                         </div>
-                        <input
-                            className="input input-bordered input-xs rounded-lg w-full font-mono"
-                            value={
-                                typeof val === "string" ? val : val === undefined ? "" : JSON.stringify(val)
-                            }
-                            onChange={(e) => {
-                                const raw = e.target.value;
-                                let parsed: unknown = raw;
-                                try {
-                                    parsed = JSON.parse(raw);
-                                } catch { /* 保持字符串 */ }
-                                onChange({ args: { ...node.args, [p.name]: parsed } });
-                            }}
-                        />
+                        {p.kind === "boolean" ? (
+                            <input
+                                type="checkbox"
+                                className="checkbox checkbox-sm"
+                                checked={!!val}
+                                onChange={(e) => onChange({ args: {...node.args, [p.name]: e.target.checked } })}
+                            />
+                        ) : p.kind === "number" ? (
+                            <input
+                                type="number"
+                                className="input input-bordered input-sm rounded-lg w-full font-mono"
+                                placeholder={p.placeholder || undefined}
+                                value={typeof val === "number" ? val : ""}
+                                onChange={(e) => onChange({ args: {...node.args, [p.name]: e.target.value === "" ? undefined : Number(e.target.value) } })}
+                            />
+                        ) : p.kind === "json" || p.kind === "text" ? (
+                            <textarea
+                                className="textarea textarea-bordered rounded-lg w-full font-mono text-xs"
+                                rows={p.kind === "json" ? 3 : 2}
+                                placeholder={p.placeholder || undefined}
+                                value={typeof val === "string" ? val : val === undefined || val === null ? "" : JSON.stringify(val)}
+                                onChange={(e) => {
+                                    const raw = e.target.value;
+                                    if (p.kind === "json") {
+                                        let parsed: unknown = raw;
+                                        try { parsed = JSON.parse(raw); } catch { /* 保持字符串 */ }
+                                        onChange({ args: {...node.args, [p.name]: parsed } });
+                                    } else {
+                                        onChange({ args: {...node.args, [p.name]: raw } });
+                                    }
+                                }}
+                            />
+                        ) : (
+                            <input
+                                className="input input-bordered input-sm rounded-lg w-full font-mono"
+                                placeholder={p.placeholder || undefined}
+                                value={typeof val === "string" ? val : val === undefined || val === null ? "" : JSON.stringify(val)}
+                                onChange={(e) => {
+                                    const raw = e.target.value;
+                                    let parsed: unknown = raw;
+                                    try { const j = JSON.parse(raw); if (typeof j !== "string") parsed = j; } catch { /* 保持字符串 */ }
+                                    onChange({ args: {...node.args, [p.name]: parsed } });
+                                }}
+                            />
+                        )}
                     </div>
                 );
             })}

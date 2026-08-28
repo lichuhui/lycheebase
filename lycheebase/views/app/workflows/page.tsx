@@ -56,6 +56,58 @@ const instSizeRef = useRef(20);
   const [createOpen, setCreateOpen] = useState(false);
   const [nName, setNName] = useState("");
   const [nDesc, setNDesc] = useState("");
+
+  // 自定义动作管理（DB 注册，受限模板 sql|http）
+  type CustomAction = {
+    id: string; name: string; label: string | null; description: string | null;
+    icon: string | null; group_name: string; kind: string;
+    definition: { sql?: string; url?: string; write?: boolean; params?: { name: string; label?: string; kind?: string; required?: boolean }[] };
+    enabled: boolean;
+  };
+  const [caOpen, setCaOpen] = useState(false);
+  const [caList, setCaList] = useState<CustomAction[]>([]);
+  const [caName, setCaName] = useState("");
+  const [caLabel, setCaLabel] = useState("");
+  const [caKind, setCaKind] = useState("sql");
+  const [caSql, setCaSql] = useState("");
+  const [caUrl, setCaUrl] = useState("");
+  const [caParams, setCaParams] = useState("");
+  const [caBusy, setCaBusy] = useState(false);
+  const loadCustomActions = () => {
+    apiPost<{ actions: CustomAction[] }>("/api/v1/workflow-actions/list", {})
+      .then((r) => setCaList(r.actions ?? []))
+      .catch((err: Error) => setError(err.message));
+  };
+  const openCaManager = () => { setCaOpen(true); loadCustomActions(); };
+  const createCustomAction = async () => {
+    if (!caName.trim()) return;
+    setCaBusy(true);
+    try {
+      let params: CustomAction["definition"]["params"] = [];
+      if (caParams.trim()) params = JSON.parse(caParams);
+      const definition = caKind === "sql"
+        ? { sql: caSql, write: false, params }
+        : { url: caUrl, method: "GET", send_body: false, params };
+      await apiPost("/api/v1/workflow-actions/create", {
+        name: caName.trim(), label: caLabel.trim() || null, group_name: "自定义",
+        kind: caKind, definition,
+      });
+      setCaName(""); setCaLabel(""); setCaSql(""); setCaUrl(""); setCaParams("");
+      loadCustomActions(); load();
+    } catch (err) { setError((err as Error).message); } finally { setCaBusy(false); }
+  };
+  const removeCustomAction = async (id: string) => {
+    try {
+      await apiPost("/api/v1/workflow-actions/delete", { action_id: id });
+      loadCustomActions(); load();
+    } catch (err) { setError((err as Error).message); }
+  };
+  const toggleCustomAction = async (id: string) => {
+    try {
+      await apiPost("/api/v1/workflow-actions/toggle", { action_id: id });
+      loadCustomActions(); load();
+    } catch (err) { setError((err as Error).message); }
+  };
 const [nIcon, setNIcon] = useState("activity");
 
   const createWorkflow = async () => {
@@ -216,7 +268,10 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
                   <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
                 </svg>
               </button>
-              <button type="button" className="btn btn-primary rounded-xl btn-sm" onClick={() => setCreateOpen(true)}>
+              <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={openCaManager}>
+          {t("Custom actions")}
+        </button>
+        <button type="button" className="btn btn-primary rounded-xl btn-sm" onClick={() => setCreateOpen(true)}>
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                 </svg>
@@ -474,7 +529,68 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
           <p className="text-xs opacity-60">{t("Create the workflow, then arrange its DAG in the editor.")}</p>
         </div>
       </Modal>
-    {editorName ? (
+    
+<Modal open={caOpen} onClose={() => setCaOpen(false)} title={t("Custom actions")} maxW="max-w-3xl">
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="ca-name">{t("Action name")}</Label>
+              <Input id="ca-name" className="input-bordered rounded-xl font-mono" placeholder="daily_digest" value={caName} onChange={(e) => setCaName(e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="ca-label">{t("Label")}</Label>
+              <Input id="ca-label" className="input-bordered rounded-xl" placeholder={t("Display label")} value={caLabel} onChange={(e) => setCaLabel(e.target.value)} />
+            </div>
+          </div>
+          <div>
+            <Label>{t("Kind")}</Label>
+            <select className="select select-bordered rounded-xl w-full" value={caKind} onChange={(e) => setCaKind(e.target.value)}>
+              <option value="sql">SQL</option>
+              <option value="http">HTTP</option>
+            </select>
+          </div>
+          {caKind === "sql" ? (
+            <div>
+              <Label htmlFor="ca-sql">{t("SQL (read-only, :params not supported — use args)")}</Label>
+              <textarea id="ca-sql" className="textarea textarea-bordered rounded-xl w-full font-mono text-xs" rows={4} value={caSql} onChange={(e) => setCaSql(e.target.value)} />
+            </div>
+          ) : (
+            <div>
+              <Label htmlFor="ca-url">{t("URL template")}（{"https://host/path/{param}"}）</Label>
+              <Input id="ca-url" className="input-bordered rounded-xl font-mono" value={caUrl} onChange={(e) => setCaUrl(e.target.value)} />
+            </div>
+          )}
+          <div>
+            <Label htmlFor="ca-params">{t("Params (JSON array)")}</Label>
+            <textarea id="ca-params" className="textarea textarea-bordered rounded-xl w-full font-mono text-xs" rows={3}
+              placeholder='[{"name":"limit","label":"条数","kind":"number","default":10}]'
+              value={caParams} onChange={(e) => setCaParams(e.target.value)} />
+            <p className="text-[10px] opacity-50 mt-1">{t("kind: string | text | number | json | boolean")}</p>
+          </div>
+          <button type="button" className="btn btn-primary btn-sm rounded-xl" disabled={caBusy} onClick={createCustomAction}>
+            {t("Create action")}
+          </button>
+          <div className="space-y-2">
+            {caList.map((ca) => (
+              <div key={ca.id} className="flex items-center justify-between rounded-xl border border-base-300 px-3 py-2 text-left">
+                <div className="min-w-0">
+                  <code className="font-mono text-sm">{ca.name}</code>
+                  {ca.label ? <span className="ml-2 text-xs opacity-60">{ca.label}</span> : null}
+                  <span className="badge badge-ghost badge-xs ml-2">{ca.kind}</span>
+                  {!ca.enabled ? <span className="badge badge-warning badge-xs ml-1">{t("disabled")}</span> : null}
+                  <p className="text-[10px] opacity-50 truncate">{ca.description || ""}</p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => toggleCustomAction(ca.id)}>{ca.enabled ? t("Disable") : t("Enable")}</button>
+                  <button type="button" className="btn btn-ghost btn-sm text-error" onClick={() => removeCustomAction(ca.id)}>{t("Delete")}</button>
+                </div>
+              </div>
+            ))}
+            {caList.length === 0 ? <p className="text-sm opacity-50">{t("No custom actions yet.")}</p> : null}
+          </div>
+        </div>
+      </Modal>
+      {editorName ? (
                 <Suspense fallback={<div className="fixed inset-0 z-[90] bg-base-100 flex items-center justify-center text-sm opacity-60">{t("Loading editor")}…</div>}>
                     <WorkflowEditor name={editorName} onClose={() => { setEditorName(null); refresh(); }} />
                 </Suspense>

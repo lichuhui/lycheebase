@@ -6,6 +6,23 @@ IR; actions are ``@action``-decorated async functions. The worker process
 Under pytest the Waymark in-memory broker executes actions in-process, so
 integration tests need no external bridge/worker.
 
+═══════════════════════════════════════════════════════════════════
+动作编码规范（action authoring spec）— 编辑器面板/参数表单据此自动生成
+═══════════════════════════════════════════════════════════════════
+1. 动作 = 模块级 ``@action`` 装饰的 async 函数；函数名即动作名。
+2. 参数标签：函数对象挂 ``__param_meta__`` = {参数名: {label, description?,
+   placeholder?, kind}}。kind ∈ "string"|"text"|"number"|"json"|"boolean"
+   （缺省 string）。label 显示在表单上方；name 仍以 mono 小字展示。
+3. 动作标签：``__action_meta__`` = {label, group, description?}。
+   group 用于动作面板分组（数据/通知/外部/流程/…）。
+4. 输出类型：返回 TypedDict（ADR-0002 字段级引用校验依据），字段名即
+   下游 ``{node.output.field}`` 引用来源。
+5. 数据库访问：自行 open/close asyncpg 连接（动作运行在请求生命周期外）。
+6. 禁止：eval/exec 用户输入；外呼必须走 SSRF 白名单（见 deliver_webhook）。
+自定义动作（DB 注册，kind=sql|http）由 services/custom_actions.py 按同一
+规范生成等价函数并注入本模块命名空间（无用户代码 exec）。
+
+
 Actions that touch the database open their own connection (workers run
 outside the request lifecycle); ``get_config`` keeps credentials centralized.
 """
@@ -50,6 +67,18 @@ class SendNotificationOutput(TypedDict):
 
 
 class DelayOutput(TypedDict):
+    delayed: float
+
+class DbQueryOneOutput(TypedDict):
+    row: dict[str, Any] | None
+
+class NotifyGroupOutput(TypedDict):
+    notified: int
+
+class HttpRequestJsonOutput(TypedDict):
+    status_code: int
+    data: Any
+
     delayed: float
 
 # Allowlist of webhook delivery targets (defense against SSRF).
@@ -280,3 +309,100 @@ async def delay(seconds: float) -> DelayOutput:
 
     await asyncio.sleep(seconds)
     return {"delayed": seconds}
+
+
+@action
+async def db_query_one(sql: str, params: list | dict | None = None) -> DbQueryOneOutput:
+    """执行只读 SQL 并返回第一行（无行时 row=None）。"""
+    import asyncpg
+    from lycheebase.config import get_config
+    from lycheebase.services.db import dsn_from_config
+    conn = await asyncpg.connect(dsn_from_config(get_config()))
+    try:
+        row = await conn.fetchrow(sql, *(params or []))
+        return {"row": dict(row) if row else None}
+    finally:
+        await conn.close()
+
+
+@action
+async def notify_group(group_name: str, title: str, message: str) -> NotifyGroupOutput:
+    """给指定用户组的全部成员写站内通知，返回通知数。"""
+    import asyncpg
+    from ulid import ULID
+    from lycheebase.config import get_config
+    from lycheebase.services.db import dsn_from_config
+    conn = await asyncpg.connect(dsn_from_config(get_config()))
+    try:
+        rows = await conn.fetch(
+            'SELECT u.id, u.email FROM "user" u '
+            'JOIN user_group_membership m ON m.user_id = u.id '
+            'JOIN "group" g ON g.id = m.group_id WHERE g.name = $1',
+            group_name,
+        )
+        for r in rows:
+            await conn.execute(
+                "INSERT INTO notification (id, user_id, title, message, created_at) "
+                "VALUES ($1, $2, $3, $4, now())",
+                str(ULID()), r["id"], title, message,
+            )
+        return {"notified": len(rows)}
+    finally:
+        await conn.close()
+
+
+@action
+async def http_request_json(
+    url: str, method: str = "GET", body: dict | None = None,
+    headers: dict[str, str] | None = None,
+) -> HttpRequestJsonOutput:
+    """HTTP 请求并自动解析 JSON 响应（data 字段可直接被下游引用）。"""
+    import httpx
+    from lycheebase.workflows import _ALLOWED_WEBHOOK_HOSTS  # 复用 SSRF 白名单
+    from urllib.parse import urlparse
+    host = urlparse(url).hostname or ""
+    if host not in _ALLOWED_WEBHOOK_HOSTS and not host.endswith("." + _ALLOWED_WEBHOOK_HOSTS[0]):
+        raise ValueError(f"host not allowed: {host}")
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.request(method, url, json=body, headers=headers)
+    try:
+        data = resp.json()
+    except Exception:
+        data = None
+    return {"status_code": resp.status_code, "data": data}
+
+
+# ── 动作/参数标签（编辑器面板分组 + 参数表单 label/description/placeholder）──
+# 规范见模块 docstring「动作编码规范」；DB 自定义动作由 custom_actions.py 同构生成
+_ACTION_META = {
+    "log_event": {"label": "写日志", "group": "记录", "description": "记录一条工作流事件日志"},
+    "deliver_webhook": {"label": "推送 Webhook", "group": "外部", "description": "向白名单主机推送 webhook"},
+    "record_delivery_result": {"label": "回写投递结果", "group": "记录", "description": "更新 webhook 投递状态"},
+    "http_request": {"label": "HTTP 请求", "group": "外部", "description": "通用 HTTP 调用"},
+    "http_request_json": {"label": "HTTP 请求(JSON)", "group": "外部", "description": "HTTP 调用并自动解析 JSON 响应"},
+    "db_query": {"label": "SQL 查询", "group": "数据", "description": "执行只读 SQL，返回行数组"},
+    "db_query_one": {"label": "SQL 查询单行", "group": "数据", "description": "执行只读 SQL，返回第一行"},
+    "db_execute": {"label": "SQL 执行", "group": "数据", "description": "执行写操作 SQL"},
+    "send_notification": {"label": "发送通知", "group": "通知", "description": "给单个用户写站内通知"},
+    "notify_group": {"label": "组内群发通知", "group": "通知", "description": "给用户组全部成员发通知"},
+    "delay": {"label": "延时", "group": "流程", "description": "暂停指定秒数"},
+}
+_PARAM_META = {
+    "log_event": {"event": {"label": "事件名", "placeholder": "record.created"}, "payload": {"label": "载荷", "kind": "json"}},
+    "deliver_webhook": {"url": {"label": "目标 URL", "placeholder": "https://hooks.example.com/…"}, "body": {"label": "请求体", "kind": "json"}, "headers": {"label": "请求头", "kind": "json"}},
+    "record_delivery_result": {"delivery_id": {"label": "投递 ID"}, "status": {"label": "状态", "placeholder": "success"}, "response_status": {"label": "响应码", "kind": "number"}, "error": {"label": "错误信息", "kind": "text"}},
+    "http_request": {"url": {"label": "URL"}, "method": {"label": "方法", "placeholder": "GET"}, "headers": {"label": "请求头", "kind": "json"}, "body": {"label": "请求体", "kind": "json"}, "timeout": {"label": "超时(秒)", "kind": "number"}},
+    "http_request_json": {"url": {"label": "URL"}, "method": {"label": "方法", "placeholder": "GET"}, "body": {"label": "请求体", "kind": "json"}, "headers": {"label": "请求头", "kind": "json"}},
+    "db_query": {"sql": {"label": "SQL", "kind": "text", "placeholder": "SELECT * FROM …"}, "params": {"label": "参数", "kind": "json"}},
+    "db_query_one": {"sql": {"label": "SQL", "kind": "text", "placeholder": "SELECT * FROM … LIMIT 1"}, "params": {"label": "参数", "kind": "json"}},
+    "db_execute": {"sql": {"label": "SQL", "kind": "text", "placeholder": "UPDATE … "}, "params": {"label": "参数", "kind": "json"}},
+    "send_notification": {"user_email": {"label": "用户邮箱"}, "title": {"label": "标题"}, "message": {"label": "内容", "kind": "text"}},
+    "notify_group": {"group_name": {"label": "用户组名"}, "title": {"label": "标题"}, "message": {"label": "内容", "kind": "text"}},
+    "delay": {"seconds": {"label": "秒数", "kind": "number", "default": 1}},
+}
+import lycheebase.workflows as _self_mod
+for _name, _meta in _ACTION_META.items():
+    _fn = getattr(_self_mod, _name, None)
+    if _fn is not None:
+        _fn.__action_meta__ = _meta
+        _fn.__param_meta__ = _PARAM_META.get(_name, {})

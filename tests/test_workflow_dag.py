@@ -7,7 +7,8 @@ from lycheebase.services.workflow_dag import (
 
 
 def reg() -> dict:
-    return action_registry()
+    import asyncio
+    return asyncio.run(action_registry())
 
 
 def _g(nodes, edges):

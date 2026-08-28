@@ -49,8 +49,15 @@ def _output_fields(annotation: Any) -> list[str] | None:
     return None  # dict / list[dict[str, Any]] / 缺失
 
 
-def action_registry() -> dict[str, dict[str, Any]]:
-    """@action 函数元数据：{name: {params, output_fields}}。"""
+async def action_registry(db: Any = None) -> dict[str, dict[str, Any]]:
+    """@action 函数元数据：{name: {params, output_fields, label?, group?, ...}}。
+
+    内置：扫描 lycheebase.workflows 的 @action 函数，合并函数对象上的
+    __action_meta__（label/group/description）与 __param_meta__
+    （label/description/placeholder/kind）——见「动作编码规范」。
+    自定义：db 连接传入时合并 workflow_action 表行（kind=sql|http，受限
+    模板执行，无用户代码）。
+    """
     import lycheebase.workflows as wf_mod
 
     reg: dict[str, dict[str, Any]] = {}
@@ -64,16 +71,38 @@ def action_registry() -> dict[str, dict[str, Any]]:
         ):
             continue
         sig = inspect.signature(target)
-        params = [
-            {
-                "name": pname,
-                "required": p.default is inspect.Parameter.empty,
-                "default": None if p.default is inspect.Parameter.empty else p.default,
-            }
-            for pname, p in sig.parameters.items()
-        ]
+        # meta 可挂 wrapper（本模块底部赋值）或原函数（unwrap 后）——两处都查
+        pmeta = getattr(fn, "__param_meta__", None) or getattr(target, "__param_meta__", {}) or {}
+        ameta = getattr(fn, "__action_meta__", None) or getattr(target, "__action_meta__", {}) or {}
+        params = []
+        for pname, p in sig.parameters.items():
+            pm = pmeta.get(pname, {})
+            params.append(
+                {
+                    "name": pname,
+                    "required": p.default is inspect.Parameter.empty,
+                    "default": None if p.default is inspect.Parameter.empty else p.default,
+                    "label": pm.get("label"),
+                    "description": pm.get("description"),
+                    "placeholder": pm.get("placeholder"),
+                    "kind": pm.get("kind", "string"),
+                }
+            )
         ret = get_type_hints(target).get("return")
-        reg[name] = {"params": params, "output_fields": _output_fields(ret)}
+        reg[name] = {
+            "params": params,
+            "output_fields": _output_fields(ret),
+            "label": ameta.get("label"),
+            "group": ameta.get("group", "其他"),
+            "description": ameta.get("description"),
+        }
+    if db is not None:
+        try:
+            from lycheebase.services.custom_actions import merge_custom_actions
+
+            await merge_custom_actions(db, reg)
+        except Exception:  # 自定义动作表不可用时不阻塞内置注册表
+            pass
     return reg
 
 

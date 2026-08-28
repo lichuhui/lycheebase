@@ -1686,7 +1686,7 @@ async def api_list_workflows(
         for n in sorted(WORKFLOW_NAMES)
     ]
     return {"workflows": built_in + custom,
-            "actions": action_registry()}
+            "actions": await action_registry(db)}
 
 
 class CreateWorkflowRequest(BaseModel):
@@ -1725,11 +1725,11 @@ async def api_create_workflow(
     )
     published = 0
     if request.graph:
-        errors = validate_graph(request.graph, action_registry())
+        errors = validate_graph(request.graph, await action_registry(db))
         if errors:
             raise HTTPException(status_code=422,
                                 detail={"errors": errors})
-        compiled = compile_graph(name, request.graph, action_registry())
+        compiled = compile_graph(name, request.graph, await action_registry(db))
         ver = 1
         await db.conn.execute(
             "INSERT INTO workflow_version (id, workflow_id, version, graph, compiled_source) "
@@ -1786,11 +1786,11 @@ async def api_publish_workflow(
         "SELECT id, published_version FROM workflow WHERE name = $1", name)
     if row is None:
         raise HTTPException(status_code=404, detail="workflow not found")
-    errors = validate_graph(request.graph, action_registry())
+    errors = validate_graph(request.graph, await action_registry(db))
     if errors:
         raise HTTPException(status_code=422, detail={"errors": errors})
     try:
-        compiled = compile_graph(name, request.graph, action_registry())
+        compiled = compile_graph(name, request.graph, await action_registry(db))
     except Exception as exc:
         raise HTTPException(status_code=422,
                             detail={"errors": [{"where": "graph", "message": str(exc)}]})

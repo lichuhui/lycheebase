@@ -10,6 +10,7 @@ dependency pipeline as ``api.py`` (``_auth_context`` API-key-or-JWT auth,
 
 import asyncio
 import json
+import re
 import asyncpg
 from typing import Any
 
@@ -2331,6 +2332,140 @@ class InstancesListRequest(BaseModel):
 
 class InstanceIdRequest(BaseModel):
     instance_id: str
+
+
+
+# ── 自定义动作（DB 注册，受限模板 sql|http）────────────────────────
+class WorkflowActionCreateRequest(BaseModel):
+    name: str  # [a-z][a-z0-9_]*，不可与内置动作重名
+    label: str | None = None
+    description: str | None = None
+    icon: str | None = None
+    group_name: str = "自定义"
+    kind: str  # sql | http
+    definition: dict[str, Any]  # sql: {sql, write?, params:[…]}；http: {url, method?, send_body?, params:[…]}
+    enabled: bool = True
+
+
+class WorkflowActionIdRequest(BaseModel):
+    action_id: str
+
+
+def _validate_action_payload(payload: dict[str, Any]) -> str | None:
+    """返回错误信息或 None。参数标签规范与内置动作一致。"""
+    kind = payload.get("kind")
+    if kind not in ("sql", "http"):
+        return "kind must be sql or http"
+    params = payload.get("params") or []
+    names = set()
+    for p in params:
+        pn = p.get("name", "")
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", pn):
+            return f"invalid param name: {pn}"
+        if pn in names:
+            return f"duplicate param: {pn}"
+        names.add(pn)
+        if p.get("kind") not in (None, "string", "text", "number", "json", "boolean"):
+            return f"invalid param kind: {p.get('kind')}"
+    if kind == "sql":
+        if not str(payload.get("sql") or "").strip():
+            return "sql required"
+    else:
+        url = str(payload.get("url") or "")
+        if not url.startswith(("http://", "https://")):
+            return "url must be http(s)"
+    return None
+
+
+@router.post("/workflow-actions/list")
+async def api_ext_workflow_actions_list(
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    await _require_admin(db, user)
+    rows = await db.conn.fetch(
+        "SELECT id, name, label, description, icon, group_name, kind, definition, enabled "
+        "FROM workflow_action ORDER BY name"
+    )
+    items = []
+    for r in rows:
+        d = dict(r)
+        d["definition"] = json.loads(d["definition"]) if isinstance(d["definition"], (str, bytes)) else d["definition"]
+        items.append(d)
+    return {"actions": items}
+
+
+@router.post("/workflow-actions/create")
+async def api_ext_workflow_action_create(
+    request: WorkflowActionCreateRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    """创建并立即注入（sync_custom_actions），无需重启即可在编辑器使用。"""
+    await _require_admin(db, user)
+    from lycheebase.services.automation import WORKFLOW_NAMES
+    from lycheebase.services.custom_actions import sync_custom_actions
+    from lycheebase.services.workflow_dag import action_registry
+
+    name = request.name.strip()
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+        raise HTTPException(status_code=422, detail="name must match [a-z][a-z0-9_]*")
+    if name in WORKFLOW_NAMES or name in await action_registry(db):
+        raise HTTPException(status_code=409, detail="action name already exists")
+    payload = {"kind": request.kind, **request.definition}
+    err = _validate_action_payload(payload)
+    if err:
+        raise HTTPException(status_code=422, detail=err)
+    from ulid import ULID
+
+    await db.conn.execute(
+        "INSERT INTO workflow_action (id, name, label, description, icon, group_name, kind, definition, enabled) "
+        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+        str(ULID()), name, request.label, request.description, request.icon,
+        request.group_name, request.kind, json.dumps(payload, ensure_ascii=False),
+        request.enabled,
+    )
+    count = await sync_custom_actions(db)
+    return {"ok": True, "synced": count}
+
+
+@router.post("/workflow-actions/delete")
+async def api_ext_workflow_action_delete(
+    request: WorkflowActionIdRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    await _require_admin(db, user)
+    row = await db.conn.fetchrow("SELECT name FROM workflow_action WHERE id = $1", request.action_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="action not found")
+    await db.conn.execute("DELETE FROM workflow_action WHERE id = $1", request.action_id)
+    import lycheebase.workflows as wf_mod
+
+    fn = getattr(wf_mod, row["name"], None)
+    if fn is not None and getattr(fn, "__custom_action__", None) is not None:
+        delattr(wf_mod, row["name"])
+    return {"ok": True}
+
+
+@router.post("/workflow-actions/toggle")
+async def api_ext_workflow_action_toggle(
+    request: WorkflowActionIdRequest,
+    user: User = Depends(require_valid_user),
+    db: DBConnection = Depends(DatabaseDependencies.get_db_connection),
+) -> dict[str, Any]:
+    await _require_admin(db, user)
+    row = await db.conn.fetchrow(
+        "UPDATE workflow_action SET enabled = NOT enabled, updated_at = now() "
+        "WHERE id = $1 RETURNING name, enabled",
+        request.action_id,
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="action not found")
+    from lycheebase.services.custom_actions import sync_custom_actions
+
+    await sync_custom_actions(db)
+    return {"ok": True, "enabled": row["enabled"]}
 
 
 @router.post("/workflows/instances/list")
