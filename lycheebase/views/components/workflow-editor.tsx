@@ -18,6 +18,7 @@ import "@xyflow/react/dist/style.css";
 import { apiPost } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { toRF, wfNodeTypes, type WfGraph, type WfNode, type WfEdge } from "./workflow-graph";
+import { actionIcon } from "./workflow-graph";
 import { Undo2, Redo2, LayoutGrid, Save, Upload, X, Trash2 } from "lucide-react";
 
 type ActionParam = { name: string; required: boolean; default: unknown };
@@ -90,6 +91,38 @@ histRef.current = [];
         },
         [],
     );
+
+    // 面板动作拖入画布：pointer 拖放（HTML5 DnD 在画布上不可靠）
+  const justDragged = useRef(false);
+  const startActionDrag = (action: string, e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY;
+    const ghost = document.createElement("div");
+    ghost.textContent = action;
+    ghost.style.cssText = "position:fixed;z-index:99;pointer-events:none;padding:2px 8px;border-radius:8px;background:var(--fallback-b2,#e5e6e6);color:var(--fallback-bc,#1f2937);font:11px ui-monospace,monospace;transform:translate(-50%,-130%);box-shadow:0 2px 8px rgba(0,0,0,.2);";
+    document.body.appendChild(ghost);
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      ghost.style.left = `${ev.clientX}px`;
+      ghost.style.top = `${ev.clientY}px`;
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) moved = true;
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      ghost.remove();
+      if (!moved) return;
+      justDragged.current = true;
+      setTimeout(() => { justDragged.current = false; }, 250);
+      const el = document.elementFromPoint(ev.clientX, ev.clientY);
+      if (el?.closest(".react-flow")) {
+        const pos = rfInstanceRef.current?.screenToFlowPosition({ x: ev.clientX, y: ev.clientY });
+        if (pos) addAction(action, pos);
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up, { once: true });
+  };
 
     // Escape 关闭编辑器（全屏覆盖需键盘逃生）
   useEffect(() => {
@@ -297,22 +330,24 @@ histRef.current = [];
                 {/* 左侧：动作面板 */}
                 <div className="w-48 border-e border-base-300 overflow-y-auto p-2 space-y-1 hidden lg:block">
                     <p className="text-xs opacity-50 px-1 pb-1">{t("Actions")}</p>
-                    {Object.keys(actions).sort().map((a) => (
-                        <button
-                            key={a}
-                            type="button"
-                            draggable
-                            className="btn btn-ghost btn-sm justify-start w-full rounded-lg font-mono cursor-grab"
-                            onClick={() => addAction(a)}
-                            onDragStart={(e) => {
-                                e.dataTransfer.setData("application/lycheebase-action", a);
-                                e.dataTransfer.effectAllowed = "move";
-                            }}
-                        >
-                            + {a}
-                        </button>
-                    ))}
-                </div>
+        <div className="grid grid-cols-2 gap-1.5 px-0.5">
+          {Object.keys(actions).sort().map((a) => {
+            const Ic = actionIcon(a);
+            return (
+              <button
+                key={a}
+                type="button"
+                title={a}
+                className="flex flex-col items-center gap-1 rounded-lg border border-base-300 bg-base-100 p-2 cursor-grab hover:bg-base-200 active:scale-95 transition"
+                onPointerDown={(e) => startActionDrag(a, e)}
+                onClick={() => { if (!justDragged.current) addAction(a); }}
+              >
+                <Ic size={20} className="text-primary shrink-0" />
+                <span className="text-[9px] font-mono text-base-content/70 truncate w-full text-center leading-tight">{a}</span>
+              </button>
+            );
+          })}
+        </div></div>
                 {/* 画布 */}
                 <div className="flex-1 relative">
                     <ReactFlow
