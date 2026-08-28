@@ -1307,8 +1307,14 @@ export function Modal({
   footer?: React.ReactNode;
   maxW?: string;
 }) {
+    useEffect(() => {
+    if (!open) return;
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [open, onClose]);
   return (
-    <dialog className="modal" open={open}>
+    <dialog className="modal" open={open} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}>
       <div className={`modal-box ${maxW} w-11/12 p-0 rounded-2xl`}>
         <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-base-300">
           <div className="w-full pr-4">

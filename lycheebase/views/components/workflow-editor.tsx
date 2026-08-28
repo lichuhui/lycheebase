@@ -18,6 +18,7 @@ import "@xyflow/react/dist/style.css";
 import { apiPost } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { toRF, wfNodeTypes, type WfGraph, type WfNode, type WfEdge } from "./workflow-graph";
+import { Undo2, Redo2, LayoutGrid, Save, Upload, X, Trash2 } from "lucide-react";
 
 type ActionParam = { name: string; required: boolean; default: unknown };
 type ActionSpec = { params: ActionParam[]; output_fields: string[] | null };
@@ -89,6 +90,13 @@ histRef.current = [];
         },
         [],
     );
+
+    // Escape 关闭编辑器（全屏覆盖需键盘逃生）
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [onClose]);
 
     // 撤销/重做：rf 快照历史（结构+位置；ref 存栈避免闭包陷阱）
   const histRef = useRef<{ n: RFNode[]; e: RFEdge[] }[]>([{ n: [], e: [] }]);
@@ -267,34 +275,34 @@ histRef.current = [];
                 <div className="flex-1" />
                 {status && <span className="text-xs text-error">{status}</span>}
                 <button type="button" className="btn btn-ghost btn-sm rounded-xl" onClick={autoLayout}>
-            {t("Auto layout")}
+            <LayoutGrid size={14} className="mr-1" />{t("Auto layout")}
           </button>
           <button type="button" className="btn btn-ghost btn-sm rounded-xl" disabled={hIdxRef.current <= 0} onClick={undo}>
-            {t("Undo")}
+            <Undo2 size={14} className="mr-1" />{t("Undo")}
           </button>
           <button type="button" className="btn btn-ghost btn-sm rounded-xl" disabled={hIdxRef.current >= histRef.current.length - 1} onClick={redo}>
-            {t("Redo")}
+            <Redo2 size={14} className="mr-1" />{t("Redo")}
           </button>
           <button type="button" className="btn btn-ghost btn-sm rounded-xl" onClick={saveDraft}>
-                    {t("Save Draft")}
+                    <Save size={14} className="mr-1" />{t("Save Draft")}
                 </button>
                 <button type="button" className="btn btn-primary btn-sm rounded-xl" onClick={publish}>
-                    {t("Publish")}
+                    <Upload size={14} className="mr-1" />{t("Publish")}
                 </button>
-                <button type="button" className="btn btn-ghost btn-sm btn-square" onClick={onClose}>
-                    ✕
-                </button>
+                <button type="button" className="btn btn-ghost btn-sm btn-square" onClick={onClose} aria-label="Close">
+            <X size={16} />
+          </button>
             </div>
             <div className="flex flex-1 min-h-0">
                 {/* 左侧：动作面板 */}
-                <div className="w-48 border-e border-base-300 overflow-y-auto p-2 space-y-1">
+                <div className="w-48 border-e border-base-300 overflow-y-auto p-2 space-y-1 hidden lg:block">
                     <p className="text-xs opacity-50 px-1 pb-1">{t("Actions")}</p>
                     {Object.keys(actions).sort().map((a) => (
                         <button
                             key={a}
                             type="button"
                             draggable
-                            className="btn btn-ghost btn-xs justify-start w-full rounded-lg font-mono cursor-grab"
+                            className="btn btn-ghost btn-sm justify-start w-full rounded-lg font-mono cursor-grab"
                             onClick={() => addAction(a)}
                             onDragStart={(e) => {
                                 e.dataTransfer.setData("application/lycheebase-action", a);
@@ -327,7 +335,7 @@ histRef.current = [];
                     </ReactFlow>
                 </div>
                 {/* 右侧：属性面板 */}
-                <div className="w-72 border-s border-base-300 overflow-y-auto p-3 space-y-3 text-sm">
+                <div className="w-72 border-s border-base-300 overflow-y-auto p-3 space-y-3 text-sm hidden md:block">
                     {!selNode && !selEdge && (
                         <p className="opacity-50 text-xs">{t("Select a node or edge")}</p>
                     )}
@@ -453,7 +461,7 @@ function NodePanel({
                 <p key={e.message} className="text-xs text-error">{e.message}</p>
             ))}
             <button type="button" className="btn btn-error btn-outline btn-xs rounded-lg" onClick={onDelete}>
-                {t("Delete node")}
+                <Trash2 size={12} className="mr-1" />{t("Delete node")}
             </button>
         </>
     );

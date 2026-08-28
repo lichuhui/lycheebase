@@ -1,11 +1,12 @@
 // Workflows: DAG list + invocation list (M9.5 console: search/status/paging,
 // detail, JSON export, requeue).
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
 import { apiPost } from "../../lib/api";
 import { Pagination } from "../../components/pagination";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
+import { Plus, PenLine, Play, Eye, RotateCcw } from "lucide-react";
 import { WF_ICONS, wfIcon } from "../../components/wf-icons";
 const WorkflowEditor = lazy(() => import("../../components/workflow-editor").then((m) => ({ default: m.WorkflowEditor })));
 const GraphView = lazy(() => import("../../components/workflow-graph").then((m) => ({ default: m.WorkflowGraphView })));
@@ -98,6 +99,7 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
       .catch((err: Error) => setError(err.message));
   };
 
+  const iconMap = useMemo(() => Object.fromEntries(workflows.map((w) => [w.name, w.icon ?? null])), [workflows]);
   const load = () => {
     apiPost<{ workflows: WfItem[] }>("/api/v1/workflows/list", {})
       .then((r) => setWorkflows(r.workflows))
@@ -242,7 +244,7 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">{!wf.built_in ? <button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => setEditorName(wf.name)}>{t("Edit DAG")}</button> : null}<button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => run(wf.name)}>{t("Run once")}</button></div>
+                  <div className="flex items-center gap-1.5 shrink-0">{!wf.built_in ? <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={() => setEditorName(wf.name)}><PenLine size={12} className="mr-1" />{t("Edit DAG")}</button> : null}<button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={() => run(wf.name)}><Play size={12} className="mr-1" />{t("Run once")}</button></div>
  </div>
  ))}
               {workflows.length === 0 ? (
@@ -307,7 +309,7 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
                     <tr key={inst.instance_id}>
                       <td>
                         <td>
- {(() => { const Ic = wfIcon(workflows.find((w) => w.name === inst.workflow_name)?.icon); return <Ic size={13} className="text-primary mr-1.5 shrink-0 inline-block align-[-2px]" />; })()}<code className="font-mono text-sm">{inst.workflow_name}</code>
+ {(() => { const Ic = wfIcon(iconMap[inst.workflow_name]); return <Ic size={13} className="text-primary mr-1.5 shrink-0 inline-block align-[-2px]" />; })()}<code className="font-mono text-sm">{inst.workflow_name}</code>
  </td>          </td>
                       <td>
                         <Badge kind={STATUS_KIND(inst.current_status)}>{inst.current_status}</Badge>
@@ -323,16 +325,16 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
                       <td>{inst.has_error ? <Badge kind="warn">{t("error")}</Badge> : "—"}</td>
                       <td>
                         <div className="flex items-center gap-1">
-                          <button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => showDetail(inst)}>
-                            {t("Detail")}
+                          <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={() => showDetail(inst)}>
+                            <Eye size={12} className="mr-1" />{t("Detail")}
                           </button>
                           <button
                             type="button"
-                            className="btn btn-outline rounded-xl btn-xs"
+                            className="btn btn-outline rounded-xl btn-sm"
                             onClick={() => requeue(inst)}
                             disabled={inst.current_status === "completed"}
-                          >
-                            {t("Requeue")}
+                            >
+                            <RotateCcw size={12} className="mr-1" />{t("Requeue")}
                           </button>
                         </div>
                       </td>

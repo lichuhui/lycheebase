@@ -1,4 +1,4 @@
-// 只读 DAG 运行图 (ADR-0007 里程碑 2)：toRF 布局 + 节点结果着色。
+// 只读 DAG 运行图（状态色用 DESIGN.md 令牌 success-mint/error-coral + alpha 底，暗色友好） (ADR-0007 里程碑 2)：toRF 布局 + 节点结果着色。
 // 同步 run 的 result 为 {节点id: 输出} dict → 命中=succeeded、未命中=skipped。
 import { useMemo, type CSSProperties } from "react";
 import { ReactFlow, Background, Controls, Handle, Position, MarkerType, type Edge as RFEdge, type NodeProps as RFNodeProps, type Node as RFNode } from "@xyflow/react";
@@ -37,7 +37,7 @@ export function WfNodeCard({ data, selected }: RFNodeProps) {
       <Handle
         type="target"
         position={Position.Left}
-        id="in"
+        id="in" aria-label={`${t("Input")} handle`}
         className="h-9! w-4! flex items-center justify-center rounded! bg-primary! border-base-100!"
       >
         <span className="pointer-events-none text-[9px] font-medium leading-none text-white" style={{ writingMode: "vertical-rl" }}>
@@ -47,7 +47,7 @@ export function WfNodeCard({ data, selected }: RFNodeProps) {
       <Handle
         type="source"
         position={Position.Right}
-        id="out"
+        id="out" aria-label={`${t("Output")} handle`}
         className="h-9! w-4! flex items-center justify-center rounded! bg-secondary! border-base-100!"
       >
         <span className="pointer-events-none text-[9px] font-medium leading-none text-white" style={{ writingMode: "vertical-rl" }}>
@@ -139,12 +139,12 @@ export function WorkflowGraphView({
             : "not_passed";
       const base: RFEdge = { ...e };
       if (st === "passed" && cond) {
-        base.style = { stroke: "#16a34a", strokeWidth: 2 };
-        base.markerEnd = { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#16a34a" };
+        base.style = { stroke: "#36d399", strokeWidth: 2 };
+        base.markerEnd = { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#36d399" };
         base.label = `${e.label} ✓`;
       } else if (st === "not_passed") {
-        base.style = { stroke: "#ef4444", strokeWidth: 1.5, strokeDasharray: "5 4" };
-        base.markerEnd = { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#ef4444" };
+        base.style = { stroke: "#f87272", strokeWidth: 1.5, strokeDasharray: "5 4" };
+        base.markerEnd = { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#f87272" };
         base.label = `${e.label ?? String(e.source) + "→" + String(e.target)} ✗`;
       } else if (st === "unknown") {
         base.style = { stroke: "#a1a1aa", opacity: 0.4 };
@@ -157,11 +157,11 @@ export function WorkflowGraphView({
         const succeeded = hasResult && (result as Record<string, unknown>)[n.id] != null;
         // 命中 result = succeeded(绿)；图中存在但未命中 = skipped(灰)；有 error = failed(红)
         const style = error
-          ? { border: "1.5px solid #ef4444", background: "#fef2f2" }
+          ? { border: "1.5px solid #f87272", background: "rgba(248, 114, 114, 0.15)" }
           : succeeded
-            ? { border: "1.5px solid #16a34a", background: "#dcfce7" }
+            ? { border: "1.5px solid #36d399", background: "rgba(54, 211, 153, 0.15)" }
             : hasResult
-              ? { border: "1.5px solid #a1a1aa", background: "#f4f4f5", opacity: 0.7 }
+              ? { border: "1.5px solid #a1a1aa", background: "rgba(148, 163, 184, 0.15)", opacity: 0.7 }
               : {};
         return {...n, data: {...n.data, style } };
       }),
