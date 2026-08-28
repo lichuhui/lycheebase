@@ -49,6 +49,8 @@ const slice = filtered.slice(start, start + pageSize);
   const [instances, setInstances] = useState<Instance[]>([]);
   const [instPage, setInstPage] = useState(1);
 const [instTotal, setInstTotal] = useState(0);
+const [instPageSize, setInstPageSize] = useState(20);
+const instSizeRef = useRef(20);
   const [statusFilter, setStatusFilter] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [nName, setNName] = useState("");
@@ -83,10 +85,10 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  const loadInstances = (page = instPage) => {
+  const loadInstances = (page = instPage, size = instSizeRef.current) => {
     apiPost<{ instances: Instance[]; total: number }>(
       "/api/v1/workflows/instances/list",
-      { status: statusFilter || undefined, page, limit: 25 },
+      { status: statusFilter || undefined, page, limit: size },
     )
       .then((r) => {
         setInstances(r.instances);
@@ -231,10 +233,18 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
                         <div className="space-y-2">
               {slice.map((wf) => (
                 <div className="flex items-center justify-between rounded-xl border border-base-300 px-3 py-2" key={wf.name}>
-                  {(() => { const Ic = wfIcon(wf.icon); return <Ic size={14} className="text-primary mr-2 shrink-0 inline-block align-[-2px]" />; })()}<code className="font-mono text-sm">{wf.name}{wf.built_in ? <span className="badge badge-info badge-xs ml-2">built-in</span> : null}{wf.has_draft ? <span className="badge badge-warning badge-xs ml-2">draft</span> : null}{wf.published_version > 0 ? <span className="badge badge-ghost badge-xs ml-1">v{wf.published_version}</span> : null}</code>
-                  <div className="flex items-center gap-1.5">{!wf.built_in ? <button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => setEditorName(wf.name)}>{t("Edit DAG")}</button> : null}<button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => run(wf.name)}>{t("Run once")}</button></div>
-                </div>
-              ))}
+                  {(() => { const Ic = wfIcon(wf.icon); return <Ic size={14} className="text-primary mr-2 shrink-0 inline-block align-[-2px]" />; })()}<div className="flex items-center min-w-0 flex-1">
+                    {(() => { const Ic = wfIcon(wf.icon); return <Ic size={14} className="text-primary mr-2 shrink-0" />; })()}
+                    <div className="text-left min-w-0">
+                      <code className="font-mono text-sm">{wf.name}{wf.built_in ? <span className="badge badge-info badge-xs ml-2">built-in</span> : null}{wf.has_draft ? <span className="badge badge-warning badge-xs ml-2">draft</span> : null}{wf.published_version > 0 ? <span className="badge badge-ghost badge-xs ml-1">v{wf.published_version}</span> : null}</code>
+                      <p className="text-xs text-base-content/50 truncate text-left">
+                        {wf.description || <span className="opacity-40">—</span>}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">{!wf.built_in ? <button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => setEditorName(wf.name)}>{t("Edit DAG")}</button> : null}<button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => run(wf.name)}>{t("Run once")}</button></div>
+ </div>
+ ))}
               {workflows.length === 0 ? (
                 <p className="text-base-content/50">{t("No workflows registered.")}</p>
               ) : null}
@@ -341,9 +351,12 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
             <Pagination
               total={instTotal}
               page={instPage}
-              pageSize={25}
+              pageSize={instPageSize}
               onPageChange={(p) => loadInstances(p)}
-              onPageSizeChange={() => {}}
+              onPageSizeChange={(n) => {
+                instSizeRef.current = n;
+                setInstPageSize(n);
+              }}
             />
           </Card>
         </div>
