@@ -6,6 +6,7 @@ import { apiPost } from "../../lib/api";
 import { Pagination } from "../../components/pagination";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
+import { WF_ICONS, wfIcon } from "../../components/wf-icons";
 const WorkflowEditor = lazy(() => import("../../components/workflow-editor").then((m) => ({ default: m.WorkflowEditor })));
 const GraphView = lazy(() => import("../../components/workflow-graph").then((m) => ({ default: m.WorkflowGraphView })));
 
@@ -26,7 +27,7 @@ export default function WorkflowsPage() {
   const { t } = useI18n();
     const [editorName, setEditorName] = useState<string | null>(null);
   const serverState = useServer();
-  type WfItem = { id: string; name: string; description: string | null; has_draft: boolean; published_version: number; built_in?: boolean };
+  type WfItem = { id: string; name: string; description: string | null; has_draft: boolean; published_version: number; built_in?: boolean; icon?: string | null };
     const [workflows, setWorkflows] = useState<WfItem[]>([]);
   const [curPage, setCurPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -51,6 +52,7 @@ const slice = filtered.slice(start, start + pageSize);
   const [createOpen, setCreateOpen] = useState(false);
   const [nName, setNName] = useState("");
   const [nDesc, setNDesc] = useState("");
+const [nIcon, setNIcon] = useState("activity");
 
   const createWorkflow = async () => {
     if (!nName.trim()) return;
@@ -59,12 +61,13 @@ const slice = filtered.slice(start, start + pageSize);
       // 紧随其后打开编辑器编排画布
       await apiPost("/api/v1/workflows/create", {
         name: nName.trim(),
-        description: nDesc.trim() || null,
+        description: nDesc.trim() || null, icon: nIcon,
       });
       const createdName = nName.trim();
       setCreateOpen(false);
       setNName("");
       setNDesc("");
+setNIcon("activity");
       setEditorName(createdName);
       load();
       loadInstances();
@@ -226,7 +229,7 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
                         <div className="space-y-2">
               {slice.map((wf) => (
                 <div className="flex items-center justify-between rounded-xl border border-base-300 px-3 py-2" key={wf.name}>
-                  <code className="font-mono text-sm">{wf.name}{wf.built_in ? <span className="badge badge-info badge-xs ml-2">built-in</span> : null}{wf.has_draft ? <span className="badge badge-warning badge-xs ml-2">draft</span> : null}{wf.published_version > 0 ? <span className="badge badge-ghost badge-xs ml-1">v{wf.published_version}</span> : null}</code>
+                  {(() => { const Ic = wfIcon(wf.icon); return <Ic size={14} className="text-primary mr-2 shrink-0 inline-block align-[-2px]" />; })()}<code className="font-mono text-sm">{wf.name}{wf.built_in ? <span className="badge badge-info badge-xs ml-2">built-in</span> : null}{wf.has_draft ? <span className="badge badge-warning badge-xs ml-2">draft</span> : null}{wf.published_version > 0 ? <span className="badge badge-ghost badge-xs ml-1">v{wf.published_version}</span> : null}</code>
                   <div className="flex items-center gap-1.5">{!wf.built_in ? <button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => setEditorName(wf.name)}>{t("Edit DAG")}</button> : null}<button type="button" className="btn btn-outline rounded-xl btn-xs" onClick={() => run(wf.name)}>{t("Run once")}</button></div>
                 </div>
               ))}
@@ -434,6 +437,22 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
             <Label htmlFor="wf-desc">{t("Description")}</Label>
             <Input id="wf-desc" className="input-bordered rounded-xl" value={nDesc} onChange={(e) => setNDesc(e.target.value)} />
           </div>
+<div>
+  <Label>{t("Icon")}</Label>
+  <div className="flex gap-1.5 flex-wrap">
+    {Object.entries(WF_ICONS).map(([key, Ic]) => (
+      <button
+        key={key}
+        type="button"
+        aria-label={key}
+        className={`btn btn-sm btn-square rounded-lg ${nIcon === key ? "btn-primary" : "btn-ghost border border-base-300"}`}
+        onClick={() => setNIcon(key)}
+      >
+        <Ic size={16} />
+      </button>
+    ))}
+  </div>
+</div>
           <p className="text-xs opacity-60">{t("Create the workflow, then arrange its DAG in the editor.")}</p>
         </div>
       </Modal>

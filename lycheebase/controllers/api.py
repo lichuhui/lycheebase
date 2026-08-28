@@ -1665,7 +1665,7 @@ async def api_list_workflows(
 
     _require_account(await _default_account_id(db, user.id))
     rows = await db.conn.fetch(
-        "SELECT w.id, w.name, w.description, w.draft_graph, w.published_version "
+        "SELECT w.id, w.name, w.description, w.icon, w.draft_graph, w.published_version "
         "FROM workflow w ORDER BY w.name"
     )
     custom = [
@@ -1673,6 +1673,7 @@ async def api_list_workflows(
             "id": r["id"],
             "name": r["name"],
             "description": r["description"],
+            "icon": r["icon"],
             "has_draft": r["draft_graph"] is not None,
             "published_version": r["published_version"],
             "built_in": False,
@@ -1691,6 +1692,7 @@ async def api_list_workflows(
 class CreateWorkflowRequest(BaseModel):
     name: str
     description: str | None = None
+    icon: str | None = None
     graph: dict[str, Any] | None = None
 
 
@@ -1718,8 +1720,8 @@ async def api_create_workflow(
 
     wid = str(ULID())
     await db.conn.execute(
-        "INSERT INTO workflow (id, name, description) VALUES ($1, $2, $3)",
-        wid, name, request.description,
+        "INSERT INTO workflow (id, name, description, icon) VALUES ($1, $2, $3, $4)",
+        wid, name, request.description, request.icon,
     )
     published = 0
     if request.graph:

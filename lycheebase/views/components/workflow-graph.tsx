@@ -2,7 +2,7 @@
 // 同步 run 的 result 为 {节点id: 输出} dict → 命中=succeeded、未命中=skipped。
 import { useMemo, type CSSProperties } from "react";
 import { ReactFlow, Background, Controls, Handle, Position, MarkerType, type Edge as RFEdge, type NodeProps as RFNodeProps, type Node as RFNode } from "@xyflow/react";
-import { Activity, Clock, Database, GitBranch, Globe, Mail, Repeat, Sparkles } from "lucide-react";
+import { WF_ICONS } from "./wf-icons";
 import { useI18n } from "../lib/i18n";
 import "@xyflow/react/dist/style.css";
 
@@ -13,14 +13,14 @@ export type WfGraph = { nodes: WfNode[]; edges: WfEdge[] };
 // 动作类型 → 图标（关键词粗匹配，未命中用 Activity）
 export function actionIcon(action: string) {
   const a = action.toLowerCase();
-  if (a.includes("delay") || a.includes("wait") || a.includes("sleep")) return Clock;
-  if (a.includes("db") || a.includes("query") || a.includes("sql")) return Database;
-  if (a.includes("mail") || a.includes("email") || a.includes("notify")) return Mail;
-  if (a.includes("http") || a.includes("webhook") || a.includes("fetch")) return Globe;
-  if (a.includes("branch") || a.includes("condition") || a.includes("if")) return GitBranch;
-  if (a.includes("transform") || a.includes("map")) return Repeat;
-  if (a.includes("summar") || a.includes("ai") || a.includes("llm") || a.includes("gpt")) return Sparkles;
-  return Activity;
+  if (a.includes("delay") || a.includes("wait") || a.includes("sleep")) return WF_ICONS.clock;
+  if (a.includes("db") || a.includes("query") || a.includes("sql")) return WF_ICONS.db;
+  if (a.includes("mail") || a.includes("email") || a.includes("notify")) return WF_ICONS.mail;
+  if (a.includes("http") || a.includes("webhook") || a.includes("fetch")) return WF_ICONS.globe;
+  if (a.includes("branch") || a.includes("condition") || a.includes("if")) return WF_ICONS.branch;
+  if (a.includes("transform") || a.includes("map")) return WF_ICONS.repeat;
+  if (a.includes("summar") || a.includes("ai") || a.includes("llm") || a.includes("gpt")) return WF_ICONS.sparkles;
+  return WF_ICONS.activity;
 }
 
 // DAG 节点卡：输入锚点=左侧(蓝)、输出锚点=右侧(紫)，带标签；状态着色经 data.style
