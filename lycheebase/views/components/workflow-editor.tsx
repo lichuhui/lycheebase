@@ -17,7 +17,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { apiPost } from "../lib/api";
 import { useI18n } from "../lib/i18n";
-import { toRF, type WfGraph, type WfNode, type WfEdge } from "./workflow-graph";
+import { toRF, wfNodeTypes, type WfGraph, type WfNode, type WfEdge } from "./workflow-graph";
 
 type ActionParam = { name: string; required: boolean; default: unknown };
 type ActionSpec = { params: ActionParam[]; output_fields: string[] | null };
@@ -258,6 +258,7 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
                 {/* 画布 */}
                 <div className="flex-1 relative">
                     <ReactFlow
+                            nodeTypes={wfNodeTypes}
                         nodes={rfNodes}
                         edges={rfEdges}
                         onInit={(i) => { rfInstanceRef.current = i; }}

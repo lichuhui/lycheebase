@@ -134,6 +134,8 @@ en: {
     navAutomation: "自动化",
     navSystem: "系统",
     navAccount: "账户",
+    Input: "输入",
+    Output: "输出",
     theme: "主题",
     customization: "自定义",
     fontFamily: "字体",

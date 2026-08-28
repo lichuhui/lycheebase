@@ -1,12 +1,37 @@
 // 只读 DAG 运行图 (ADR-0007 里程碑 2)：toRF 布局 + 节点结果着色。
 // 同步 run 的 result 为 {节点id: 输出} dict → 命中=succeeded、未命中=skipped。
-import { useMemo } from "react";
-import { ReactFlow, Background, Controls, type Edge as RFEdge, type Node as RFNode } from "@xyflow/react";
+import { useMemo, type CSSProperties } from "react";
+import { ReactFlow, Background, Controls, Handle, Position, type Edge as RFEdge, type NodeProps as RFNodeProps, type Node as RFNode } from "@xyflow/react";
+import { useI18n } from "../lib/i18n";
 import "@xyflow/react/dist/style.css";
 
 export type WfNode = { id: string; action: string; args: Record<string, unknown>; join?: "all" | "any"; run_on_skip?: boolean };
 export type WfEdge = { from: string; to: string; condition?: string };
 export type WfGraph = { nodes: WfNode[]; edges: WfEdge[] };
+
+// DAG 节点卡：输入锚点=左侧(蓝)、输出锚点=右侧(紫)，带标签；状态着色经 data.style
+export function WfNodeCard({ data, selected }: RFNodeProps) {
+  const { t } = useI18n();
+  const [id, action] = String((data as { label?: string }).label ?? "").split("\n");
+  return (
+    <div
+      className={`relative rounded-lg border bg-base-100 shadow-sm px-3 py-2 min-w-[150px] ${
+        selected ? "border-primary ring-2 ring-primary/30" : "border-base-300"
+      }`}
+      style={(data as { style?: CSSProperties }).style}
+    >
+      <Handle type="target" position={Position.Left} id="in" className="h-3! w-3! bg-primary! border-base-100!" />
+      <Handle type="source" position={Position.Right} id="out" className="h-3! w-3! bg-secondary! border-base-100!" />
+      <div className="flex justify-between text-[9px] uppercase tracking-wider text-base-content/50">
+        <span>{t("Input")}</span>
+        <span>{t("Output")}</span>
+      </div>
+      <div className="mt-1 text-xs font-semibold leading-tight">{id}</div>
+      {action ? <div className="text-[10px] font-mono text-base-content/60 leading-tight">{action}</div> : null}
+    </div>
+  );
+}
+export const wfNodeTypes = { wf: WfNodeCard };
 
 // 无位置信息的节点按波次自动布点（简单分层）——与编辑器共用同一布局
 export function toRF(graph: WfGraph): { rfNodes: RFNode[]; rfEdges: RFEdge[] } {
@@ -34,6 +59,7 @@ export function toRF(graph: WfGraph): { rfNodes: RFNode[]; rfEdges: RFEdge[] } {
   });
   return {
     rfNodes: graph.nodes.map((n) => ({
+      type: "wf",
       id: n.id,
       position: pos[n.id] ?? { x: 80, y: 60 },
       data: { label: `${n.id}\n${n.action}` },
@@ -102,14 +128,14 @@ export function WorkflowGraphView({
             : hasResult
               ? { border: "1.5px solid #a1a1aa", background: "#f4f4f5", opacity: 0.7 }
               : {};
-        return { ...n, style };
+        return {...n, data: {...n.data, style } };
       }),
     };
   }, [graph, result, error]);
 
   return (
     <div className={`${height} w-full rounded-xl border border-base-300`}>
-      <ReactFlow nodes={rfNodes} edges={rfEdges} fitView nodesConnectable={false} nodesDraggable={false} elementsSelectable={!!onNodeClick} onNodeClick={onNodeClick ? (_, n) => onNodeClick(n.id) : undefined} proOptions={{ hideAttribution: true }}>
+      <ReactFlow nodeTypes={wfNodeTypes} nodes={rfNodes} edges={rfEdges} fitView nodesConnectable={false} nodesDraggable={false} elementsSelectable={!!onNodeClick} onNodeClick={onNodeClick ? (_, n) => onNodeClick(n.id) : undefined} proOptions={{ hideAttribution: true }}>
         <Background gap={16} size={1} />
         <Controls showInteractive={false} />
       </ReactFlow>
