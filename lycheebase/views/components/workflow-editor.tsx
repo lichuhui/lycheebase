@@ -66,6 +66,9 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
         const { rfNodes: rn, rfEdges: re } = toRF(g);
         setRfNodes(rn);
         setRfEdges(re);
+histRef.current = [];
+      hIdxRef.current = -1;
+      commit(rn, re);
     };
 
     const syncFromRF = useCallback(
@@ -87,10 +90,39 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
         [],
     );
 
+    // 撤销/重做：rf 快照历史（结构+位置；ref 存栈避免闭包陷阱）
+  const histRef = useRef<{ n: RFNode[]; e: RFEdge[] }[]>([{ n: [], e: [] }]);
+  const hIdxRef = useRef(0);
+  const [, bumpHist] = useState(0);
+  const commit = (n: RFNode[], e: RFEdge[]) => {
+    histRef.current = [...histRef.current.slice(0, hIdxRef.current + 1), { n, e }];
+    if (histRef.current.length > 50) histRef.current.shift();
+    hIdxRef.current = histRef.current.length - 1;
+    bumpHist((x) => x + 1);
+  };
+  const applySnap = (snap: { n: RFNode[]; e: RFEdge[] }) => {
+    setRfNodes(snap.n);
+    setRfEdges(snap.e);
+    setTimeout(() => syncFromRF(snap.n, snap.e), 0);
+  };
+  const undo = () => {
+    if (hIdxRef.current <= 0) return;
+    hIdxRef.current -= 1;
+    applySnap(histRef.current[hIdxRef.current]);
+    bumpHist((x) => x + 1);
+  };
+  const redo = () => {
+    if (hIdxRef.current >= histRef.current.length - 1) return;
+    hIdxRef.current += 1;
+    applySnap(histRef.current[hIdxRef.current]);
+    bumpHist((x) => x + 1);
+  };
     const onConnect = useCallback(
         (conn: Connection) => {
-            setRfEdges((eds) => addEdge({ ...conn, animated: false }, eds));
-            setTimeout(() => syncFromRF(rfNodes, rfEdges), 0);
+            const next = addEdge({ ...conn, animated: false }, rfEdges);
+    setRfEdges(next);
+    syncFromRF(rfNodes, next);
+    commit(rfNodes, next);
         },
         [rfNodes, rfEdges, setRfEdges, syncFromRF],
     );
@@ -123,8 +155,11 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
             edges: g.edges.filter((e) => e.from !== id && e.to !== id),
         }));
         setSelected(null);
-        setRfNodes((ns) => ns.filter((n) => n.id !== id));
-        setRfEdges((es) => es.filter((e) => e.source !== id && e.target !== id));
+        const nn = rfNodes.filter((n) => n.id !== id);
+    const ne = rfEdges.filter((e) => e.source !== id && e.target !== id);
+    setRfNodes(nn);
+    setRfEdges(ne);
+    commit(nn, ne);
     };
 
     const addAction = (action: string, at?: { x: number; y: number }) => {
@@ -137,14 +172,12 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
         for (const p of spec?.params ?? []) if (!p.required) continue;
         const nn: WfNode = { id, action, args, join: "all", run_on_skip: false };
         const { rfNodes: rn } = toRF({ nodes: [nn], edges: [] });
-        setRfNodes((ns) => [
-            ...ns,
-            {
-                ...rn[0],
-                // 面板拖放落点优先；否则随机散布（避免新节点叠在原点）
-                position: at ?? { x: 120 + Math.random() * 300, y: 120 + Math.random() * 200 },
-            },
-        ]);
+        const rfNext = [...rfNodes, {
+      ...rn[0],
+      position: at ?? { x: 120 + Math.random() * 300, y: 120 + Math.random() * 200 },
+    }  ];
+    setRfNodes(rfNext);
+    commit(rfNext, rfEdges);
         setGraph((g) => ({ ...g, nodes: [...g.nodes, nn] }));
     };
 
@@ -168,9 +201,9 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
     // 自动排版：按 DAG 波次分层重布（与 toRF 布局一致）
   const autoLayout = () => {
     const { rfNodes: rn } = toRF(graph);
-    setRfNodes((ns) =>
-      ns.map((n) => ({ ...n, position: rn.find((r) => r.id === n.id)?.position ?? n.position })),
-    );
+    const nn = rfNodes.map((n) => ({ ...n, position: rn.find((r) => r.id === n.id)?.position ?? n.position }));
+    setRfNodes(nn);
+    commit(nn, rfEdges);
   };
 
   const saveDraft = async () => {
@@ -236,6 +269,12 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
                 <button type="button" className="btn btn-ghost btn-sm rounded-xl" onClick={autoLayout}>
             {t("Auto layout")}
           </button>
+          <button type="button" className="btn btn-ghost btn-sm rounded-xl" disabled={hIdxRef.current <= 0} onClick={undo}>
+            {t("Undo")}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm rounded-xl" disabled={hIdxRef.current >= histRef.current.length - 1} onClick={redo}>
+            {t("Redo")}
+          </button>
           <button type="button" className="btn btn-ghost btn-sm rounded-xl" onClick={saveDraft}>
                     {t("Save Draft")}
                 </button>
@@ -273,6 +312,7 @@ export function WorkflowEditor({ name, onClose }: { name: string; onClose: () =>
                         nodes={rfNodes}
                         edges={rfEdges}
                         onInit={(i) => { rfInstanceRef.current = i; }}
+                        onNodeDragStop={() => commit(rfNodes, rfEdges)}
                         onNodesChange={(c) => { onNodesChange(c); }}
                         onEdgesChange={(c) => { onEdgesChange(c); }}
                         onNodeClick={(_, n) => setSelected({ kind: "node", key: n.id })}

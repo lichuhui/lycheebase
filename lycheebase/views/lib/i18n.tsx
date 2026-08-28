@@ -135,6 +135,8 @@ en: {
     navSystem: "系统",
     navAccount: "账户",
     "Auto layout": "自动排版",
+    Undo: "撤销",
+    Redo: "重做",
     Input: "输入",
     Output: "输出",
     theme: "主题",
