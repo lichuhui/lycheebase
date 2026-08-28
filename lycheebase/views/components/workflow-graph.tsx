@@ -34,12 +34,26 @@ export function WfNodeCard({ data, selected }: RFNodeProps) {
       }`}
       style={(data as { style?: CSSProperties }).style}
     >
-      <Handle type="target" position={Position.Left} id="in" className="h-3! w-3! bg-primary! border-base-100!" />
-      <Handle type="source" position={Position.Right} id="out" className="h-3! w-3! bg-secondary! border-base-100!" />
-      <div className="flex justify-between text-[9px] uppercase tracking-wider text-base-content/50">
-        <span>{t("Input")}</span>
-        <span>{t("Output")}</span>
-      </div>
+      <Handle
+        type="target"
+        position={Position.Left}
+        id="in"
+        className="h-9! w-4! flex items-center justify-center rounded! bg-primary! border-base-100!"
+      >
+        <span className="pointer-events-none text-[9px] font-medium leading-none text-white" style={{ writingMode: "vertical-rl" }}>
+          {t("Input")}
+        </span>
+      </Handle>
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="out"
+        className="h-9! w-4! flex items-center justify-center rounded! bg-secondary! border-base-100!"
+      >
+        <span className="pointer-events-none text-[9px] font-medium leading-none text-white" style={{ writingMode: "vertical-rl" }}>
+          {t("Output")}
+        </span>
+      </Handle>
             <div className="mt-1 flex items-center gap-1 text-[10px] font-mono text-base-content/70 leading-tight">
         {(() => { const Ic = actionIcon(action ?? ""); return <Ic size={12} className="text-primary shrink-0" />; })()}
         <span>{action}</span>
