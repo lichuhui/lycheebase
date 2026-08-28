@@ -259,16 +259,16 @@ const closeSvg = (
 export function TabsBar({ active }: { active: string }) {
   const { t } = useI18n();
   // current 含 query：集合记录页标签按 ?name 区分（每个集合独立标签）
-  const [current, setCurrent] = useState(() =>
-    typeof window !== "undefined" ? location.pathname + location.search : active,
-  );
+const [current, setCurrent] = useState(() =>
+      typeof window !== "undefined" ? location.pathname + location.search : active,
+    );
   useEffect(() => {
     const onPop = () => setCurrent(location.pathname + location.search);
     window.addEventListener("popstate", onPop);
     setCurrent(location.pathname + location.search);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
-  const [tabs, setTabs] = useState<TabItem[]>(() => {
+const [tabs, setTabs] = useState<TabItem[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(TABS_KEY) || "[]");
     } catch {
