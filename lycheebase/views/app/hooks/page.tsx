@@ -60,8 +60,8 @@ const slice = filtered.slice(start, start + pageSize);
     apiPost<{ collections: Collection[] }>("/api/v1/collections/list", {})
       .then((r) => setCollections(r.collections ?? []))
       .catch(() => {});
-    apiPost<{ workflows: string[] }>("/api/v1/workflows/list", {})
-      .then((r) => setWorkflowNames(r.workflows ?? []))
+    apiPost<{ workflows: { name: string }[] }>("/api/v1/workflows/list", {})
+      .then((r) => setWorkflowNames((r.workflows ?? []).map((w) => w.name)))
       .catch(() => {});
   }, []);
 
