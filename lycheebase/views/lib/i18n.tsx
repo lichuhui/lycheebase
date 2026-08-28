@@ -831,9 +831,9 @@ function ssrLocale(): Locale {
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() => {
-    if (typeof window === "undefined") return ssrLocale();
-    const saved = window.localStorage.getItem("lb_locale");
-    return saved === "zh" ? "zh" : "en";
+    // 客户端初始必须与 SSR 同源（SERVER_DATA 的 cookie 值），
+    // 读 localStorage 会造成首帧文本错位 → 全树 hydration mismatch
+    return ssrLocale();
   });
   useEffect(() => {
     const onLocale = (e: Event) => {
