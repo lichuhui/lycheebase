@@ -1,13 +1,27 @@
 // 只读 DAG 运行图 (ADR-0007 里程碑 2)：toRF 布局 + 节点结果着色。
 // 同步 run 的 result 为 {节点id: 输出} dict → 命中=succeeded、未命中=skipped。
 import { useMemo, type CSSProperties } from "react";
-import { ReactFlow, Background, Controls, Handle, Position, type Edge as RFEdge, type NodeProps as RFNodeProps, type Node as RFNode } from "@xyflow/react";
+import { ReactFlow, Background, Controls, Handle, Position, MarkerType, type Edge as RFEdge, type NodeProps as RFNodeProps, type Node as RFNode } from "@xyflow/react";
+import { Activity, Clock, Database, GitBranch, Globe, Mail, Repeat, Sparkles } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import "@xyflow/react/dist/style.css";
 
 export type WfNode = { id: string; action: string; args: Record<string, unknown>; join?: "all" | "any"; run_on_skip?: boolean };
 export type WfEdge = { from: string; to: string; condition?: string };
 export type WfGraph = { nodes: WfNode[]; edges: WfEdge[] };
+
+// 动作类型 → 图标（关键词粗匹配，未命中用 Activity）
+export function actionIcon(action: string) {
+  const a = action.toLowerCase();
+  if (a.includes("delay") || a.includes("wait") || a.includes("sleep")) return Clock;
+  if (a.includes("db") || a.includes("query") || a.includes("sql")) return Database;
+  if (a.includes("mail") || a.includes("email") || a.includes("notify")) return Mail;
+  if (a.includes("http") || a.includes("webhook") || a.includes("fetch")) return Globe;
+  if (a.includes("branch") || a.includes("condition") || a.includes("if")) return GitBranch;
+  if (a.includes("transform") || a.includes("map")) return Repeat;
+  if (a.includes("summar") || a.includes("ai") || a.includes("llm") || a.includes("gpt")) return Sparkles;
+  return Activity;
+}
 
 // DAG 节点卡：输入锚点=左侧(蓝)、输出锚点=右侧(紫)，带标签；状态着色经 data.style
 export function WfNodeCard({ data, selected }: RFNodeProps) {
@@ -26,8 +40,12 @@ export function WfNodeCard({ data, selected }: RFNodeProps) {
         <span>{t("Input")}</span>
         <span>{t("Output")}</span>
       </div>
-      <div className="mt-1 text-xs font-semibold leading-tight">{id}</div>
-      {action ? <div className="text-[10px] font-mono text-base-content/60 leading-tight">{action}</div> : null}
+            <div className="mt-1 flex items-center gap-1 text-[10px] font-mono text-base-content/70 leading-tight">
+        {(() => { const Ic = actionIcon(action ?? ""); return <Ic size={12} className="text-primary shrink-0" />; })()}
+        <span>{action}</span>
+      </div>
+      <div className="mt-0.5 text-center text-xs font-semibold leading-tight">{id}</div>
+
     </div>
   );
 }
@@ -70,6 +88,7 @@ export function toRF(graph: WfGraph): { rfNodes: RFNode[]; rfEdges: RFEdge[] } {
       target: e.to,
       animated: !!e.condition,
       label: e.condition || undefined,
+      markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#a1a1aa" },
     })),
   };
 }
@@ -107,9 +126,11 @@ export function WorkflowGraphView({
       const base: RFEdge = { ...e };
       if (st === "passed" && cond) {
         base.style = { stroke: "#16a34a", strokeWidth: 2 };
+        base.markerEnd = { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#16a34a" };
         base.label = `${e.label} ✓`;
       } else if (st === "not_passed") {
         base.style = { stroke: "#ef4444", strokeWidth: 1.5, strokeDasharray: "5 4" };
+        base.markerEnd = { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#ef4444" };
         base.label = `${e.label ?? String(e.source) + "→" + String(e.target)} ✗`;
       } else if (st === "unknown") {
         base.style = { stroke: "#a1a1aa", opacity: 0.4 };
