@@ -26,7 +26,8 @@ type RecordsTableProps = {
   onSort: (key: string) => void;
   onTogglePin?: (key: string) => void;
   // 选择：none（纯浏览/行点击）/ many（checkbox 多选）
-  selectionMode?: "none" | "many";
+ selectionMode?: "none" | "many"; // showSelectAll=false 隐藏表头全选（保留行多选）
+ showSelectAll?: boolean;
   selectedIds?: Set<string>;
   onToggleOne?: (id: string) => void;
   onToggleAll?: () => void;
@@ -50,7 +51,8 @@ export function RecordsTable({
   orderDir,
   onSort,
   onTogglePin,
-  selectionMode = "none",
+selectionMode = "none",
+ showSelectAll = true,
   selectedIds,
   onToggleOne,
   onToggleAll,
@@ -75,7 +77,7 @@ export function RecordsTable({
         <table className="table">
           <thead>
             <tr>
-              {selectionMode === "many" ? (
+{selectionMode === "many" && showSelectAll ? (
                 <th className="w-10">
                   <input
                     type="checkbox"

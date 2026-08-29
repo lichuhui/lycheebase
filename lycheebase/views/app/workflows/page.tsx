@@ -367,37 +367,37 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
             /></div>
           </Card>
 
-          <Card title={`${t("Invocations")} (${instTotal})`}>
-            <div className="mb-4 flex items-center gap-2">
-              <select aria-label={t("Invocations")}
-                className="select select-bordered select-sm rounded-xl"
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
- setInstPage(1);
- loadInstances(1);
-                }}
-              >
-                <option value="">{t("all statuses")}</option>
-                {["queued", "running", "completed", "failed", "pending"].map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-              <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={() => loadInstances()}>
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
-                </svg>
-                {t("Refresh")}
-              </button>
-              <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={exportJson}>
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
-                </svg>
-                {t("Export JSON")}
-              </button>
-            </div>
+<Card title={`${t("Invocations")} (${instTotal})`}
+  actions={
+    <>
+      <select aria-label={t("Invocations")}
+        className="select select-bordered select-sm rounded-xl"
+        value={statusFilter}
+        onChange={(e) => {
+          setStatusFilter(e.target.value);
+          setInstPage(1);
+          loadInstances(1);
+        }}
+      >
+        <option value="">{t("all statuses")}</option>
+        {["queued", "running", "completed", "failed", "pending"].map((s) => (
+          <option key={s} value={s}>{s}</option>
+        ))}
+      </select>
+      <button type="button" className="btn btn-outline btn-square rounded-xl" title={t("Refresh")} onClick={() => loadInstances()}>
+        <svg className={`w-4 h-4`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+        </svg>
+      </button>
+      <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={exportJson}>
+        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+        </svg>
+        {t("Export JSON")}
+      </button>
+    </>
+  }
+>
 <div className="overflow-x-auto">
 <RecordsTable
   columns={instDisplayCols}
@@ -409,6 +409,7 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
   onSort={() => {}}
   onTogglePin={toggleInstPin}
   selectionMode="many"
+  showSelectAll={false}
   selectedIds={instSel}
   onToggleOne={(id)=>setInstSel(prev=>{const n=new Set(prev); if(n.has(id))n.delete(id); else n.add(id); return n;})}
   onToggleAll={()=>setInstSel(prev=>prev.size===instRecords.length?new Set():new Set(instRecords.map(r=>r.id)))}
@@ -437,16 +438,6 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
 </div>
 {instSel.size > 0 ? (<div className="flex items-center gap-3 mt-3 px-3 py-2 bg-base-200/40 border border-base-200 rounded-xl text-sm"><span className="text-base-content/70">{t("Selected {n} records", { n: instSel.size })}</span><button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setInstSel(new Set())}>{t("Clear selection")}</button></div>):null}
                         {/* 调用记录真分页（offset + total） */}
-            <Pagination
-              total={instTotal}
-              page={instPage}
-              pageSize={instPageSize}
-              onPageChange={(p) => loadInstances(p)}
-              onPageSizeChange={(n) => {
-                instSizeRef.current = n;
-                setInstPageSize(n);
-              }}
-            />
           </Card>
         </div>
       </div>
