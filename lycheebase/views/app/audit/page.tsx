@@ -132,14 +132,7 @@ const slice = sorted.slice(start, start + pageSize);
           </>
         }>
             {filters.length ? (<div className="flex items-center gap-2 flex-wrap mb-3">{filters.map((f)=>{const meta=filterableFields.find(x=>x.key===f.field);const opLabel=OP_LABELS[f.op]??f.op;const val=isNullOp(f.op)?"":f.value;return (<span key={f.id} className="badge badge-outline badge-sm gap-1 px-2.5 py-2 font-mono">{meta?.label??f.field} <span className="text-primary">{opLabel}</span> {val}</span>);})}<button type="button" className="btn btn-ghost btn-xs rounded-lg text-error" onClick={()=>setFilters([])}>{t("Clear filters")}</button></div>):null}
-            <div className="mb-4 flex items-center gap-2">
-              <label className="input input-bordered rounded-xl flex-1 max-w-sm flex items-center gap-2.5">
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-                </svg>
-                <input data-lb-search type="text" className="grow" placeholder={t("Search audit...")} aria-label={t("Search audit...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
-              </label>
-            </div>
+            
             {entries.length > 0 ? (
             <div className="overflow-x-auto">
                 <RecordsTable
