@@ -19,7 +19,7 @@ type RecordsTableProps = {
   columns: RecordsTableColumn[]; // displayCols（pinned 已排最左）
   records: RecordRow[]; // 当前页数据
   total: number; // 总条数
-  formatCell: (value: unknown, type: string) => React.ReactNode;
+  formatCell: (value: unknown, type: string, key?: string, record?: RecordRow) => React.ReactNode;
   // 排序
   orderBy: string;
   orderDir: "asc" | "desc";
@@ -141,7 +141,7 @@ selectionMode = "none",
                 ) : null}
                 {columns.map((c) => (
                   <td key={c.key} className={`${c.pinned ? "lb-col-pin" : ""} font-mono text-sm text-base-content/70 whitespace-nowrap`}>
-                    {formatCell(record[c.key], c.type, c.key)}
+                    {formatCell(record[c.key], c.type, c.key, record)}
                   </td>
                 ))}
                 {renderActions ? <td className="whitespace-nowrap lb-col-actions">{renderActions(record)}</td> : null}
