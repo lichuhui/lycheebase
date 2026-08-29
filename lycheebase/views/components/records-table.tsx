@@ -25,7 +25,7 @@ type RecordsTableProps = {
   orderDir: "asc" | "desc";
   onSort: (key: string) => void;
   onTogglePin?: (key: string) => void;
-  // 选择：none（纯浏览/行点击）/ many（checkbox 多选）
+  // 选择：none（纯浏览）/ many + showSelectAll（多选）；many + !showSelectAll = 不渲染选择列
  selectionMode?: "none" | "many"; // showSelectAll=false 隐藏表头全选（保留行多选）
  showSelectAll?: boolean;
   selectedIds?: Set<string>;
@@ -129,7 +129,7 @@ selectionMode = "none",
                 className={`${selectedIds?.has(record.id) ? "bg-primary/5" : ""} ${onRowClick ? "cursor-pointer" : ""} hover:bg-base-200/70 transition-colors`}
                 onClick={onRowClick ? () => onRowClick(record) : undefined}
               >
-                {selectionMode === "many" ? (
+{selectionMode === "many" && showSelectAll ? (
                   <td>
                     <input
                       type="checkbox"
@@ -149,7 +149,7 @@ selectionMode = "none",
             ))}
             {records.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + (selectionMode === "many" ? 1 : 0) + (renderActions ? 1 : 0)} className="text-center text-base-content/50 py-6">
+    <td colSpan={columns.length + (showSelectAll ? 1 : 0) + (renderActions ? 1 : 0)} className="text-center text-base-content/50 py-6">
                   {t("No records.")}
                 </td>
               </tr>
