@@ -3,6 +3,8 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Card, ConsoleShell, ErrorNote, Input, Label, Modal } from "../../components/ui";
 import { apiPost } from "../../lib/api";
+import { FilterPanel, OP_LABELS, isNullOp, type FilterRow, type FilterField } from "../../components/filters";
+import { RecordsTable } from "../../components/records-table";
 import { Pagination } from "../../components/pagination";
 import { useServer } from "./_server";
 import { useI18n } from "../../lib/i18n";
@@ -34,12 +36,30 @@ export default function WorkflowsPage() {
   const [pageSize, setPageSize] = useState(10);
     const [search, setSearch] = useState("");
   const [spinning, setSpinning] = useState(false);
-  const filtered = workflows.filter((wf) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return wf.name.toLowerCase().includes(q);
-  });
-const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+const [filters, setFilters] = useState<FilterRow[]>([]);
+const [draftFilters, setDraftFilters] = useState<FilterRow[]>([]);
+const [filtersOpen, setFiltersOpen] = useState(false);
+const wfFilterFields: FilterField[] = [
+  { key: "name", label: t("Workflow name"), type: "text" },
+  { key: "description", label: t("Description"), type: "text" },
+];
+const filtered = workflows.filter((wf) => {
+  const q = search.trim().toLowerCase();
+  if (q && !wf.name.toLowerCase().includes(q) && !(wf.description ?? "").toLowerCase().includes(q)) return false;
+  if (filters.length) {
+    return filters.every((f) => {
+      if (!f.field || !f.op) return false;
+      const v = f.field === "name" ? wf.name : (wf.description ?? "");
+      switch (f.op) {
+        case "eq": return String(v) === f.value;
+        case "ne": return String(v) !== f.value;
+        case "ilike": case "like": return String(v).toLowerCase().includes(String(f.value).toLowerCase());
+        case "is_null": return v === null || v === ""; default: return true;
+      }
+    });
+  }
+  return true;
+});
   const start = (curPage - 1) * pageSize;
 const slice = filtered.slice(start, start + pageSize);
   const refresh = () => {
@@ -53,6 +73,32 @@ const [instTotal, setInstTotal] = useState(0);
 const [instPageSize, setInstPageSize] = useState(20);
 const instSizeRef = useRef(20);
   const [statusFilter, setStatusFilter] = useState("");
+
+// 调用记录列设置（pin/hide 持久化，参照 api_keys）
+const INST_COLS = [
+  { key: "workflow_name", label: t("Workflow"), type: "text" },
+  { key: "current_status", label: t("Status"), type: "text" },
+  { key: "created_at", label: t("Created"), type: "datetime" },
+  { key: "inputs", label: t("Inputs"), type: "text" },
+  { key: "has_error", label: t("Error"), type: "text" },
+];
+const loadInstCols = () => { let p: string[]=[]; let h: string[]=[]; try { p=JSON.parse(localStorage.getItem("lb_pin_wfinst") ?? "[]"); h=JSON.parse(localStorage.getItem("lb_hide_wfinst") ?? "[]"); } catch{} return INST_COLS.map((d)=>({key:d.key,label:d.label,type:d.type,visible:!h.includes(d.key),pinned:p.includes(d.key)})); };
+const [instCols,setInstColsState]=useState(loadInstCols);
+useEffect(()=>{ localStorage.setItem("lb_pin_wfinst",JSON.stringify(instCols.filter(c=>c.pinned).map(c=>c.key))); localStorage.setItem("lb_hide_wfinst",JSON.stringify(instCols.filter(c=>!c.visible).map(c=>c.key))); },[instCols]);
+const toggleInstPin=(k:string)=>setInstColsState(cs=>cs.map(c=>c.key===k?{...c,pinned:!c.pinned}:c));
+const toggleInstVisible=(k:string)=>setInstColsState(cs=>cs.map(c=>c.key===k?{...c,visible:!c.visible}:c));
+const instDisplayCols=[...instCols.filter(c=>c.pinned), ...instCols.filter(c=>!c.pinned)].filter(c=>c.visible);
+const [instSel, setInstSel] = useState<Set<string>>(new Set());
+const [instColPanel, setInstColPanel] = useState(false);
+const instRecords = instances.map((i)=>({ ...i, id: i.instance_id }));
+const formatInstCell=(value:unknown,_type:string,key?:string)=>{
+  if(key==="workflow_name") return <span className="font-mono text-sm">{String(value??"")}</span>;
+  if(key==="current_status") return <Badge kind={STATUS_KIND(String(value??""))}>{String(value??"")}</Badge>;
+  if(key==="created_at") return <span className="font-mono text-sm text-base-content/50">{String(value??"")}</span>;
+  if(key==="inputs") return <code className="font-mono text-xs break-all line-clamp-2 max-w-40 block">{value && Object.keys(value as object).length ? JSON.stringify(value) : <span className="opacity-50">—</span>}</code>;
+  if(key==="has_error") return (value as boolean) ? <Badge kind="warn">{t("error")}</Badge> : <span className="opacity-40">—</span>;
+  return <span className="text-sm">{String(value??"")}</span>;
+};
   const [createOpen, setCreateOpen] = useState(false);
   const [nName, setNName] = useState("");
   const [nDesc, setNDesc] = useState("");
@@ -263,6 +309,18 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
         <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6">
           <Card title={`${t("Workflows")} (${workflows.length})`} actions={
             <>
+<label className="input input-bordered rounded-xl flex items-center gap-2.5 w-64 shrink-0">
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-40 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+  <input data-lb-search type="text" className="grow min-w-0" placeholder={t("Search workflows...")} aria-label={t("Search workflows...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
+</label>
+<div className="relative">
+  <button type="button" className={`btn btn-outline rounded-xl ${filters.length ? "btn-neutral" : ""}`} title={t("Filters")} onClick={() => setFiltersOpen(!filtersOpen)}>
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" /></svg>
+    {t("Filters")}
+    {filters.length ? <span className="badge badge-sm">{filters.length}</span> : null}
+  </button>
+  {filtersOpen ? (<FilterPanel fields={wfFilterFields} draft={draftFilters} onChange={setDraftFilters} onApply={(d) => { setFilters([...d]); setFiltersOpen(false); setCurPage(1); }} onCancel={() => setFiltersOpen(false)} />) : null}
+</div>
               <button type="button" className="btn btn-outline btn-square rounded-xl" title={t("Refresh")} onClick={refresh}>
                 <svg className={`w-4 h-4 ${spinning ? "spin-once" : ""}`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
@@ -279,14 +337,7 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
               </button>
             </>
           }>
-            <div className="mb-4 flex items-center gap-2">
-              <label className="input input-bordered rounded-xl flex-1 max-w-sm flex items-center gap-2.5">
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-base-content/40" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-                </svg>
-                <input data-lb-search type="text" className="grow" placeholder={t("Search workflows...")} aria-label={t("Search workflows...")} value={search} onChange={(e) => { setSearch(e.target.value); setCurPage(1); }} />
-              </label>
-            </div>
+{filters.length ? (<div className="flex items-center gap-2 flex-wrap mb-3">{filters.map((f)=>{const meta=wfFilterFields.find(x=>x.key===f.field);const opLabel=OP_LABELS[f.op]??f.op;const val=isNullOp(f.op)?"":f.value;return (<span key={f.id} className="badge badge-outline badge-sm gap-1 px-2.5 py-2 font-mono">{meta?.label??f.field} <span className="text-primary">{opLabel}</span> {val}</span>);})}<button type="button" className="btn btn-ghost btn-xs rounded-lg text-error" onClick={()=>setFilters([])}>{t("Clear filters")}</button></div>):null}
                         <div className="space-y-2">
               {slice.map((wf) => (
                 <div className="flex items-center justify-between rounded-xl border border-base-300 px-3 py-2" key={wf.name}>
@@ -347,64 +398,44 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
                 {t("Export JSON")}
               </button>
             </div>
-            <div className="overflow-x-auto">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>{t("Workflow")}</th>
-                    <th>{t("Status")}</th>
-                    <th>{t("Created")}</th>
-                    <th>{t("Inputs")}</th>
-                    <th>{t("Error")}</th>
-                    <th className="w-40"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {instances.map((inst) => (
-                    <tr key={inst.instance_id}>
-                      <td>
-                        <td>
- {(() => { const Ic = wfIcon(iconMap[inst.workflow_name]); return <Ic size={13} className="text-primary mr-1.5 shrink-0 inline-block align-[-2px]" />; })()}<code className="font-mono text-sm">{inst.workflow_name}</code>
- </td>          </td>
-                      <td>
-                        <Badge kind={STATUS_KIND(inst.current_status)}>{inst.current_status}</Badge>
-                      </td>
-                      <td className="font-mono text-sm text-base-content/50">{inst.created_at}</td>
-                      <td>
-                        <code className="font-mono text-xs break-all line-clamp-2 max-w-40 block">
-                          {inst.inputs && Object.keys(inst.inputs).length
-                            ? JSON.stringify(inst.inputs)
-                            : <span className="opacity-50">—</span>}
-                        </code>
-                      </td>
-                      <td>{inst.has_error ? <Badge kind="warn">{t("error")}</Badge> : "—"}</td>
-                      <td>
-                        <div className="flex items-center gap-1">
-                          <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={() => showDetail(inst)}>
-                            <Eye size={12} className="mr-1" />{t("Detail")}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-outline rounded-xl btn-sm"
-                            onClick={() => requeue(inst)}
-                            disabled={inst.current_status === "completed"}
-                            >
-                            <RotateCcw size={12} className="mr-1" />{t("Requeue")}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {instances.length === 0 ? (
-                    <tr>
-                      <td className="text-base-content/50" colSpan={5}>
-                        {t("No invocations yet.")}
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
+<div className="overflow-x-auto">
+<RecordsTable
+  columns={instDisplayCols}
+  records={instRecords}
+  total={instTotal}
+  formatCell={formatInstCell}
+  orderBy=""
+  orderDir="asc"
+  onSort={() => {}}
+  onTogglePin={toggleInstPin}
+  selectionMode="many"
+  selectedIds={instSel}
+  onToggleOne={(id)=>setInstSel(prev=>{const n=new Set(prev); if(n.has(id))n.delete(id); else n.add(id); return n;})}
+  onToggleAll={()=>setInstSel(prev=>prev.size===instRecords.length?new Set():new Set(instRecords.map(r=>r.id)))}
+  renderActions={(rec:any)=>(
+    <div className="flex items-center gap-1">
+      <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={() => showDetail(rec)}>
+        <Eye size={12} className="mr-1" />{t("Detail")}
+      </button>
+      <button type="button" className="btn btn-outline rounded-xl btn-sm" onClick={() => requeue(rec)} disabled={rec.current_status === "completed"}>
+        <RotateCcw size={12} className="mr-1" />{t("Requeue")}
+      </button>
+    </div>
+  )}
+  renderActionsHeader={() => (
+    <div className="flex items-center justify-end gap-1.5">{t("Actions")}
+      <button type="button" className="btn btn-ghost btn-xs btn-square" title={t("Column display")} onClick={() => setInstColPanel(true)}>
+        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 4.5v15m6-15v15M3 4.5h18M3 19.5h18" /></svg>
+      </button>
+    </div>
+  )}
+  page={instPage}
+  pageSize={instPageSize}
+  onPageChange={(pg) => loadInstances(pg)}
+  onPageSizeChange={(n) => { instSizeRef.current = n; setInstPageSize(n); }}
+/>
+</div>
+{instSel.size > 0 ? (<div className="flex items-center gap-3 mt-3 px-3 py-2 bg-base-200/40 border border-base-200 rounded-xl text-sm"><span className="text-base-content/70">{t("Selected {n} records", { n: instSel.size })}</span><button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setInstSel(new Set())}>{t("Clear selection")}</button></div>):null}
                         {/* 调用记录真分页（offset + total） */}
             <Pagination
               total={instTotal}
@@ -485,6 +516,9 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
           </table>
         </div>
       </Modal>
+<Modal open={instColPanel} onClose={() => setInstColPanel(false)} title={t("Column display")} footer={null}>
+  <div className="grid grid-cols-2 gap-x-4 max-h-[70vh] overflow-y-auto">{instCols.map((c)=>(<div key={c.key} className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-base-200/60"><input type="checkbox" className="checkbox checkbox-sm" aria-label={c.label} checked={c.visible} onChange={()=>toggleInstVisible(c.key)} /><span className="flex-1 text-sm truncate">{c.label}</span>{c.pinned?<span className="badge badge-xs badge-primary">{t("Pinned")}</span>:null}</div>))}</div>
+</Modal>
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
