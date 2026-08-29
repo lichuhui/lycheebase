@@ -91,10 +91,12 @@ const instDisplayCols=[...instCols.filter(c=>c.pinned), ...instCols.filter(c=>!c
 const [instSel, setInstSel] = useState<Set<string>>(new Set());
 const [instColPanel, setInstColPanel] = useState(false);
 const instRecords = instances.map((i)=>({ ...i, id: i.instance_id }));
+const pad2=(n:number)=>String(n).padStart(2,"0");
+const fmtDT=(s:string)=>{const d=new Date(s); return Number.isNaN(d.getTime())?s:`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;};
 const formatInstCell=(value:unknown,_type:string,key?:string)=>{
-  if(key==="workflow_name") return <span className="font-mono text-sm">{String(value??"")}</span>;
+  if(key==="workflow_name"){ const Ic=wfIcon(iconMap[String(value??"")]); return <span className="inline-flex items-center gap-1.5 font-mono text-sm"><Ic size={13} className="text-primary shrink-0" />{String(value??"")}</span>; }
   if(key==="current_status") return <Badge kind={STATUS_KIND(String(value??""))}>{String(value??"")}</Badge>;
-  if(key==="created_at") return <span className="font-mono text-sm text-base-content/50">{String(value??"")}</span>;
+  if(key==="created_at") return <span className="font-mono text-sm text-base-content/50 whitespace-nowrap">{fmtDT(String(value??""))}</span>;
   if(key==="inputs") return <code className="font-mono text-xs break-all line-clamp-2 max-w-40 block">{value && Object.keys(value as object).length ? JSON.stringify(value) : <span className="opacity-50">—</span>}</code>;
   if(key==="has_error") return (value as boolean) ? <Badge kind="warn">{t("error")}</Badge> : <span className="opacity-40">—</span>;
   return <span className="text-sm">{String(value??"")}</span>;
