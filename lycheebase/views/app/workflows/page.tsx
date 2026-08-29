@@ -72,7 +72,16 @@ const slice = filtered.slice(start, start + pageSize);
 const [instTotal, setInstTotal] = useState(0);
 const [instPageSize, setInstPageSize] = useState(20);
 const instSizeRef = useRef(20);
-  const [statusFilter, setStatusFilter] = useState("");
+const [instSearch, setInstSearch] = useState("");
+const [instFilters, setInstFilters] = useState<FilterRow[]>([]);
+const [instDraft, setInstDraft] = useState<FilterRow[]>([]);
+const [instFiltersOpen, setInstFiltersOpen] = useState(false);
+const instFilterFields: FilterField[] = [
+  { key: "workflow_name", label: t("Workflow"), type: "text" },
+  { key: "current_status", label: t("Status"), type: "text" },
+];
+const [instOrderBy, setInstOrderBy] = useState("");
+const [instOrderDir, setInstOrderDir] = useState<"asc" | "desc">("desc");
 
 // 调用记录列设置（pin/hide 持久化，参照 api_keys）
 const INST_COLS = [
@@ -90,14 +99,40 @@ const toggleInstVisible=(k:string)=>setInstColsState(cs=>cs.map(c=>c.key===k?{..
 const instDisplayCols=[...instCols.filter(c=>c.pinned), ...instCols.filter(c=>!c.pinned)].filter(c=>c.visible);
 const [instSel, setInstSel] = useState<Set<string>>(new Set());
 const [instColPanel, setInstColPanel] = useState(false);
-const instRecords = instances.map((i)=>({ ...i, id: i.instance_id }));
+const instRecords: any[] = instances.map((i)=>({...i, id: i.instance_id }));
+const instFiltered = instRecords.filter((inst) => {
+  const q = instSearch.trim().toLowerCase();
+  if (q && !inst.workflow_name.toLowerCase().includes(q)) return false;
+  if (instFilters.length) {
+    return instFilters.every((f) => {
+      if (!f.field || !f.op) return false;
+      const v = f.field === "workflow_name" ? inst.workflow_name : String(inst.current_status ?? "");
+      switch (f.op) {
+        case "eq": return String(v) === f.value;
+        case "ne": return String(v) !== f.value;
+        case "ilike": case "like": return String(v).toLowerCase().includes(String(f.value).toLowerCase());
+        case "is_null": return v === null || v === ""; default: return true;
+      }
+    });
+  }
+  return true;
+});
+const instSorted = [...instFiltered].sort((a, b) => {
+  if (!instOrderBy) return 0;
+  const va = a[instOrderBy] ?? ""; const vb = b[instOrderBy] ?? "";
+  const cmp = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb));
+  return instOrderDir === "asc" ? cmp : -cmp;
+});
+const instTotalPages = Math.max(1, Math.ceil(instFiltered.length / instPageSize));
+const instSlice = instSorted.slice((instPage - 1) * instPageSize, instPage * instPageSize);
+const onInstSort = (k: string) => { if (instOrderBy === k) setInstOrderDir(instOrderDir === "asc" ? "desc" : "asc"); else { setInstOrderBy(k); setInstOrderDir("asc"); } setInstPage(1); };
 const pad2=(n:number)=>String(n).padStart(2,"0");
 const fmtDT=(s:string)=>{const d=new Date(s); return Number.isNaN(d.getTime())?s:`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;};
 const formatInstCell=(value:unknown,_type:string,key?:string)=>{
   if(key==="workflow_name"){ const Ic=wfIcon(iconMap[String(value??"")]); return <span className="inline-flex items-center gap-1.5 font-mono text-sm"><Ic size={13} className="text-primary shrink-0" />{String(value??"")}</span>; }
   if(key==="current_status") return <Badge kind={STATUS_KIND(String(value??""))}>{String(value??"")}</Badge>;
   if(key==="created_at") return <span className="font-mono text-sm text-base-content/50 whitespace-nowrap">{fmtDT(String(value??""))}</span>;
-  if(key==="inputs") return <code className="font-mono text-xs break-all line-clamp-2 max-w-40 block">{value && Object.keys(value as object).length ? JSON.stringify(value) : <span className="opacity-50">—</span>}</code>;
+  if(key==="inputs") return <code className="font-mono text-xs break-all line-clamp-2 max-w-32 block">{value && Object.keys(value as object).length ? JSON.stringify(value) : <span className="opacity-50">—</span>}</code>;
   if(key==="has_error") return (value as boolean) ? <Badge kind="warn">{t("error")}</Badge> : <span className="opacity-40">—</span>;
   return <span className="text-sm">{String(value??"")}</span>;
 };
@@ -186,18 +221,19 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  const loadInstances = (page = instPage, size = instSizeRef.current) => {
-    apiPost<{ instances: Instance[]; total: number }>(
-      "/api/v1/workflows/instances/list",
-      { status: statusFilter || undefined, page, limit: size },
-    )
-      .then((r) => {
-        setInstances(r.instances);
-        setInstTotal(r.total);
-        setInstPage(page);
-      })
-      .catch((err: Error) => setError(err.message));
-  };
+const loadInstances = () => {
+  // 全量拉取（管理台数据量小）→ 搜索/过滤/排序在客户端做，交互与密钥页一致
+  apiPost<{ instances: Instance[]; total: number }>(
+    "/api/v1/workflows/instances/list",
+    { page: 1, limit: 5000 },
+  )
+    .then((r) => {
+      setInstances(r.instances);
+      setInstTotal(r.total);
+      setInstPage(1);
+    })
+    .catch((err: Error) => setError(err.message));
+};
 
   const iconMap = useMemo(() => Object.fromEntries(workflows.map((w) => [w.name, w.icon ?? null])), [workflows]);
   const load = () => {
@@ -270,7 +306,7 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
     try {
       const r = await apiPost<{ instances: Instance[]; count: number }>(
         "/api/v1/workflows/instances/export",
-        { status: statusFilter || undefined },
+        {},
       );
       const blob = new Blob([JSON.stringify(r.instances, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
@@ -372,20 +408,19 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
 <Card title={`${t("Invocations")} (${instTotal})`}
   actions={
     <>
-      <select aria-label={t("Invocations")}
-        className="select select-bordered select-sm rounded-xl"
-        value={statusFilter}
-        onChange={(e) => {
-          setStatusFilter(e.target.value);
-          setInstPage(1);
-          loadInstances(1);
-        }}
-      >
-        <option value="">{t("all statuses")}</option>
-        {["queued", "running", "completed", "failed", "pending"].map((s) => (
-          <option key={s} value={s}>{s}</option>
-        ))}
-      </select>
+      <label className="input input-bordered rounded-xl flex items-center gap-2.5 w-64 shrink-0">
+        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 opacity-40 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+        <input data-lb-search type="text" className="grow min-w-0" placeholder={t("Search...")} aria-label={t("Search...")} value={instSearch} onChange={(e) => { setInstSearch(e.target.value); setInstPage(1); }} />
+      </label>
+      <div className="relative">
+        <button type="button" className={`btn btn-outline rounded-xl ${instFilters.length ? "btn-neutral" : ""}`} title={t("Filters")} onClick={() => setInstFiltersOpen(!instFiltersOpen)}>
+  {instFilters.length ? (<div className="flex items-center gap-2 flex-wrap mb-3">{instFilters.map((f)=>{const meta=instFilterFields.find(x=>x.key===f.field);const opLabel=OP_LABELS[f.op]??f.op;const val=isNullOp(f.op)?"":f.value;return (<span key={f.id} className="badge badge-outline badge-sm gap-1 px-2.5 py-2 font-mono">{meta?.label??f.field} <span className="text-primary">{opLabel}</span> {val}</span>);})}<button type="button" className="btn btn-ghost btn-xs rounded-lg text-error" onClick={()=>setInstFilters([])}>{t("Clear filters")}</button></div>):null}
+          <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" /></svg>
+          {t("Filters")}
+          {instFilters.length ? <span className="badge badge-sm">{instFilters.length}</span> : null}
+        </button>
+        {instFiltersOpen ? (<FilterPanel fields={instFilterFields} draft={instDraft} onChange={setInstDraft} onApply={(d) => { setInstFilters([...d]); setInstFiltersOpen(false); setInstPage(1); }} onCancel={() => setInstFiltersOpen(false)} />) : null}
+      </div>
       <button type="button" className="btn btn-outline btn-square rounded-xl" title={t("Refresh")} onClick={() => loadInstances()}>
         <svg className={`w-4 h-4`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
@@ -403,12 +438,12 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
 <div className="overflow-x-auto">
 <RecordsTable
   columns={instDisplayCols}
-  records={instRecords}
-  total={instTotal}
+  records={instSlice}
+  total={instFiltered.length}
   formatCell={formatInstCell}
-  orderBy=""
-  orderDir="asc"
-  onSort={() => {}}
+  orderBy={instOrderBy}
+  orderDir={instOrderDir}
+  onSort={onInstSort}
   onTogglePin={toggleInstPin}
   selectionMode="many"
   showSelectAll={false}
@@ -434,8 +469,8 @@ const [runGraph, setRunGraph] = useState<{ nodes: unknown[]; edges: unknown[] } 
   )}
   page={instPage}
   pageSize={instPageSize}
-  onPageChange={(pg) => loadInstances(pg)}
-  onPageSizeChange={(n) => { instSizeRef.current = n; setInstPageSize(n); }}
+  onPageChange={setInstPage}
+  onPageSizeChange={(n) => { setInstPageSize(n); setInstPage(1); }}
 />
 </div>
 {instSel.size > 0 ? (<div className="flex items-center gap-3 mt-3 px-3 py-2 bg-base-200/40 border border-base-200 rounded-xl text-sm"><span className="text-base-content/70">{t("Selected {n} records", { n: instSel.size })}</span><button type="button" className="btn btn-ghost btn-xs rounded-lg" onClick={() => setInstSel(new Set())}>{t("Clear selection")}</button></div>):null}
